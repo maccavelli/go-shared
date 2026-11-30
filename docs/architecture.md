@@ -22,6 +22,7 @@ LICENSE                   Apache License 2.0
 scripts/check_records.py  record numbering and link check
 scripts/check_libs.py     library-compatibility check, run against a consuming repository
 scripts/check_disclosure.py home-path disclosure check, run against a consuming repository
+scripts/plant.py          runs a record's plants on scratch clones of a consuming repository
 docs/
   README.md               ToC and the "I want to…" matrix
   architecture.md         this file
@@ -65,6 +66,58 @@ It needs no network; `--self-test` runs the rules offline and needs no git. Exit
 finding, 1 is a finding, and 2 is a tool error: an unreadable tracked file, a `--repo` that
 is not a directory, or a git failure. Why it is built this way:
 [0003-MADR-house-disclosure-check.md](decisions/0003-MADR-house-disclosure-check.md).
+
+### `scripts/plant.py`
+
+Runs a record's plants against a consuming repository. Each plant is one change on a scratch clone, never in the
+consumer's working tree. From the consuming repository's root:
+
+```bash
+python3 ../go-shared/scripts/plant.py --repo . plants.json
+```
+
+The plants file is a JSON object: `plants`, a list of `{name, row, file, old, new, packages, test}` with optional
+keys, plus `require_tags` and a `setup` command. A file it cannot accept is refused before anything runs.
+`--only NAME` runs one plant, and only that plant's baseline.
+
+`--repo` must be the top of a git work tree; a `--repo` that is a symlink loop is refused with one line. The tool
+builds a base, a `git clone --shared` of `--repo` with its
+working tree committed on top (tracked changes, untracked files git does not ignore, deletions). It stages with
+`core.autocrlf=input`, and a tracked file that matches `.gitignore` is force-added, so it is kept. It never touches
+the consumer's index. Paths git prints are decoded as the file system encodes names, not by the locale.
+`setup` then runs in the base, in its own process group. Past `--setup-timeout` (default 600 s) the whole group
+is killed, the run prints `FAIL setup: timed out after <N> s`, and it exits 1. If the group kill fails, `setup`
+itself is killed, and a process that still will not die is named in that line. Otherwise
+`setup`'s outputs are committed in the base with `git add --force`. Each distinct `go test` the file names runs
+once on the base before any plant, and a red baseline stops the run.
+
+Each plant then gets its own `git -c core.autocrlf=false` clone of the base. Its anchor is replaced exactly once,
+and its `go test` runs there. An edit target or a `dir` that resolves outside the clone through a symlink, or
+through a symlink loop, is refused, and nothing is written. A target that cannot be read, because a component is a
+file or permission is denied, is reported as `cannot read <file>`. `--keep` keeps the clones. Otherwise each is
+removed, read-only entries included.
+On Windows, removal retries for about five seconds while another process still holds a file open. A clone that
+cannot be removed is reported as a `FAIL` line and the run goes on; a base that cannot be removed is exit 2.
+
+The first output line names the revision that ran, `plant.py: go-shared <rev>`, or `unversioned` outside a
+checkout. Then comes one line per plant, then `plants: N run, C caught, F not caught`.
+
+So far this is phase P1a of the plan. Judging whether a plant was caught arrives in P1b; until then, each plant
+that runs is reported as `not judged until P1b`. Command plants arrive in P2a, and race and host plants in P2b.
+
+`--self-test` needs `go` and `git`, and runs offline. Each of its cases has a plant of the script itself, which must
+fail that case and no other. A maintainer declares each plant's neighbours, the cases that run the code the plant
+changes, as the fourth field of its `SELF_PLANTS` entry. Locally, each plant runs against its own case and its
+neighbours, in about a minute on this Mac. `--self-test --full`, which CI runs, runs every plant against every
+case, and reports a plant that fails a case it did not declare. A row whose condition exists on one family of
+systems runs its check there only and prints `skip` elsewhere. `--budget SECONDS` makes a self-test that runs
+longer fail, as one more check. `--full` and `--budget` are refused without `--self-test`, and `--self-test`
+refuses every other flag and a plants file.
+
+Exit 0 is every plant caught. Exit 1 is one not caught, or `setup` timed out. Exit 2 is a tool error: a refused file,
+a bad `--repo`, git that cannot be run or fails, a failing `setup`, a red baseline, a base that cannot be removed, or
+Python older than 3.12. Why it is built this way:
+[0004-MADR-house-the-plant-tool.md](decisions/0004-MADR-house-the-plant-tool.md).
 
 ## What is not here
 

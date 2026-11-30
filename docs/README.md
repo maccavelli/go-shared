@@ -21,6 +21,8 @@ This tree holds three kinds of document:
 | 0002 | PLAN | [Implement the shared library-compatibility check](decisions/0002-PLAN-shared-library-compatibility-check.md) | complete |
 | 0003 | MADR | [House the home-path disclosure check in go-shared](decisions/0003-MADR-house-disclosure-check.md) | accepted |
 | 0003 | PLAN | [Implement the shared home-path disclosure check](decisions/0003-PLAN-house-disclosure-check.md) | complete |
+| 0004 | MADR | [House the plant tool in go-shared](decisions/0004-MADR-house-the-plant-tool.md) | accepted |
+| 0004 | PLAN | [Implement housing the plant tool in go-shared](decisions/0004-PLAN-house-the-plant-tool.md) | in-progress |
 
 ## I want to…
 
@@ -31,3 +33,4 @@ This tree holds three kinds of document:
 | know why the repository has the files and gates it has | [0001-MADR-scaffold-go-shared-workspace.md](decisions/0001-MADR-scaffold-go-shared-workspace.md) |
 | check my repository against the latest library tags | [0002-MADR-shared-library-compatibility-check.md](decisions/0002-MADR-shared-library-compatibility-check.md) |
 | know why the home-path disclosure check lives here | [0003-MADR-house-disclosure-check.md](decisions/0003-MADR-house-disclosure-check.md) |
+| prove a test catches a planted break, on a scratch clone | [0004-MADR-house-the-plant-tool.md](decisions/0004-MADR-house-the-plant-tool.md) |

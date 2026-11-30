@@ -1,0 +1,959 @@
+---
+status: in-progress
+date: 2026-11-29
+associated-madr: "0004-MADR-house-the-plant-tool.md"
+---
+
+# Implement housing the plant tool in go-shared
+
+Associated MADR: [0004-MADR-house-the-plant-tool.md](0004-MADR-house-the-plant-tool.md)
+
+Nothing here runs until the owner accepts the MADR, rules DN1 to DN3, and approves this plan. This plan assumes each DN's recommended option; a different ruling amends the plan before P1 starts.
+
+**Approved 2026-11-29.** The owner, 2026-11-29 (AskUserQuestion), exact: **"Approve and build now (Recommended)"**. Option text: "It unblocks gobble 0076 P1's open rows and magic-cli-remote 0251's P0." The build starts with P1a only; each later phase waits for its own go.
+
+**Amended 2026-11-29 (Amendment A, record pass 2).** The owner ruled DN1 to DN3 and the review's open findings (MADR Amendment A). This plan's Goal, Scope, phases P1 and P2, Verification and Docs rows are superseded where Amendment A, at the end, says so; they are kept as written. The Rules stand, amended by A's "Rules, amended".
+
+## Goal
+
+`scripts/plant.py` runs a consumer's plants on scratch clones and judges each one by the MADR's D7, and `--self-test` covers every decided row of the MADR's state table, S1 to S33, each with a plant of the tool itself. *(2026-11-29, Amendment A: superseded by A's Goal.)*
+
+## Scope
+
+The phases may create or change only:
+
+* `scripts/plant.py` (new);
+* `AGENTS.md`: one pre-add sentence for the script's self-test, and one sentence for the Python floor (DN3);
+* `docs/architecture.md`: the tree line and a Tools subsection, written once the file exists;
+* `docs/guides/writing-a-plants-file.md` (new, P2; the first guide, so `docs/guides/` is created);
+* `docs/README.md` and `README.md`: the index rows, status text and "I want to…" rows;
+* this pair, for the execution record and any dated amendment.
+
+Nothing is written to a consuming repository. The consumers' changes are text in the MADR's "What each consumer changes", for their own records. The claims checker is not built here (D9, DN1). No Makefile and no workflow are added. *(2026-11-29, Amendment A: superseded by A's Scope; DN1 and DN2 add the claims checker and a workflow.)*
+
+## Rules for both phases
+
+* **Re-ground first.** Re-read each `path:line` the MADR cites in this repository and in the gobble draft at the phase's base: `<scratch>/g0076/tools-draft/plant.py`, SHA-256 starting `7042b0b4a5b415f9`. A moved line or a changed hash is recorded as a dated note in the execution record. A missing draft is a stop.
+* **Red first.** The tool is new, so each row's red is its plant: every `SELF_PLANTS` entry is written before the code it breaks passes, and is seen to make its case fail.
+* **Plants.** Each row's plant is one entry in `SELF_PLANTS`: one change to a temporary copy of `plant.py`, loaded as a module, after which that row's case, and only it, must report a problem. Each entry's anchor is split in the table (`"if f.tag " + "!= want:"`) so the table does not hold its own anchor. `--self-test` prints `ok self-plant <name>: case <row> reports it (<first problem>)`; the execution record quotes that line for each plant.
+* **One tool change at a time on a copy.** The extra planted break of each phase (step "plant the gate" below) is made on a scratch copy of the script outside this tree, never here.
+* **Commands.** Every gate's output goes to a file under `<scratch>/go-shared-0004-pN/`, and its exit code is captured before anything reads the output. No pipeline sits between a gate and its exit code.
+* **Stops**, each with evidence and three resolutions: a row that cannot be met as written; an existing file outside Scope needing a change; the same step failing twice; a third build or review pass of one phase.
+* **Exit criterion of each phase:** no blocker; every row of the phase tested; every plant caught; the gates below passed with host and exit code recorded; docs rows returned as `path:line — fixed` or `path:line — open: <reason>`, then `docs: searched <paths>`; `code-reviewer` on the diff with no open blocker. The coordinator stages; the owner commits with `git commit --no-edit`.
+
+## Implementation Steps
+
+*(2026-11-29, Amendment A: P1 and P2 below are superseded by Amendment A's P1a to P4; their steps are kept as the record of pass 1.)*
+
+### P1 — The core: spec, clone, baseline, Go runner, judgement, output (S1 to S25)
+
+1. Re-ground (Rules). Confirm `python3 scripts/check_records.py --next` printed `0004` before this pair existed, and that no `scripts/plant.py` exists here: `git cat-file -e HEAD:scripts/plant.py` exits 128.
+2. Write `scripts/plant.py`'s skeleton: the docstring naming this record and the three sources (MADR D1), `main` with D2's flags, the interpreter check (S1), and `--self-test` with the fixture writer and the `SELF_PLANTS` runner taken from the gobble draft (`plant.py:263-372`). The fixture module is extended so each P1 row has its input: a test that fails unplanted (S6, written to its own fixture), a test that panics on a planted input (S16), a file that does not compile when planted (S15), a `.gitignore`d file and a test that asserts it is absent (S19).
+3. Write the P1 cases and their `SELF_PLANTS` entries, S1 to S25, one per row, each case named by its row id. Run `--self-test`: every case whose code does not yet exist fails, and the run exits 1. Record the count.
+4. Build, in this order, re-running `--self-test` after each: loading and refusing the plants file (S2, S3, S4; D3); the base clone and the per-plant clones (S5, S18, S19, S20, S21; D4); the baseline (S6; D5); the Go runner with `GOWORK=off` and no `-run` filter (D6); the failure reader taken from the draft's `failures_of` (`plant.py:162-189`); the judgement (S7 to S17; D7); the output and exit codes (S22, S23, S24; D8); the missing-tool check (S25; D10).
+5. Plant the gate: on a scratch copy of the finished script outside this tree, make the S11 check accept another row's tag. `python3 <copy> --self-test` must exit 1 and print a `FAIL case S11` line. Record the line.
+6. Consumer smoke, read-only: make a scratch clone of gobble-cli at its HEAD, outside every tree. Run the tool with `--repo` at that clone and a plants file holding the draft's demo plant (`strict-utf8` on `jsonx/jsonx.go`, row `R1`, `packages: ["./jsonx"]`, `test: null`, `require_tags: true`). It must print `FAIL strict-utf8 [R1]: a failure names no row:` as the draft's run did, and `git status --porcelain` of gobble-cli must be unchanged. Then the same plant with `require_tags: false` and `test: "TestPolicies"`: `CAUGHT`.
+7. Docs: `docs/architecture.md` gains the tree line `scripts/plant.py` and a Tools subsection (invocation from a sibling checkout, the plants file in brief, the judgement, exit codes, the revision line, a link to the MADR); `AGENTS.md` gains "Before every commit that touches `scripts/plant.py`, run `python3 scripts/plant.py --self-test` (needs `go` and `git`; offline; 0004-MADR D10)." and "A tool decided from 0004-MADR on is written for Python 3.12 or later, standard library only."; `docs/README.md` and `README.md` gain the rows in "Docs rows" below.
+
+**P1 tests.** One `--self-test` case per row S1 to S25, named by the row; S25's is the subprocess check inside the self-test.
+
+**P1 gates.**
+
+| # | Command | Where | Passes on |
+| :--- | :--- | :--- | :--- |
+| a | `python3 scripts/plant.py --self-test` | this Mac | exit 0; last line `self-test: N checks, N passed, 0 failed`, N = 25 cases + 25 self-plants |
+| b | the planted copy of step 5: `python3 <copy> --self-test` | this Mac, scratch | exit 1; a `FAIL case S11` line |
+| c | step 6's two runs against the gobble-cli scratch clone | this Mac, scratch | exit 1 then exit 0, the lines named in step 6; gobble-cli's status unchanged |
+| d | `python3 scripts/check_records.py --check-all` | this Mac | exit 0 |
+| e | `npx --yes markdownlint-cli2@0.23.2` | this Mac | exit 0 |
+| f | `python3 scripts/check_disclosure.py --repo <scratch clone>`, the clone holding this phase's files with new files intent-to-add there | this Mac, scratch | exit 0 |
+| g | `python3 ~/.global-git-hooks/github-disclosure.py redact`, without `--apply`, in that scratch clone | this Mac, scratch | exit 0, "would edit 0 file(s)" |
+| h | `code-reviewer` on the diff | this Mac | no open blocker, at most two passes |
+
+Gates d to g are each first seen failing on a scratch copy: a broken relative link (d), a 201-character line in `docs/architecture.md` (e), a home path in the new script (f, g).
+
+### P2 — Runners: command, nested module, hosts; the guide (S26 to S33)
+
+1. Re-ground (Rules), and re-read `run-on-host`'s docstring lines 24-29 and 60-83 at the phase's base. A changed result-line format is a stop.
+2. Extend the fixture: a Python `unittest` file for the command runner (S26, S27), a nested module with its own `go.mod` and a directory without one (S28, S29), and a stub `run-on-host`, a Python script the self-test writes, that records its arguments and working directory to a file and, by a mode file beside it, runs the command, exits 75 with a `"ran":false` result line, or runs it and prints a `"fallback":true` line (S30 to S32).
+3. Write the cases and `SELF_PLANTS` entries S26 to S32; `--self-test` exits 1 on each new case. Record the count.
+4. Build: the `command` runner (D6, D7's command clause); `dir` (D3); `race` and `host` through `--run-on-host`, run as `[sys.executable, PATH, "--need", host, ("--race"), "--", …]` with the plant's clone as the working directory; the result-line reader (S32).
+5. Plant the gate: on a scratch copy, drop `--race` from the `run-on-host` arguments. `--self-test` must exit 1 with a `FAIL case S31` line.
+6. S33: run `--self-test` on each host, one at a time, from this repository's root: `~/.agents/skills/available-dev-hosts/scripts/run-on-host --need linux -- python3 scripts/plant.py --self-test`, then `--need windows -- python scripts/plant.py --self-test` (the Windows laptop names Python `python`), then `--need darwin -- python3 scripts/plant.py --self-test`. A result line with `"ran":false` or `"fallback":true` is not a pass for that host.
+7. Docs: `docs/guides/writing-a-plants-file.md`, a guide that walks through a plants file for a Go row, a tagged row, a wire-only row, a `command` row in a subdirectory, and a `race` row, with the consumer's Makefile lines (MADR D11); `docs/README.md`'s guides line no longer says none exists; `docs/architecture.md`'s Tools subsection gains the command runner, `dir`, `--run-on-host`, and the tree line for `docs/guides/`.
+
+**P2 tests.** Cases S26 to S32, named by row; S33 is gate c.
+
+**P2 gates.**
+
+| # | Command | Where | Passes on |
+| :--- | :--- | :--- | :--- |
+| a | `python3 scripts/plant.py --self-test` | this Mac | exit 0; N = 32 cases + 32 self-plants |
+| b | the planted copy of step 5 | this Mac, scratch | exit 1; a `FAIL case S31` line |
+| c | step 6's three runs | the Linux machine, the Windows laptop, this Mac | exit 0 on each; no `"ran":false` or `"fallback":true` line |
+| d to h | as P1's d to h | as P1 | as P1, each first seen failing on its scratch plant |
+
+## Verification
+
+*(2026-11-29, Amendment A: extended by A's Verification; the rows are S1 to S36, C1 to C21, W1 to W3 and F1.)*
+
+* P1 and P2 gates as listed, each with host and exit code in the execution record.
+* Every row S1 to S32 has a case whose name is its row id, and every case has its `SELF_PLANTS` entry, checked by a scratch script that reads the MADR's state table and the self-test's output and prints a FAIL line for any row without both; that script is first seen failing on a copy of the table with one row added.
+* `git status --porcelain` in each consumer named in step P1.6 is unchanged by any run.
+* No path, host name or account name in the changed files: the scan of gates f and g, and a search of the changed files for the local account name and the host name, described, not quoted.
+
+## Rollout and Rollback
+
+Rollout is the owner's `git commit --no-edit` at the end of each phase, then a push when the owner asks. gobble-cli 0076 P1's tool step may start once P1's commit is pushed; magic-cli-remote 0251 P0 once P2's is. Each consumer names the commit in its own record.
+
+Rollback before any consumer names a commit: delete `scripts/plant.py` and the guide, and restore `AGENTS.md`, `docs/architecture.md`, `docs/README.md` and `README.md`. After a consumer names one, rollback is a new commit here plus that consumer's own record; history is not rewritten.
+
+## Docs rows
+
+*(2026-11-29, Amendment A: superseded by A's Docs rows.)*
+
+* `README.md` "I want to…": `| prove a test catches a planted break, on a scratch clone | [0004-MADR-house-the-plant-tool.md](docs/decisions/0004-MADR-house-the-plant-tool.md) |` — P1.
+* `docs/README.md` Records: the 0004 MADR and PLAN rows, `proposed` until the owner accepts — written with this pair; status updated at each acceptance.
+* `docs/README.md` "I want to…": the same row as `README.md`, and in P2 `| write a plants file | [guides/writing-a-plants-file.md](guides/writing-a-plants-file.md) |`.
+* `docs/architecture.md`: tree line and Tools subsection (P1), extended in P2.
+* `AGENTS.md`: the pre-add sentence and the floor sentence (P1).
+
+## Execution record
+
+Not started. P1 waits for the MADR's acceptance, the rulings on DN1 to DN3, and the owner's approval of this plan.
+
+## Amendment A — 2026-11-29: record pass 2
+
+*(2026-11-29, Amendment B: parts of this amendment are superseded by Amendment B, at the end: the phases, G-st's time limit, and the gates it names.)*
+
+The MADR's Amendment A records the owner's rulings: B1, I1, I2 and I6, DN1 "One checker for both formats", DN2 "go-shared's own CI on three OSes (Recommended)" and DN3 "3.12 for every script now (Recommended)". It also adds rows S3b to S36, C1 to C21, W1 to W3 and F1. This amendment replaces the phases. Nothing runs until the owner accepts the MADR and approves this plan; W1's plant (the hand-back's open question) is answered first. *(2026-11-29: answered; MADR A16, P4 step 8.)*
+
+### Goal
+
+`scripts/plant.py` and `scripts/check_claims.py` exist, and each one's `--self-test` covers every decided row of its part of the state table, each row with its own plant that fails its case and no other (MADR A10). go-shared's CI runs every script's self-test on Python 3.12 on three operating systems, and `AGENTS.md` states the floor.
+
+### Scope
+
+The phases may create or change only:
+
+* `scripts/plant.py` (new, P1a to P2b);
+* `scripts/check_claims.py` (new, P3a, P3b);
+* `.github/workflows/selftest.yml` (new, P4);
+* `AGENTS.md`: the pre-add sentences for the two new self-tests (P1a, P3a), and the floor and CI sentences (P4);
+* `docs/architecture.md`: the tree lines, a Tools subsection per new script, and the CI paragraph replacing "No CI workflow";
+* `docs/guides/writing-a-plants-file.md` (new, P2b) and `docs/guides/writing-an-evidence-index.md` (new, P3b);
+* `docs/README.md` and `README.md`: index rows, status text and "I want to…" rows;
+* this pair, for the execution record and any dated amendment.
+
+`check_libs.py`, `check_disclosure.py` and `check_records.py` are not edited; P4 runs them on 3.12. Nothing is written to a consuming repository.
+
+### Rules, amended
+
+* **Re-ground first** also re-reads gobble's claims draft (`<scratch>/g0076/tools-draft/check_claims.py`, SHA-256 starting `b07819b0618769e9`) for P3a and P3b, and the SDK's `tools/claims.py` at `b468122` for P3b.
+* **Plants (A10).** Each self-plant runs every case of its script. It passes when its own case reports a problem and every other case holds. A self-plant that breaks a second case is a stop for that plant only: it is replaced by another change for the same row, and the swap is recorded in the execution record.
+* **The floor.** Every phase's self-test runs under `python3` and under this Mac's Homebrew `python3.12`.
+* **Gates named once.** Each phase lists which of these it runs; each is seen failing on its scratch plant in the same phase.
+
+| Name | Command | Where | Passes on | Its plant |
+| :--- | :--- | :--- | :--- | :--- |
+| G-st | `python3 scripts/<script> --self-test`, then the same under `python3.12` | this Mac | exit 0 both; last line `self-test: N checks, N passed, 0 failed`, N as the phase states; `plant.py`'s run under five minutes, time recorded | G-cp |
+| G-cp | a scratch copy of the script with the phase's named break, `--self-test` | this Mac, scratch | exit 1; a `FAIL case <row>` line naming the phase's row | — |
+| G-rec | `python3 scripts/check_records.py --check-all` | this Mac | exit 0 | a broken relative link in a copy: exit 1 |
+| G-lint | `npx --yes markdownlint-cli2@0.23.2` | this Mac | exit 0, `Linting: N files`, N as the phase states (5 today; MADR and PLAN files are outside the globs) | a 210-character line in a copy: exit 1 |
+| G-disc | `python3 scripts/check_disclosure.py --repo <clone>`, a scratch clone with the phase's files, new ones intent-to-add there | this Mac, scratch | exit 0 | a home path in a copy: exit 1 |
+| G-red | `python3 ~/.global-git-hooks/github-disclosure.py redact`, no `--apply`, in that clone | this Mac, scratch | `would edit 0 file(s)` | a home path in a copy: `would edit 1 file(s)` |
+| G-rev | `code-reviewer` on the diff | this Mac | no open blocker, at most two passes | — |
+
+### P1a — The spec, the clones, `setup`, the baseline, the revision line
+
+Rows S1 to S6, S3b, S5b, S6c, S18 to S21, S19b, S24, S35, S36 (17 rows).
+
+1. Re-ground. Confirm no `scripts/plant.py` here: `git cat-file -e HEAD:scripts/plant.py` exits 128.
+2. Write the skeleton: the docstring (MADR D1, A9's sources for `plant.py`), D2's flags, the interpreter check, and the self-test frame from gobble's draft (`plant.py:263-372`), with the go-run seam and its cache keyed by (tree digest, argument list, environment the tool sets) (A10). Add the fixture inputs this phase's rows name: a test that fails unplanted (S6), a `.gitignore`d file written by `setup` and a test that needs it (S19b), a read-only directory (S36), two commits and a tag in the fixture's history (for S31c in P2b).
+3. Write the 17 cases and their self-plants. `--self-test` exits 1; record the count of failing cases.
+4. Build: loading and refusing the file (S2, S3, S3b, S4); `--repo` checks (S5, S5b); the base clone, the overlay commit, `setup` and the copy of its files (S19, S19b); per-plant clones, their failure path and removal (S18, S20, S21, S35, S36); the baseline with its key and `--only` (S6, S6c); the revision line (S24); the interpreter check (S1). Run `--self-test` after each.
+5. G-cp: break S6c, so that a baseline runs per plant. Expect `FAIL case S6c`.
+6. Docs: `docs/architecture.md` gains the tree line and the `plant.py` subsection (invocation, the plants file, the scratch clone, `setup`, the baseline, the revision line, exits); `AGENTS.md` gains "Before every commit that touches `scripts/plant.py`, run `python3 scripts/plant.py --self-test` (needs `go` and `git`; offline; 0004-MADR D10)."; `README.md` and `docs/README.md` gain the "I want to…" row.
+
+Gates: G-st (N = 17 cases + 17 self-plants), G-cp, G-rec, G-lint (5 files), G-disc, G-red, G-rev.
+
+### P1b — The judgement and the output
+
+Rows S7 to S17, S15b, S16b, S16c, S17b, S22, S23, S25, S34 (19 rows).
+
+1. Re-ground; re-run the timeout and log-line probe (`<scratch>/go-shared-plant/probe_timeout.py`). Output differing from MADR A2 is a stop.
+2. Fixture: a test that panics on a planted input (S16), one that sleeps past a 2 s timeout (S16c), a second package whose build a plant breaks (S15b), a test that logs untagged then fails tagged (S16b), two tests for the `want` list (S17b), two anchors for `edits` (S34).
+3. Write the 19 cases and self-plants; `--self-test` exits 1 on each new case.
+4. Build: anchors and `edits` (S7, S34); the failure reader from the draft (`plant.py:162-189`) plus the `running tests:` reader (S16c); the judgement (S8 to S17, S15b, S16b, S17b); output and exits (S22, S23); the missing-tool check (S25).
+5. G-cp: make S11 accept another row's tag. Expect `FAIL case S11`.
+6. Consumer smoke, read-only: a scratch clone of gobble-cli at its HEAD, outside every tree. With `require_tags: true`, `test: null`, the draft's demo plant (`strict-utf8` on `jsonx/jsonx.go`, row `R1`, `packages: ["./jsonx"]`) prints `FAIL strict-utf8 [R1]: a failure names no row:`, exit 1. With `require_tags: false` and `test: "TestPolicies"` it prints `CAUGHT`, exit 0. gobble-cli's `git status --porcelain` is unchanged.
+7. Docs: `docs/architecture.md`'s `plant.py` subsection gains the judgement.
+
+Gates: G-st (N = 36 cases + 36 self-plants), G-cp, the smoke's two runs, G-rec, G-lint (5), G-disc, G-red, G-rev.
+
+### P2a — The command runner, `dir`, `forbid`, timeouts
+
+Rows S26 to S29, S26b, S27b, S27c, S27d (8 rows).
+
+1. Re-ground.
+2. Fixture: a Python `unittest` file (S26, S27, S27b, S27c), a command that sleeps (S27d), a missing executable (S26b), a nested module and a directory without `go.mod` (S28, S29).
+3. Write the 8 cases and self-plants; `--self-test` exits 1 on each.
+4. Build: the command runner with `shutil.which` and its timeout; `dir`; `forbid`; the unplanted-`want` check on the command baseline.
+5. G-cp: drop the `forbid` check. Expect `FAIL case S27c`.
+6. Docs: `docs/architecture.md` gains the command runner, `dir`, `forbid` and timeouts.
+
+Gates: G-st (N = 44 + 44), G-cp, G-rec, G-lint (5), G-disc, G-red, G-rev.
+
+### P2b — Hosts through `run-on-host`, the shallow clone, the guide
+
+Rows S30 to S33, S6b, S31 (amended), S31b, S31c, S32b, S32c (9 rows).
+
+1. Re-ground; re-read `run-on-host`'s docstring lines 24-29 and 60-83 and `:1146-1156`. A changed result-line format or remote invocation is a stop.
+2. Fixture: the stub `run-on-host`, a Python script the self-test writes. It records its argument list and working directory. It ships its working directory as dotfiles 0037 does: `git ls-files -co --exclude-standard` plus `.git`, into a new directory, with `objects/info/alternates` dropped. It then runs, refuses (`"ran":false`, exit 75), exits 75 bare, or falls back to a named host, by a mode file beside it. Add a fixture test calling `git rev-parse HEAD` (S31b) and one asserting one commit and no tag (S31c).
+3. Write the 8 cases (S33 is a gate, not a case) and their 8 self-plants; `--self-test` exits 1 on each new case.
+4. Build: the `--run-on-host` path with `env GOWORK=off [CGO_ENABLED=1]` in the argument list (B2); the shallow clone (B1); the result-line reader (S32, S32b, S32c); a refused baseline (S6b).
+5. G-cp: pass `GOWORK` and `CGO_ENABLED` through `env=` only. Expect `FAIL case S31`.
+6. S33, one host at a time from this repository's root: `~/.agents/skills/available-dev-hosts/scripts/run-on-host --need linux -- python3 scripts/plant.py --self-test`, then `--need windows -- python scripts/plant.py --self-test`, then `--need darwin -- python3 scripts/plant.py --self-test`. A `"ran":false` line, or a fallback to another host, is not a pass.
+7. One real remote plant: on a scratch clone of gobble-cli, a `race: true` plant on `jsonx/jsonx.go` with `--run-on-host ~/.agents/skills/available-dev-hosts/scripts/run-on-host`. Expect the same verdict as P1b's smoke for its `require_tags` setting. The result line must show the Linux machine, not a fallback.
+8. Docs: `docs/guides/writing-a-plants-file.md`, covering:
+   * a Go row, a tagged row and a wire-only row;
+   * the rule that a tagged test tags every line it prints (I1);
+   * a `command` row in a subdirectory, with `forbid`, and an `edits` row;
+   * `setup`;
+   * a `race` row and why remote plants cannot read history (B1);
+   * the consumer's Makefile lines and missing-sibling guard (D11);
+   * running the tool as `~/.agents/skills/available-dev-hosts/scripts/run-heavy -- python3 "$(GO_SHARED)/scripts/plant.py" --repo . <plants.json>`, since every plant runs a test suite (I5).
+
+   `docs/README.md`'s guides line no longer says none exists; `docs/architecture.md` gains hosts and the `docs/guides/` tree line.
+
+Gates: G-st (N = 52 cases + 52 self-plants), G-cp, S33's three runs, step 7's run, G-rec, G-lint (6 files, the guide added), G-disc, G-red, G-rev.
+
+### P3a — The claims checker's frame and the index format
+
+Rows C1 to C4, C9 to C14, C20, C21 (12 rows).
+
+1. Re-ground; confirm no `scripts/check_claims.py` here (`git cat-file -e HEAD:scripts/check_claims.py` exits 128).
+2. Write the skeleton (MADR A9), the format detection, repository resolution, and the self-test frame with A10's rule. The fixture is a git repository holding a file at two commits, a fetched copy, and records in each format. The marker record is used only by C3's detection case in this phase.
+3. Write the 12 cases and self-plants; `--self-test` exits 1 on each.
+4. Build: detection (C3, C4); index rows at a revision, in the working tree, fetched and run (C9 to C12); malformed and duplicate rows (C13); reporting every failure (C14); the revision line (C20); the interpreter and `git` checks (C1, C21); unreadable records (C2).
+5. G-cp: let a duplicate id pass. Expect `FAIL case C13`.
+6. Parity, read-only: on a scratch clone of gobble-cli with its working tree laid over it, run go-shared's checker and the draft (`tools-draft/check_claims.py`) on `docs/decisions/0076-PLAN-minion-sub-agents-on-any-model-over-in-process-acp.md`. Use the same `--repo`, `--fetched` and `--placeholder` arguments, the other repositories' checkouts read-only. The two runs must give the same set of failing ids and the same exit code. A difference is a stop.
+7. Docs: `docs/architecture.md` gains the tree line and the `check_claims.py` subsection; `AGENTS.md` gains "Before every commit that touches `scripts/check_claims.py`, run `python3 scripts/check_claims.py --self-test` (needs `git`; offline; 0004-MADR A9)."
+
+Gates: G-st (N = 12 + 12), G-cp, step 6's two runs, G-rec, G-lint (6), G-disc, G-red, G-rev.
+
+### P3b — The marker format and the modes
+
+Rows C5 to C8, C15 to C19 (9 rows).
+
+1. Re-ground.
+2. Fixture: marker rows that pass, moved text, a missing repository and revision, a malformed item; a changed, an untracked and a format-less record for `--changed`; a plants spec for `--plants`.
+3. Write the 9 cases and self-plants; `--self-test` exits 1 on each.
+4. Build: marker rows (C5 to C8), `--rev` (C15), `--changed` (C16), `--fixes` (C17), `--json` (C18), `--plants` (C19).
+5. G-cp: make `--changed` skip untracked records. Expect `FAIL case C16`.
+6. Parity, read-only: on a scratch clone of go-llmprovider-sdk at its HEAD, run go-shared's checker and `tools/claims.py` on three records that hold a marker, chosen at the phase's base. They must give the same failing ids. Exit codes may differ only as MADR A14 lists. A difference is a stop.
+7. Docs: `docs/guides/writing-an-evidence-index.md` covers both formats, the repository rules, run rows, `--changed` and `--plants`. `docs/README.md` and `README.md` gain "check a record's evidence index", and `docs/architecture.md` gains the modes.
+
+Gates: G-st (N = 21 + 21), G-cp, step 6's runs, G-rec, G-lint (7 files), G-disc, G-red, G-rev.
+
+### P4 — go-shared's CI and the floor
+
+Rows W1 to W3, F1 (4 rows).
+
+1. Re-ground: the action SHAs in MADR A2 and A11 are still the fleet's (`actions/checkout`, `actions/setup-go`), and `actions/setup-python`'s `v7.1.0` still resolves to `6d4fd22b20465ccc0f7354476588e8df7c9ca0e0`. A difference is a stop.
+2. Write `.github/workflows/selftest.yml` as MADR A11 states.
+3. W2: `go run github.com/rhysd/actionlint/cmd/actionlint@v1.7.12 .github/workflows/selftest.yml`, exit 0; on a scratch copy with `runs-onn`, exit 1.
+4. W3: a scratch Python check of the workflow text: each `uses:` pinned to 40 hex digits with a `# v` comment, `permissions: contents: read`, and `persist-credentials: false` on the checkout. It prints a `FAIL` line per breach and exits 0 on this file. On a scratch copy with `actions/checkout@v7` it exits 1 with one `FAIL` line.
+5. F1: `AGENTS.md` states "Every script here is standard-library Python, floor 3.12." Re-run the three existing scripts under `python3.12`, as in MADR A2: exit 0 each.
+6. Docs: `docs/architecture.md` replaces "No CI workflow" with the workflow's description and adds the floor; `AGENTS.md` names the workflow beside the pre-add list.
+7. W1, after the owner commits and pushes P4: `gh run list --workflow selftest.yml --limit 1`, then `gh run view <id>` shows three successful jobs. Its plant follows the owner's answer to the hand-back's question. *(2026-11-29: answered; the plant is step 8, MADR A16.)*
+8. W1's plant (MADR A16), done by the coordinator, not the builder, during P4's build and after the owner has pushed `main` with P3b:
+   1. `git clone <go-shared> <scratch>/ci-plant`; copy in P4's working-tree files; in that clone's `scripts/plant.py`, make P1b's G-cp change (S11 accepts another row's tag); then `git -C <scratch>/ci-plant switch -c ci-plant`, `git -C <scratch>/ci-plant add -A` and `git -C <scratch>/ci-plant commit --no-edit` (the global hook writes the message). The branch holds exactly one commit beyond the owner's pushed `main`.
+   2. `git -C <scratch>/ci-plant push https://github.com/maccavelli/go-shared.git ci-plant:refs/heads/ci-plant`, through the global pre-push guard.
+   3. `gh run list --repo maccavelli/go-shared --branch ci-plant --workflow selftest.yml --limit 1`, then `gh run view <id> --repo maccavelli/go-shared --log-failed`. It passes when exactly three jobs, `selftest (ubuntu-24.04)`, `selftest (macos-15)` and `selftest (windows-2025)`, each fail at the step `python scripts/plant.py --self-test`, and each log holds `FAIL case S11`. Record the run id, the three conclusions and each `FAIL case S11` line.
+   4. `git push https://github.com/maccavelli/go-shared.git --delete ci-plant`, then `gh api repos/maccavelli/go-shared/branches/ci-plant` exits non-zero (404). Remove `<scratch>/ci-plant`.
+   5. Then step 7 runs on the owner's push of `main`.
+
+Gates: W2, W3, the F1 runs, G-rec, G-lint (7), G-disc, G-red, G-rev; W1 after the push.
+
+### Verification
+
+* Every row S1 to S36 except S33 has a `plant.py` case named by its id, and every C row a `check_claims.py` case. Each case has its own self-plant that fails it alone. A scratch script reads the MADR's two state tables and the self-tests' output and prints a `FAIL` line for any row lacking either; it is first seen failing on a copy of the table with one row added.
+* Every phase's gates are recorded with host and exit code, each with its plant seen failing.
+* `git status --porcelain` of every consumer clone or checkout read in P1b, P2b, P3a and P3b is unchanged by any run.
+* No path, host name or account name in the changed files (G-disc, G-red, and a search for the local account name and the host name, described, not quoted).
+
+### Rollout and Rollback, amended
+
+The owner commits each phase with `git commit --no-edit` and pushes when asked. Consumers take the commit that their phase needs:
+
+| Consumer step | Needs |
+| :--- | :--- |
+| gobble's plants | P1b |
+| gobble's claims checks | P3a |
+| magic-cli-remote's Go plants | P1b |
+| magic-cli-remote's command rows | P2a |
+| any `race` row | P2b |
+| the SDK's claims retirement | P3b |
+
+Rollback before a consumer names a commit: delete the phase's new files and restore the docs it changed. Afterwards: a new commit here and the consumer's own record.
+
+### Docs rows
+
+* `README.md` and `docs/README.md` "I want to…":
+  * "prove a test catches a planted break, on a scratch clone" (P1a);
+  * "write a plants file" (P2b);
+  * "check a record's evidence index" (P3b).
+* `docs/README.md` Records: the 0004 rows, `proposed` until accepted (already written).
+* `docs/architecture.md`: `plant.py` (P1a, extended in P1b to P2b); `check_claims.py` (P3a, P3b); the guides tree line (P2b); CI and the floor (P4).
+* `AGENTS.md`: the two pre-add sentences (P1a, P3a); the floor and CI (P4).
+* `docs/guides/writing-a-plants-file.md` (P2b); `docs/guides/writing-an-evidence-index.md` (P3b).
+
+## Amendment B — 2026-11-29: record pass 3
+
+The MADR's Amendment B records the owner's ruling "Keep the full matrix; measure it in P1a, budget from that (Recommended)" and the delta check's fixes. The owner approved pass 3: "Approve pass 3, then bring me the plan (Recommended)". This amendment changes Amendment A's phases as follows; whatever it does not name stands.
+
+### Gates, amended
+
+* **G-st** drops Amendment A's five-minute limit. From P1a's measurement on, it runs `--self-test --budget <B>` for `plant.py` (`--budget <B_claims>` for `check_claims.py`), and records the `self-test: took <s> s` line.
+* **G-rows** (new): `python3 tools/check_rows.py --madr docs/decisions/0004-MADR-house-the-plant-tool.md --output <the self-test's output file>`, exit 0. Its plant is a copy of the MADR with one row added to B7's table: exit 1, one `FAIL` line naming that row. It runs in P1b, P2b, P3b and P4.
+* **G-lint's file count** becomes 6 after P2c and 7 after P3b (the two guides).
+* **Fixture commits** in both self-tests use `git -c user.name=fixture -c user.email=fixture@invalid`.
+
+### Scope, amended
+
+Add `tools/check_rows.py` (new, P1b; go-shared's own maintainer tool, MADR B10).
+
+### P1a, amended
+
+* Step 2's fixture gives the base two commits and a tag, for S31b in P2b.
+* Step 4 adds `--budget` and the `took` line (T1).
+* New step 5a, after the build: run `python3 scripts/plant.py --self-test` three times on this Mac, then three times each through `~/.agents/skills/available-dev-hosts/scripts/run-on-host --need linux -- python3 scripts/plant.py --self-test` and `--need windows -- python scripts/plant.py --self-test`, one host at a time.
+  * Record each run's wall time `W` and case-run count `R` (the self-test prints both).
+  * Compute `B = 2 × c_max × 53 × 54` (MADR B2), and record it in the execution record as T1's budget.
+  * A `"ran":false` or fallback line is not a measurement for that host.
+* G-cp stays S6c; T1's plant is `--self-test --budget 1`, which exits 1.
+
+### P1b, amended
+
+* It adds S16d: a fixture with two parallel tests, one of them the own test, outliving the timeout.
+* It writes `tools/check_rows.py` (MADR B10) before the cases. That tool's plant is in G-rows.
+* Gates: G-st (N = 37 cases + 37 self-plants), G-cp, the smoke, G-rows, G-rec, G-lint (5), G-disc, G-red, G-rev.
+
+### P2a
+
+Unchanged, but G-st's N is 45 + 45.
+
+### P2b, amended
+
+* Rows S30 to S33, S6b, S31, S31b (merged, MADR B3), S32b, S32c, S19c: 8 cases, with S33 a gate.
+* Step 2's stub ships as dotfiles 0037 does and drops `objects/info/alternates`. The fixture test for S31b runs `git cat-file -p HEAD^{tree}`, `git rev-list --count HEAD` and `git tag`.
+* For S19c, a `setup` writes an ignored file that the remote test reads.
+* Step 4 commits `setup`'s outputs into the base with `git add -f` (MADR B4), and clones with `Path(base).as_uri()` (B8).
+* Step 8, the guide, moves to P2c.
+* S33 also re-measures T1 on the three hosts, with `--budget B`.
+* Gates: G-st (N = 53 + 53), G-cp (S31), S33's three runs, step 7's real remote plant, G-rows, G-rec, G-lint (5), G-disc, G-red, G-rev.
+
+### P2c — The plants guide (new; docs only)
+
+1. Write `docs/guides/writing-a-plants-file.md` with Amendment A's P2b step 8 contents. Add `setup`'s outputs and why they are committed (MADR B4), and the remote clone's single commit (B1, B3).
+2. `docs/README.md`'s guides line, and "write a plants file" in both "I want to…" tables.
+3. Gates: G-rec, G-lint (6), G-disc, G-red, G-rev (docs review).
+
+### P3a, amended
+
+* It adds C3b, with an SDK-shaped fixture: a marker, an "Evidence index" heading and a four-column table. Detection reads the header row (MADR B5).
+* It adds T2. The P1a measurement procedure runs here for `check_claims.py`, giving `B_claims = 2 × c_max × 25 × 26`.
+* Gates: G-st (N = 13 + 13), G-cp (C13), the parity run, G-rec, G-lint (6), G-disc, G-red, G-rev.
+
+### P3b, amended
+
+* It adds C7b: a fixture repository outside this one, with the script run from here. It adds C17b, an index row with a `path:N-M` range. It adds C19b: `self` kept in a `--plants` copy.
+* The evidence-index guide states the resolution order (explicit `--repo`, then `self`, then the parent, then the grandparent). It also warns that the search can pick a stale sibling checkout, and says to pass `--repo` then (MADR B6).
+* Gates: G-st (N = 25 + 25, `--budget B_claims`), G-cp (C16), the SDK parity run, G-rows, G-rec, G-lint (7), G-disc, G-red, G-rev.
+
+### P4, amended
+
+* Step 2's workflow carries `timeout-minutes` on each self-test step, `ceil(B / 60)` and `ceil(B_claims / 60)`, and 5 for each older script. The job's limit is the sum plus 10. The two new scripts' steps pass `--budget` (MADR B2).
+* Step 4's W3 check also asserts those limits; its plant removes one step's `timeout-minutes`.
+* New step 6a, W4, before the owner pushes: `run-on-host --need linux -- <each of the five commands>`, then the same with `--need windows`, using `python` there. One host at a time, each exit 0, no `"ran":false` or fallback line.
+* Gates: W2, W3, W4, F1's runs, G-rows, G-rec, G-lint (7), G-disc, G-red, G-rev; then W1's plant (step 8) and W1 after the push.
+
+### Status
+
+The execution record is not started. P1a waits for the MADR's acceptance and the owner's approval of this plan.
+
+### P1a execution record — pass 1 (2026-11-29), stopped on two deviations
+
+**Approval.** The owner, 2026-11-29, exact: "Approve and build now (Recommended)". The MADR is `accepted`; this plan is `in-progress`; P1a only.
+
+**Re-ground.** `git cat-file -e HEAD:scripts/plant.py` exited 128 before the build, and `check_records.py --next` had given `0004`. The gobble draft at `<scratch>/g0076/tools-draft/plant.py` still hashes to `7042b0b4a5b415f9…`.
+
+**What P1a built.** `scripts/plant.py`:
+
+* the plants file and its refusals (D3, A3);
+* `--repo` checks;
+* the base, built by `git clone --shared --no-checkout`, `git read-tree HEAD`, the working-tree overlay and `git commit-tree`, on branch `plant-base`;
+* `setup`, with its outputs committed by `git add -A --force` (MADR B4; built here, not in P2b, because B4 supersedes A3's copy, so the copy was never built);
+* the baseline per key, and `--only`;
+* per-plant `git clone --shared --branch plant-base`;
+* removal with an `onexc` handler;
+* the revision line, `--budget`, and the self-test frame from gobble's draft, with the cached go-run seam (A10).
+
+P1a's interim behaviour, as Amendment A's phases imply:
+
+* a plant that runs is reported `FAIL <name> [<row>]: not judged until P1b (go test exited N)`, and the run exits 1;
+* command plants are reported as built in P2a, and race and host plants as built in P2b, without running.
+
+**Red, then green** (this Mac):
+
+| Run | Script | Result |
+| :--- | :--- | :--- |
+| red | a scratch copy with the production section stubbed (`<scratch>/go-shared-0004-p1a/red/plant.py`) | exit 1: all 17 cases `FAIL` (e.g. `FAIL case S6: exit 0, want 2 'baseline fails' and no plant run`), all 17 self-plants `anchor found 0 times`; `34 checks, 0 passed, 34 failed` |
+| green, pass 1 | `scripts/plant.py`, through `run-heavy` | exit 0: 17 `ok case`, 17 `ok self-plant`, each failing only its own case; `self-test: took 102.1 s`, `306 case runs`, `34 checks, 34 passed, 0 failed` |
+
+**Plants.** Each self-plant's quoted line, from the green run:
+
+* S1: `check_python gave None and None`.
+* S2: `empty: exit 0, want 2 naming plants.json`.
+* S3: `unknown key: exit 1, want 2 naming plant 1`.
+* S3b: `exit 1, want 2 naming -run=X`.
+* S4: `exit 0, want 2 'no plant named'`.
+* S5: `no commit: exit None, want 2 with a message and no traceback`, with a traceback on stderr.
+* S5b: `exit 2, want 2 'not the top'`.
+* S6: `exit 1, want 2 'baseline fails' and no plant run`.
+* S6c: `baselines ['300s', '300s', '200s']`.
+* S18: `status or calc.go changed: True`.
+* S19: `0 of 2 runs saw the working tree as decided`.
+* S19b: `with setup: exit 2 … baseline fails`.
+* S20: `0 runs saw the plant in their own clone, want 2`.
+* S21: `--keep: … the kept clone missing`.
+* S24: `first lines [(2, ''), (2, '')]`.
+* S35: `exit None`, with a traceback.
+* S36: `remove_tree raised OSError`.
+
+**G-cp.** A scratch copy with S6c's break (`<scratch>/go-shared-0004-p1a/cp/plant.py`), self-tested through `run-heavy`, exited 1. Its one `FAIL case` line is `FAIL case S6c: baselines ['300s', '300s', '200s'] and, with --only c, ['200s']; want ['300s', '200s'] and ['200s']`.
+
+**Timing (T1, MADR B2).** The `run-on-host` in use is the HEAD version: dotfiles 0037 is in review, so a remote run copies the whole tree (118 files here). That does not change P1a's results.
+
+| Host | Run | Wall time | Case runs | Exit |
+| :--- | :--- | :--- | :--- | :--- |
+| this Mac, `run-heavy` | 1 | 102.1 s | 306 | 0 |
+| this Mac, `run-heavy` | 2 | 98.1 s | 306 | 0 |
+| this Mac, `run-heavy` | 3 | 95.1 s | 306 | 0 |
+| `run-on-host --need linux` | 1 | 18.0 s | 306 | 0 — ran in the Windows laptop's WSL `Ubuntu-24.04`, not on the Linux machine (deviation 2) |
+| `run-on-host --need windows` | 1 | 293.3 s | 306 | 1 — `FAIL self-plant S36: failing cases [], want only S36` (deviation 1) |
+
+The measurement stopped there; the remaining runs (Windows 2 and 3, the Linux machine 1 to 3) wait for the rulings. On the runs so far, `c_max` is Windows' 293.3 / 306 = 0.958 s per case run. That gives a provisional `B = 2 × 0.958 × 53 × 54 ≈ 5,486 s`. **B is not set**: B2 takes the slowest of three runs per host, and two hosts are incomplete.
+
+**Deviation 1 (2026-11-29): S36's self-plant cannot be caught on Windows.**
+
+* The plant drops the parent-directory `chmod` from `_onexc`. On Windows a read-only directory does not block deleting its file, so the case passes under the plant, and the Windows self-test exits 1. MADR A12's row S36 foresaw the case passing there ("on Windows the case passes either way, said so"). The tool does not yet implement that "said so", so the self-test fails on Windows, and so would P4's CI.
+* Not pre-existing; found in this pass.
+
+**Deviation 2 (2026-11-29): `run-on-host --need linux` chose WSL.**
+
+* `pick-host` scored the Linux machine 0.8872 and the Windows laptop's WSL `Ubuntu-24.04` 0.5200, and claimed the distro, the lower score (`time-linux-1.txt`).
+* `run-on-host` has no option that pins the Linux machine; only `--race` keeps a run out of WSL (`run-on-host:1350-1351`; the hosts skill, line 85). The plan and the coordinator's brief name the Linux machine.
+
+**Gates** (this Mac, on scratch clones with P1a's files, new ones intent-to-add; output in `<scratch>/go-shared-0004-p1a/gates2/`):
+
+| Gate | Clean | Its plant |
+| :--- | :--- | :--- |
+| G-rec | exit 0 | a broken link in `docs/architecture.md`: exit 1, `1 broken relative link(s)` |
+| G-lint | exit 0, `Linting: 5 files`, `0 issues` | a 255-character line of words in `docs/architecture.md`: exit 1, `1 issue in 1 file`. The first plant, a run of `x` with no space after column 200, was not caught: MD013's non-strict mode allows it. The plant was replaced; the gate was not changed. |
+| the records, linted explicitly | exit 1, MD004 286 and MD013 165 only, the profile 0003's records have | — |
+| G-disc | exit 0, 27 files, 0 findings | a home path in `scripts/plant.py`: exit 1, 1 finding |
+| G-red | `would edit 0 file(s)` | `would edit 1 file(s)` |
+| G-rev | not run: P1a stops before review | — |
+
+**Docs rows:**
+
+* `docs/architecture.md:25` — fixed (tree line); `docs/architecture.md:70-94` — fixed (the `scripts/plant.py` subsection, P1a's behaviour);
+* `AGENTS.md:113` — fixed (pre-add sentence);
+* `README.md:17` and `docs/README.md:36` — fixed ("I want to…" row);
+* `docs/README.md:24-25` — fixed (status `accepted` and `in-progress`).
+
+docs: searched `README.md`, `AGENTS.md`, `docs/README.md`, `docs/architecture.md`.
+
+**Porcelain:** `M AGENTS.md`, `M README.md`, `M docs/README.md`, `M docs/architecture.md`, `?? docs/decisions/0004-MADR-…`, `?? docs/decisions/0004-PLAN-…`, `?? scripts/plant.py`. Nothing staged.
+
+**Pass count:** P1a build pass 1.
+
+### P1a deviation entries (2026-11-29), and pass 1 continued
+
+**The owner's rulings** (AskUserQuestion, 2026-11-29), exact. They are recorded in the MADR's Amendment C.
+
+* Measurement: "Full matrix in CI only; own case plus neighbours locally (Recommended)". Option text: "Each plant runs its own case and its declared neighbours locally (fast); CI runs the full matrix on three OSes with the measured budget."
+* Deviation 1: "A Windows-only input: a file held open (Recommended)".
+* Deviation 2: "Wherever 'Linux' lands, host recorded (Recommended)".
+
+**Deviation 1, resolved.** Files added to P1a's work, inside its Scope (`scripts/plant.py`):
+
+* the removal handler retries 25 times, 0.2 s apart (MADR C3);
+* row S36b's case and self-plant;
+* `CASE_ONLY_ON` and `PLANT_ONLY_ON`: S36's plant runs on POSIX only, S36b on Windows only, with `skip` lines elsewhere.
+
+P1a now holds 18 cases.
+
+**Deviation 2, resolved.** T1's Linux figure comes from wherever `--need linux` lands, with the host named. All three Linux runs below landed on the Windows laptop's WSL `Ubuntu-24.04`. CI's `ubuntu-24.04` run is binding (MADR C4), at P4.
+
+**The measurement ruling.** Every `SELF_PLANTS` entry now declares its neighbours, and `--self-test` runs each plant against its own case and those neighbours. `--self-test --full` runs the full matrix, with `judge_plant` naming undeclared neighbours (MADR C2). Gate G-st below means the local mode; T1's measurement is `--full`.
+
+**The runs after the change:**
+
+| Run | Host | Result |
+| :--- | :--- | :--- |
+| local mode | this Mac, `run-heavy` | exit 0; `skip case S36b: windows only`, `skip self-plant S36b: windows only`; 17 cases and 17 self-plants ok; `took 42.0 s`, `61 case runs`, `34 checks, 34 passed, 0 failed` |
+| T3, the broad copy (S3's plant refuses every file; no neighbours), local | this Mac | exit 0, `ok self-plant S3 … 0 other case(s) hold`: the local mode cannot see it, as T3 expects |
+| T3, the broad copy, `--full` | this Mac | exit 1: `FAIL self-plant S3: also fails S3b, S4, S5b, S6, S6c, S18, S19, S19b, S20, S21, S35; undeclared neighbour(s) S3b, S4, S5b, S6, S6c, S18, S19, S19b, S20, S21, S35` |
+| T3's plant, the blind copy (`judge_plant` ignores other failures), `--full` | this Mac | exit 0, `ok self-plant S3`: without the check the broad plant passes, so the check is what catches it |
+
+**Timing (T1), `--self-test --full`, three runs per host:**
+
+| Host | Runs (wall time) | Case runs | Exit |
+| :--- | :--- | :--- | :--- |
+| this Mac, `run-heavy` | 137.5 s, 138.6 s, 138.4 s | 306 each (17 cases; S36b skipped) | 0, 0, 0 |
+| `--need linux`, landed on the Windows laptop's WSL `Ubuntu-24.04` each time | 21.8 s, 22.2 s, 22.8 s | 306 each | 0, 0, 0 |
+| `--need windows`, the Windows laptop | 302.0 s, 299.4 s, 316.1 s | 324 each (18 cases; S36 skipped) | 0, 0, 0; `ok self-plant S36b: case S36b reports it (remove_tree raised PermissionError while a file was held for 0.6 s); 17 other case(s) hold` |
+
+The Mac's full runs took about 138 s, against 95 to 102 s before the change. This Mac's run-heavy queue was running other sessions' jobs between and around these runs (their `queued` lines are in the logs). The figure is recorded as measured.
+
+**The budget, set.** The slowest per-run cost is Windows' third run: 316.1 / 324 = 0.9756 s per case run. So `B = 2 × 0.9756 × 54 × 55 = 5,795.2 s`, set at **5,796 s**. CI's `plant.py` step therefore gets `timeout-minutes: 97`, `ceil(5,796 / 60)`, and passes `--full --budget 5796` (P4). *(2026-11-29: superseded. B is 7,895 s at Amendment D's final case count; see "B at the final case count" below.)*
+
+**Docs rows, added:**
+
+* `docs/architecture.md:86-88` — fixed (removal retries for a held file);
+* `docs/architecture.md:91-96` — fixed (local mode, `--full`, `skip` rows).
+
+**T1's plant.** `--self-test --full --budget 1` on this Mac exited 1, with `FAIL self-test: took 136.7 s, budget 1 s`.
+
+**G-st under the floor.** The local mode under this Mac's Homebrew `python3.12` exited 0: `took 49.6 s`, `61 case runs`, `34 checks, 34 passed, 0 failed`.
+
+**G-cp, re-run with the new driver.** The S6c-broken copy (`<scratch>/go-shared-0004-p1a/cp2/plant.py`) in local mode exited 1, with `FAIL case S6c: baselines ['300s', '300s', '200s'] …`. Its self-plant lines also fail, as a broken copy's must: S4's and S6's neighbour S6c fails, and S6c's own anchor is gone.
+
+**Pass count.** P1a build pass 1, finished after the rulings. No second build pass.
+
+### P1a deviation entry (2026-11-29): the review's findings, pulled into pass 2
+
+The code review of pass 1 returned PASS WITH NOTES, with no blocker. The owner ruled (AskUserQuestion, 2026-11-29), exact:
+
+* "All three into P1a now (Recommended)" — option text: "New rows with tests and plants in pass 2; (a) and (b) break the record's own 'no traceback' and 'never the live tree' rules, and (c) blocks P4."
+* "Both into P1a pass 2 (Recommended)" — option text: "Each a few lines, with a test; same pass as the others, no extra pass."
+* "Time limit with a flag, default 600 s (Recommended)" — option text: "A row: setup past the limit is killed and reported as a FAIL line, exit 1; `--setup-timeout` overrides."
+
+The MADR's Amendment D records them as rows S37 to S45 (and the reviewer's in-row notes) before any code.
+
+**Files.** P1a's Scope is unchanged: `scripts/plant.py`, `docs/architecture.md`, this pair.
+
+**The in-row fixes, in the same pass:**
+
+* `docs/architecture.md`'s `plant.py` section gains `--only`, `--budget`, `--setup-timeout`, the summary line, and how a maintainer declares a plant's neighbours.
+* The docstring cites Amendments C and D.
+* `--full` and `--budget` without `--self-test` are refused (S45).
+
+**What changes in the record.** Amendment B's gate text G-st, "N = cases + self-plants", now reads "N = cases + self-plants, plus 1 when `--budget` is given". The code's count of the budget as one check is kept.
+
+**Budget.** B is recomputed only if the per-case-run cost moves more than 10% on a host. The count changes regardless: `R_final` is now `63 × 64`.
+
+This is P1a pass 2; a third pass needs the owner.
+
+### P1a pass 2 execution record (2026-11-29) — stopped on an unexpected state
+
+**Red.** Pass 2's nine cases ran first against pass 1's production code, through `run-heavy` on this Mac; the run exited 1:
+
+* `FAIL case S37: exit None … Traceback`;
+* `FAIL case S38: remove_tree raised TypeError: open() missing required argument 'flags' (pos 2)`;
+* `FAIL case S39: exit None … Traceback`;
+* `FAIL case S40: edit through a symlink: exit 1`;
+* `FAIL case S41: exit 1`;
+* `FAIL case S42: the parent's mode became 0o700; raised None`;
+* `FAIL case S43: exit 1; data.txt in 1 of 2 runs`;
+* `FAIL case S44: exit 2 … usage`;
+* `FAIL case S45: --full: exit 1, want 2`.
+
+**Green, local** (this Mac, `run-heavy`). Exit 0: 26 cases and 26 self-plants, `took 56.4 s`, `95 case runs`, `52 checks, 52 passed, 0 failed`. Each new self-plant was caught by its own case, its neighbours holding. For example, `ok self-plant S44: case S44 reports it (setup's child 43607 survived the timeout)` and `ok self-plant S38: … TypeError …`.
+
+**`--full`, first run on each of two hosts:**
+
+| Host | Result |
+| :--- | :--- |
+| this Mac | exit 1, `took 267.1 s`, `702 case runs`. Two undeclared neighbours: `FAIL self-plant S19: also fails S40` and `FAIL self-plant S19b: also fails S44`. |
+| the Windows laptop | exit 1, `took 573.8 s`, `576 case runs`. The same S19b/S44 failure, and `FAIL self-plant S41: case S41 still holds`. |
+
+**Deviation, resolved within the rows (2026-11-29).** C2's check did its job: it found two cases that depended on another row's plant.
+
+* S40's symlinks are now staged in its fixture (`git add`), so S19's plant, which drops untracked files, no longer reaches S40. S40 was added to S19's neighbours.
+* S19b's self-plant was swapped, as Amendment A's rule for plants allows: it was "`setup` ignored" and is now "`setup`'s outputs not committed" (the `add -A --force` line replaced by `pass`), so S44's `setup` still runs. S44 was added to S19b's neighbours.
+* The local self-test after the swap exited 0: `52 checks, 52 passed, 0 failed`, `took 57.3 s`. The S19 and S19b self-plants were caught by their own cases.
+
+**Unexpected state (2026-11-29): the S41 self-plant cannot be caught on Windows, so the task stops here.**
+
+Probes (`<scratch>/go-shared-0004-p1a/probe-crlf/`, read-only, in temporary directories):
+
+* On the Windows laptop, git `2.56.0.windows.1` with `core.autocrlf=true` set through `GIT_CONFIG_COUNT` (git config shows `command line: true`): a plain `git clone --shared` still checks out LF (`b'line one\nline two\n'`). With `GIT_CONFIG_GLOBAL` pointing at a file holding `autocrlf = true`, the same clone checks out CRLF (`b'line one\r\nline two\r\n'`), and `-c core.autocrlf=false` gives LF.
+* On this Mac (git 2.56.0), both `GIT_CONFIG_COUNT` and `GIT_CONFIG_GLOBAL` give CRLF.
+
+So S41's case, which forces autocrlf through `GIT_CONFIG_COUNT` as Amendment D states, is not red on Windows. The plant there is unobservable. Not pre-existing: found in this pass's first Windows `--full` run.
+
+**Not yet done:**
+
+* the post-swap `--full` runs on the three hosts (the Linux run was never started);
+* the timing comparison. On the runs above, this Mac's per-case-run cost is 267.1 / 702 = 0.380 s, against 0.453 s in pass 1 (−16%), and Windows' is 573.8 / 576 = 0.996 s, against 0.976 s (+2%). B is unchanged pending the post-swap runs;
+* the docs gates on a scratch clone;
+* G-cp for pass 2.
+
+**Seen in passing, outside the rows:** on this Mac each `git clone` runs the global hooks path's post-checkout hook, which printed `Valid: …` lines during the probe. The tool's base and plant clones run it too. It is a follow-up, not built.
+
+**Pass count:** P1a pass 2, stopped.
+
+### P1a deviation entry (2026-11-29): S41's forcing method, the S19b swap and the S40 fixture (pass 2, continued)
+
+* **S41.** The owner, exact: "Use a temporary global config file (Recommended)". Option text: "S41's test sets autocrlf through `GIT_CONFIG_GLOBAL`; a wording change in the record; the case and its plant are real on every OS; then the full runs."
+  * The MADR's Amendment D, entry D4, amends D2 and row S41, with the probe evidence: git 2.56.0.windows.1 ignores `GIT_CONFIG_COUNT` for the checkout's autocrlf, and `GIT_CONFIG_GLOBAL` works.
+  * `case_s41` writes a temporary file holding `[core] autocrlf = true` and points `GIT_CONFIG_GLOBAL` at it for the run, which keeps the host's real global configuration out. It restores the variable and removes the file in `finally`.
+* **S19b's self-plant, swapped** (recorded in pass 2's execution record and repeated here as the deviation). It was "`setup` ignored"; it is now "`setup`'s outputs not committed". The old plant also failed S44, whose `setup` then never ran. S44 joined S19b's declared neighbours.
+* **S40's fixture.** Its symlinks are now staged (`git add escape.txt linkdir`), so S19's plant (untracked files dropped) no longer removes S40's input. S40 joined S19's declared neighbours.
+* **Files:** `scripts/plant.py` only, inside P1a's Scope. This is still pass 2.
+
+### P1a pass 2, finished (2026-11-29)
+
+After D4's change to S41 (`GIT_CONFIG_GLOBAL`, a temporary file, removed in `finally`):
+
+| Run | Host | Result |
+| :--- | :--- | :--- |
+| local `--self-test` | this Mac, `run-heavy` | exit 0; `took 64.5 s`, `97 case runs`, `52 checks, 52 passed, 0 failed`; `ok self-plant S41: case S41 reports it (exit 1 …)` |
+| `--full` | this Mac, `run-heavy` | exit 0; `took 290.0 s`, `702 case runs`, `52 checks, 52 passed, 0 failed` |
+| `--full` | `--need linux`, landed on the Linux machine | exit 0; `took 115.8 s`, `702 case runs`, `52 checks, 52 passed, 0 failed` |
+| `--full` | `--need windows`, the Windows laptop | exit 0; `took 563.9 s`, `576 case runs`, `47 checks, 47 passed, 0 failed`; `ok self-plant S41: case S41 reports it (exit 1 …); 23 other case(s) hold`; `ok self-plant S36b: … PermissionError while a file was held for 0.6 s` |
+| plant gate: S40's break, local | this Mac, `run-heavy` | exit 1, with one `FAIL case S40: edit through a symlink: exit 1` line |
+
+**Timings and B.**
+
+| Host | Per case run, now | Pass 1 | Change |
+| :--- | :--- | :--- | :--- |
+| this Mac | 290.0 / 702 = 0.413 s | 0.453 s | −8.8% |
+| the Windows laptop | 563.9 / 576 = 0.979 s | 0.976 s | +0.3% |
+| Linux | 0.165 s on the Linux machine | 0.0745 s on WSL | another host, so not a like-for-like change |
+
+No host moved by more than 10%, so B stays at **5,796 s** and CI's `timeout-minutes` at 97, as the coordinator's brief directs. B2's formula with Amendment D's `R_final = 63 × 64` would give `2 × 0.979 × 4,032 ≈ 7,894 s`. That figure is recorded here for the owner's decision; it is not applied. *(2026-11-29: applied, by the record's own B2 formula; see "B at the final case count" below.)*
+
+**Gates** (scratch clones; `<scratch>/go-shared-0004-p1a/gates6/`):
+
+| Gate | Clean | Plant |
+| :--- | :--- | :--- |
+| records check | exit 0 | broken link: exit 1 |
+| markdownlint | exit 0, `Linting: 5 files`, 0 issues | 255-character line: exit 1 |
+| the records, linted explicitly | MD004 397, MD013 206 only (records are outside the globs) | — |
+| `check_disclosure.py` | exit 0, 27 files | home path: exit 1 |
+| redact dry run | `would edit 0 file(s)` | `would edit 1 file(s)` |
+
+**Docs rows:**
+
+* `docs/architecture.md:79-115` — fixed (`--only`, `--setup-timeout`, autocrlf, force-added files, symlink refusal, removal reporting, the summary line, neighbour declaration, `--budget`, the usage error, exits);
+* `scripts/plant.py:4` and `:38-41` — fixed (cites Amendments A to D, and the exits).
+
+docs: searched `AGENTS.md`, `README.md`, `docs/README.md`, `docs/architecture.md` and the docstring.
+
+**Pass count:** P1a pass 2, finished. No third pass.
+
+### B at the final case count (2026-11-29)
+
+The coordinator directed that B be applied by B2's own formula at Amendment D's final case count. This is a mechanical application, not a new ruling.
+
+* `c_max` is the Windows laptop's pass-2 `--full` run: 563.9 s / 576 case runs = 0.978993 s per case run. That is the slowest host. This Mac was 0.413 s and the Linux machine 0.165 s.
+* `R_final = 63 × 64 = 4,032`: 63 `plant.py` cases, each run once clean and once under each of 63 self-plants (MADR Amendment D, D3).
+* `B = 2 × c_max × R_final = 2 × 0.978993 × 4,032 = 7,894.6 s`. Rounded up, as pass 1 rounded 5,795.2 to 5,796, **B = 7,895 s**. The coordinator's brief gave ≈ 7,894. Rounding up keeps the budget at or above the formula's value.
+* CI's `plant.py` step: `timeout-minutes: ceil(7,895 / 60) = ceil(131.58) = 132`, and it runs `--self-test --full --budget 7895`. *(2026-11-30: superseded by pass 4's B, 9,954 s and `timeout-minutes: 166`; P1a pass 4's execution record.)* *(2026-11-30: pass 6's B, 10,855 s and `timeout-minutes: 181`, is current; P1a pass 6's execution record.)*
+
+This supersedes the 5,796 s and 97 minutes stated in pass 1's record and in pass 2's finished record; both carry a dated note. P4 builds the workflow with these values.
+
+### P1a deviation entry (2026-11-29): pass 3, the delta review's four findings
+
+The pass-2 delta review returned PASS, with no blocker. The owner ruled, exact: "Pass 3: all four (Recommended)". Option text: "Each a few lines with a case and a plant; the 3.12 crash and the hang are real on supported setups; delta review, then my gate. Records-only fix of a stale S40 wording goes along."
+
+The MADR's Amendment E records them as rows S46 to S49, written before any code.
+
+* **Finding 4, the choice.** The record defines self-test mode as `--self-test` (MADR D2's usage block), with `--full` (C2) and `--budget` (B2, T1). `--only` is not defined for it, so it is refused, not honoured, along with a plants file, `--repo`, `--keep`, `--setup-timeout` and `--run-on-host` (row S49). Evidence: MADR D2's usage line `python3 <go-shared>/scripts/plant.py --self-test`, and the script's usage line `--self-test [--full] [--budget SECONDS]`.
+* **The S40 wording.** Amendment D's row S40 says "an untracked symlink"; Amendment E corrects it to staged symlinks.
+* **Files:** `scripts/plant.py` and `docs/architecture.md`, inside P1a's Scope.
+* **Budget:** B is recomputed only if a host's per-case cost moves more than 10%. `R_final` is now `67 × 68`.
+
+This is P1a pass 3, the last without the owner.
+
+### P1a pass 3 execution record (2026-11-29) — stopped: the full matrix failed a second time
+
+**Red** (pass 2's production code with pass 3's cases, through `run-heavy` on this Mac):
+
+* Python 3.14, exit 1:
+  * `FAIL case S46: no decode_git_path …`;
+  * `FAIL case S47: exit 1` (pass 2's line, `cannot read …`, not the decided one);
+  * `FAIL case S48: the group kill failing: exit None after 1.3 s … Traceback`;
+  * `FAIL case S49: --self-test absent.json: a self-test started`.
+* Python 3.12 (this Mac's Homebrew `python3.12`), exit 1: `FAIL case S47: exit None … Traceback`, the `RuntimeError` from `Path.resolve()`. That is how S47's red is shown on 3.12. WSL's `Ubuntu-24.04` also has `/usr/bin/python3.12`.
+
+**Green, local.**
+
+* Python 3.14: exit 0, `60 checks, 60 passed, 0 failed`, `took 84.4 s`.
+* Python 3.12: exit 0, `60 checks, 60 passed, 0 failed`, `took 85.5 s`.
+* The new self-plants' lines:
+  * `ok self-plant S46: … '/x/cafÃ©', want '/x/café'`;
+  * `ok self-plant S47: … Traceback`;
+  * `ok self-plant S48: … Traceback`;
+  * `ok self-plant S49: … a self-test started`.
+
+**`--full`:**
+
+| Run | Host | Result |
+| :--- | :--- | :--- |
+| 1 | the Windows laptop | exit 1, `took 910.6 s`, `729 case runs`: `FAIL self-plant S37: also fails S48; undeclared neighbour(s) S48`. S48's third part left `setup` alive while the base was removed; on Windows a live process holds the base open, so removal failed, and S37's plant made that a traceback. Fixed inside the case: its stand-in `kill_tree` now ends the process before reporting it unkilled. The local self-test then exited 0 (`took 84.9 s`). |
+| 1 | this Mac | exit 0, `took 893.6 s`, `930 case runs` (before S48's fix) |
+| 2 | the Windows laptop | exit 0, `took 801.7 s`, `729 case runs`, `53 checks, 53 passed` |
+| 2 | this Mac | exit 0, `took 463.8 s`, `930 case runs`, `60 checks, 60 passed` |
+| 1 | `--need linux`, landed on the Linux machine | **exit 1**, `took 251.3 s`, `930 case runs`: `FAIL self-plant S5: also fails S46; undeclared neighbour(s) S46` |
+
+**The stop.** On the Linux machine the file system allows a name that is not UTF-8, so S46's last part runs there (APFS refuses the name on this Mac). That part used an empty repository, so the base build fails with a `CalledProcessError`. S5's plant removes that catch, which turns the failure into a traceback. This is the full matrix's second failure in pass 3, after Windows' first run, so the stop rule ends the task.
+
+The proposed fix, not applied: give S46's non-UTF-8 repository the fixture's commits (copy the template there), so its base builds and S5's catch is never reached.
+
+**Plant gate.** A copy with S46's break (`<scratch>/go-shared-0004-p1a/cp4/plant.py`), run locally, exited 1 with `FAIL case S46: decode_git_path(b'/x/caf\xc3\xa9\n') = '/x/cafÃ©', want '/x/café'`.
+
+**Timings.** Per case run, against pass 2:
+
+* this Mac: 463.8 / 930 = 0.499 s, against 0.413 s (+21%);
+* the Windows laptop: 801.7 / 729 = 1.0997 s, against 0.979 s (+12%);
+* the Linux machine: 251.3 / 930 = 0.270 s, against 0.165 s (+64%).
+
+Each moved by more than 10%, so B is recomputed by B2 at Amendment E's count: `B = 2 × 1.0997 × 67 × 68 = 2 × 1.0997 × 4,556 = 10,020.7 s`, rounded up to **10,021 s**, giving `timeout-minutes: ceil(10,021 / 60) = 168`. This is provisional: the Linux run is not yet green, and S46's fix would change its cost slightly. *(2026-11-30: superseded by pass 4's B, 9,954 s and `timeout-minutes: 166`; P1a pass 4's execution record.)* *(2026-11-30: pass 6's B, 10,855 s and `timeout-minutes: 181`, is current; P1a pass 6's execution record.)*
+
+**Gates** (scratch clones; `<scratch>/go-shared-0004-p1a/gates9/`):
+
+| Gate | Clean | Plant |
+| :--- | :--- | :--- |
+| records check | exit 0 | broken link: exit 1 |
+| markdownlint | exit 0, `Linting: 5 files`, 0 issues | exit 1 |
+| the records, linted explicitly | MD004 416, MD013 216 only | — |
+| `check_disclosure.py` | exit 0 | exit 1 |
+| redact dry run | `would edit 0 file(s)` | `would edit 1 file(s)` |
+
+**Docs rows:**
+
+* `docs/architecture.md:86-90` — fixed (path decoding, the kill fallback and its line);
+* `docs/architecture.md:94-95` — fixed (symlink loops);
+* `docs/architecture.md:111-112` — fixed (`--self-test` refuses other flags);
+* `scripts/plant.py:4` and `:38-40` — fixed (cites Amendment E; the exits).
+
+**Pass count:** P1a pass 3, stopped. A next pass needs the owner.
+
+### P1a deviation entry (2026-11-29): pass 4, S46's repository gets real commits
+
+The owner, exact: "Pass 4: give S46's repo real commits (Recommended)". Option text: "A few lines so the base builds and the crash path is still tested on Linux; rerun the full matrix on all three hosts (~25 min of runs), then delta review and my gate."
+
+* **What changes.** Case S46's non-UTF-8 part copies the fixture repository, with its commits, to the non-UTF-8 name instead of running `git init` there. The base then builds, the run reaches the plant (`not judged`, exit 1), and S5's plant no longer reaches S46. The MADR's Amendment E, entry E3, amends S46's test text.
+* **Red on pass 2's decoding, on the Linux machine.** A scratch copy whose `decode_git_path` decodes strictly with the locale's encoding, as pass 2's `text=True` did, is self-tested there through `run-on-host --need linux`. S46 must fail.
+* **Files:** `scripts/plant.py`, the case only.
+* **Then:** the local self-test on 3.14 and 3.12, `--full` once on each host, B recomputed from pass 4's timings, and the gates.
+
+This is P1a pass 4; a fifth pass needs the owner.
+
+### P1a pass 4 execution record (2026-11-29), finished
+
+**S46 still red on pass 2's decoding.** A scratch copy whose `decode_git_path` decodes strictly with the locale's encoding, as pass 2's `text=True` did (`<scratch>/go-shared-0004-p1a/pass2decode/plant.py`), was self-tested through `run-on-host --need linux`. The run landed on the Windows laptop's WSL `Ubuntu-24.04`, which C4 allows with the host named. It exited 1 with `FAIL case S46: raised UnicodeDecodeError: 'utf-8' codec can't decode byte 0xff in position 4: invalid start byte`.
+
+**Runs on the final code:**
+
+| Run | Host | Result |
+| :--- | :--- | :--- |
+| local `--self-test`, Python 3.14 | this Mac, `run-heavy` | exit 0, `took 94.8 s`, `112 case runs`, `60 checks, 60 passed, 0 failed` |
+| local `--self-test`, Python 3.12 | this Mac, `run-heavy` | exit 0, `took 80.4 s`, `112 case runs`, `60 checks, 60 passed, 0 failed` |
+| `--full` | `--need linux`, landed on the Linux machine | exit 0, `took 257.2 s`, `930 case runs`, `60 checks, 60 passed`; `ok self-plant S46: case S46 reports it (… '/x/cafÃ©' …); 29 other case(s) hold` (S46's non-UTF-8 part runs on this host) |
+| `--full` | this Mac, `run-heavy` | exit 0, `took 446.7 s`, `930 case runs`, `60 checks, 60 passed` |
+| `--full` | `--need windows`, the Windows laptop | exit 0, `took 796.3 s`, `729 case runs`, `53 checks, 53 passed` |
+
+**B, recomputed from pass 4's timings** (B2 at Amendment E's count):
+
+* Per case run: the Windows laptop 796.3 / 729 = 1.092318 s, the slowest host; this Mac 446.7 / 930 = 0.480 s; the Linux machine 257.2 / 930 = 0.277 s.
+* `R_final = 67 × 68 = 4,556`.
+* `B = 2 × 1.092318 × 4,556 = 9,953.2 s`, rounded up to **9,954 s**.
+* CI's `plant.py` step: `timeout-minutes: ceil(9,954 / 60) = ceil(165.9) = 166`, running `--self-test --full --budget 9954`. *(2026-11-30: superseded by pass 6's B, 10,855 s and 181)*
+
+This supersedes pass 3's provisional 10,021 s and 168 minutes, and the earlier 7,895 s and 132 minutes. P4 builds the workflow with these values.
+
+**Gates** (scratch clones; `<scratch>/go-shared-0004-p1a/gates12/`):
+
+| Gate | Clean | Plant |
+| :--- | :--- | :--- |
+| records check | exit 0 | broken link: exit 1 |
+| markdownlint | exit 0, `Linting: 5 files`, 0 issues | exit 1 |
+| the records, linted explicitly | MD004 440, MD013 225 only | — |
+| `check_disclosure.py` | exit 0 | exit 1 |
+| redact dry run | `would edit 0 file(s)` | `would edit 1 file(s)` |
+
+**Docs rows:** none changed this pass. Only case S46's fixture changed, and no doc describes the self-test's fixtures. docs: searched `docs/architecture.md` (the `plant.py` section) and the `plant.py` docstring.
+
+**Pass count:** P1a pass 4, finished.
+
+### P1a deviation entry (2026-11-30): pass 5, the pass-3/4 delta review
+
+The delta review of passes 3 and 4 returned BLOCKED. The owner, exact:
+
+* "In-row four plus both out-of-row (Recommended)". Option text: "Fix S48 (check the process is really gone), prove S46 on Linux against its own defect, add a revision() case, add the record notes; fix the --repo loop crash and S49's leak. Full matrix on three hosts, delta review."
+* "S7 wins for unreadable paths (Recommended)". Option text: "Not-a-directory and permission errors say 'cannot read'; only loops and escapes say 'resolves outside'; a case for each."
+
+The MADR's Amendment F records rows S48 (amended), S49 (amended) and S50 to S53, and the notes, before any code.
+
+* **Swaps.**
+  * S48's self-plant becomes "the fallback's `proc.kill()` → `pass`".
+  * S47's self-plant is re-anchored to `inside()`'s new shape: the loop's `return False` becomes `raise`, so a loop is not refused.
+* **The S46 proof on Linux** runs through `run-on-host --need linux --race`. `--race` is used only to keep the run off WSL, as the coordinator's host note directs; the run has no `-race` in it.
+* **Files:** `scripts/plant.py`, `docs/architecture.md`, and the dated notes in this pair.
+
+This is P1a pass 5; a sixth pass needs the owner.
+
+### P1a pass 5 execution record (2026-11-30) — stopped: the full matrix failed a second time
+
+**Records first.** The MADR's Amendment F, the pass-5 deviation entry, and the dated notes: PLAN lines 666-667 (7,895 / 132) and 727 (10,021 / 168), and the MADR's S46 test cell pointing to E3. All were written before any code.
+
+**Red** (pass 4's production code with pass 5's cases, this Mac, Python 3.14), exit 1:
+
+* `FAIL case S51: exit 2 … --repo is not a directory: …/loop`;
+* `FAIL case S52: apply gave 'calc/calc.go/x.go resolves outside the clone (or through a symlink loop)'`;
+* `FAIL case S53: apply gave 'locked/f.go resolves outside the clone …'`.
+
+S48, S49 and S50 test behaviour pass 4 already had right, so their red comes from their self-plants.
+
+**S46's proof against its own defect.** A scratch copy whose `resolve_repo` reads git's output with `text=True`, the helper untouched, was run with `run-on-host --need linux --race` and landed on the Linux machine. It exited 1 with `FAIL case S46: a non-UTF-8 --repo: exit None … Traceback`.
+
+**Local.**
+
+* First Python 3.14 run: exit 1. A traceback at the end: the self-test's temporary directory was "not empty". Under S49's plant, the child self-test's own S49 case spawned grandchild self-tests in sessions of their own, which outlived the group kill.
+* Fixed: S49's children carry `PLANT_SELFTEST_S49_CHILD`, and S49 inside such a child spawns nothing. The leftover `pl-st-75u2e658`, this run's own, was removed.
+* Re-run: exit 0, `68 checks, 68 passed`, `took 93.4 s`. The system temporary directory's `pl-st-*` count was 14 before and after; no `plant_mutant` process was left.
+* The 14 older `pl-st-*` directories were left alone: they are probably earlier passes' S49 leaks.
+* Python 3.12: exit 0, `68 checks, 68 passed`.
+
+**`--full`, round 1:**
+
+| Host | Result |
+| :--- | :--- |
+| this Mac | exit 1, `took 490.0 s`, `1190 case runs`: `FAIL self-plant S24: also fails S50` and `FAIL self-plant S46: also fails S50` |
+| the Windows laptop | exit 1, `took 858.5 s`, `812 case runs`: the same two |
+
+Fixed inside S50: it now loads the script copy in a subprocess, gives it a correct `decode_git_path`, and prints `revision()` directly. S50 joined S24's and S46's declared neighbours. The local self-test then exited 0 on 3.14 (`took 93.3 s`) and on 3.12 (`took 94.7 s`).
+
+**`--full`, round 2:**
+
+| Host | Result |
+| :--- | :--- |
+| this Mac | exit 0, `took 483.7 s`, `1190 case runs`, `68 checks, 68 passed`; `pl-st-*` 14 before and after; no leftover process |
+| the Windows laptop | exit 0, `took 855.1 s`, `812 case runs`, `56 checks, 56 passed` |
+| `--need linux`, landed on the Windows laptop's WSL `Ubuntu-24.04` | **exit 1**, `took 178.8 s`, `1190 case runs`. `FAIL case S50: … revision() gave '', want '40ec032'; stderr 'Unable to decode the command from the command line:'`, so every self-plant also lists S50. |
+
+**The stop.** S50 runs its probe as `python -c`, with the repository's path (holding `é`) embedded, under `LC_ALL=en_US.ISO8859-1` and `PYTHONUTF8=0`. On that host the locale is not installed, so Python falls back to ASCII and cannot decode its own `-c` argument. This is the full matrix's second failure in pass 5, so the stop rule ends the task. No fix is applied.
+
+**Plant gate.** A copy with S53's break, run locally, exited 1 with `FAIL case S53: apply gave 'locked/f.go resolves outside the clone …'`.
+
+**Timings so far** (per case run; round 2's runs): this Mac 483.7 / 1,190 = 0.406 s; the Windows laptop 855.1 / 812 = 1.053 s. The Linux figure from WSL is not usable, because the run failed. B is not recomputed while the Linux run is red. On these two hosts, B2 would give `2 × 1.053 × 71 × 72 ≈ 10,766 s`.
+
+**Gates** (scratch clones; `<scratch>/go-shared-0004-p1a/gates14/`):
+
+| Gate | Clean | Plant |
+| :--- | :--- | :--- |
+| records check | exit 0 | broken link: exit 1 |
+| markdownlint | exit 0, `Linting: 5 files`, 0 issues | exit 1 |
+| the records, linted explicitly | MD004 462, MD013 236 only | — |
+| `check_disclosure.py` | exit 0 | exit 1 |
+| redact dry run | `would edit 0 file(s)` | `would edit 1 file(s)` |
+
+**Docs rows:**
+
+* `docs/architecture.md:83-84` — fixed (a looping `--repo` is one refusal line);
+* `docs/architecture.md:95-97` — fixed (a non-directory component or denied permission is `cannot read`).
+
+**Pass count:** P1a pass 5, stopped. A sixth pass needs the owner.
+
+### P1a deviation entry (2026-11-30): pass 6, S50's probe reads the path from a file
+
+The owner, exact: "Pass 6: pass the path through a file (Recommended)". Option text: "S50's probe reads the repo path as bytes from a file instead of `-c`, and sets the Latin-1 locale only where installed; Linux coverage kept; ~25 min of reruns on three hosts, delta review, my gate."
+
+* **A record failure, counted as such by the coordinator.** The cases keep assuming host details: S50 assumed every host had a Latin-1 locale, S46 that every file system allows a non-UTF-8 name, S48 that a killed process releases its files. Each assumption failed on a host the case had not been run on. From this pass on, a sub-check that depends on a host detail first probes for it, and prints a `skip` line where it is absent.
+* **What changes.** S50's probe is a script at an ASCII path. It reads the repository's path as bytes from a file; the Latin-1 sub-check runs only where `locale -a` lists such a locale; the self-test prints a skip note once otherwise. The MADR's Amendment F, entry F3, amends S50's test text. `Context` gains `notes`, printed once after the cases.
+* **Red against S50's plant:** a scratch copy with S50's self-plant applied, run on the Linux machine (`--need linux --race`) and on WSL (`--need linux --distro Ubuntu-24.04`).
+* **Cleanup, recorded.** The system temporary directory on this Mac held 14 `pl-st-*` directories, created 2026-11-29 21:13 to 2026-11-30 08:35, during passes 3 to 5.
+  * Thirteen carried this tool's fixture (`template/calc/calc.go` beginning `// Package calc is plant.py's self-test fixture.`). They were removed by `<scratch>/go-shared-plant/clean_plst.py --remove`: `pl-st-2oeurn5q`, `pl-st-3wral40c`, `pl-st-4gfdkcxu`, `pl-st-5i1jp1aq`, `pl-st-_yrtoqbm`, `pl-st-b6gmulzp`, `pl-st-crrptfbb`, `pl-st-ep1p8gt9`, `pl-st-iedin5yw`, `pl-st-m9o5lyio`, `pl-st-rje4ncap`, `pl-st-v_o9ei47`, `pl-st-wcj0f76q`.
+  * The fourteenth, `pl-st-sy7xnc17`, had lost its `template` directory. Its case directories (`0087-rev-accent`, `0090-s51`) exist only in this tool's self-test, and pass 5's red run names it four times, so it was removed too.
+  * Afterwards, `pl-st-*` count: 0.
+* **Files:** `scripts/plant.py` (case S50 and `Context`), and this pair.
+
+This is P1a pass 6; a seventh pass needs the owner.
+
+### P1a pass 6 execution record (2026-11-30), finished
+
+**Records first.** The MADR's F3 and the pass-6 deviation entry, with the coordinator's count of a record failure and the removal of 14 `pl-st-*` directories, were written before any code.
+
+**S50, rewritten.**
+
+* A probe script at an ASCII path reads the repository's path as bytes from a file. It gives the script copy a correct `decode_git_path`, and prints `revision()`.
+* The Latin-1 sub-check runs only where `locale -a` lists such a locale.
+* The non-UTF-8 sub-check runs only where the file system allows such a name.
+* `Context.notes` prints each skip once, after the cases.
+
+**S50 red against its own plant** (a scratch copy with S50's self-plant, `<scratch>/go-shared-0004-p1a/cp6/plant.py`):
+
+| Host | Result |
+| :--- | :--- |
+| `--need linux --race`, landed on the Linux machine | exit 1, `FAIL case S50: '…/0088-rev-bytes/gs-r\udcff': revision() gave '', want '2c5dce0'; stderr 'Traceback …'`, and `skip case S50 (Latin-1 locale): \`locale -a\` lists none on this host` |
+| `--need linux --distro Ubuntu-24.04`, WSL | exit 1, the same `FAIL case S50` line and the same skip |
+
+**`--full`, round 1:**
+
+| Host | Result |
+| :--- | :--- |
+| this Mac | exit 0, `took 491.9 s`, `1190 case runs`, `68 checks, 68 passed`, with no `pl-st-*` or process left |
+| `--need linux`, the Linux machine | exit 0, `took 310.8 s`, `68 checks, 68 passed`; the Latin-1 skip printed |
+| the Windows laptop | **exit 1**, `took 852.8 s`: `FAIL self-plant S50: case S50 still holds` |
+
+**Deviation, resolved inside the row (2026-11-30).** S50 was written in this same pass and is covered by F3. The laptop's Python 3.14.10 runs in UTF-8 mode: `sys.flags.utf8_mode` is 1, and the preferred encoding is UTF-8, probed through `run-on-host --need windows`. So `text=True`, the plant, decoded UTF-8, and the plant was invisible. Following this pass's own rule, a host detail is probed first: on Windows the sub-check sets `PYTHONUTF8=0`, and runs only when a child then reports a preferred encoding other than UTF-8. Otherwise it prints `skip case S50 (code page): …`.
+
+**Final code, every run:**
+
+| Run | Host | Result |
+| :--- | :--- | :--- |
+| local, Python 3.14 | this Mac, `run-heavy` | exit 0, `took 95.0 s`, `132 case runs`, `68 checks, 68 passed` |
+| local, Python 3.12 | this Mac, `run-heavy` | exit 0, `took 92.8 s`, `132 case runs`, `68 checks, 68 passed` |
+| `--full` | the Windows laptop | exit 0, `took 862.1 s`, `812 case runs`, `56 checks, 56 passed`; `ok self-plant S50: case S50 reports it (… revision() gave 'unversioned' …); 28 other case(s) hold` |
+| `--full` | `--need linux`, landed on WSL `Ubuntu-24.04` | exit 0, `took 179.1 s`, `1190 case runs`, `68 checks, 68 passed` |
+| `--full` | this Mac, `run-heavy` | exit 0, `took 481.6 s`, `1190 case runs`, `68 checks, 68 passed`; `pl-st-*` 0, no `plant_mutant` process |
+
+**B, recomputed from the final runs** (B2 at Amendment F's count):
+
+* Per case run: the Windows laptop 862.1 / 812 = 1.061700 s, the slowest host; this Mac 481.6 / 1,190 = 0.405 s; WSL 179.1 / 1,190 = 0.151 s.
+* `R_final = 71 × 72 = 5,112`.
+* `B = 2 × 1.061700 × 5,112 = 10,854.8 s`, rounded up to **10,855 s**.
+* CI's `plant.py` step: `timeout-minutes: ceil(10,855 / 60) = ceil(180.9) = 181`, running `--self-test --full --budget 10855`.
+
+This supersedes pass 4's 9,954 s and 166 minutes.
+
+**Gates** (scratch clones; `<scratch>/go-shared-0004-p1a/gates16/`):
+
+| Gate | Clean | Plant |
+| :--- | :--- | :--- |
+| records check | exit 0 | broken link: exit 1 |
+| markdownlint | exit 0, `Linting: 5 files`, 0 issues | exit 1 |
+| the records, linted explicitly | MD004 and MD013 only | — |
+| `check_disclosure.py` | exit 0 | exit 1 |
+| redact dry run | `would edit 0 file(s)` | `would edit 1 file(s)` |
+
+**Docs rows:** none changed this pass. Only case S50 and `Context` changed, and no doc describes the self-test's cases. docs: searched `docs/architecture.md` (the `plant.py` section) and the `plant.py` docstring.
+
+**Pass count:** P1a pass 6, finished.
+
+### P1a closed, and P1b's first rows (2026-11-30)
+
+**State.** P1a is **built, awaiting commit**: six build passes. The pass-5/6 delta review returned PASS WITH NOTES, with no blocker. The owner ruled, exact: "Gate and commit P1a; (a) and (b) into P1b (Recommended)". Option text: "P1a lands now (records note both as P1b's first rows); P1b already touches plant.py, so no extra pass here. Avoids a seventh P1a pass on a record that has failed six times." The coordinator gates, and the owner commits with `git commit --no-edit`. This plan's frontmatter stays `in-progress`, because P1b to P4 remain.
+
+**P1b's first rows.** The MADR's Amendment G adds S54 (S50 with every sub-check skipped prints `skip case S50: no live sub-check on this host`) and S55 (under S49's plant, no process the killed child started outlives the case). P1b builds them before its own rows, red first, each with its own self-plant. For S55 P1b first verifies, on this Mac and the Linux machine, whether a `setup` started in its own session by the killed child survives. It records the evidence before choosing the mechanism.
+
+**Follow-up FU1 (the reviewer's out-of-row question, not built).** `inside()` (`scripts/plant.py:244-247`) answers "inside" for `ENOTDIR` and `EACCES`. So an escape through a symlink whose next component is a file, or a denied directory, is reported `cannot read <file>`, not "resolves outside the clone". Nothing is written in either case. Whether such an escape should say "resolves outside" is a question for a later record.
+
+**Budget.** Pass 6's B, 10,855 s with `timeout-minutes: 181`, is current. The earlier figures carry dated notes in place.
