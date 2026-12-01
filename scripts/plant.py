@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Run a record's plants: each one change on a scratch clone of a repository, never its working tree.
 
-Decided by docs/decisions/0004-MADR-house-the-plant-tool.md (D1 to D12, Amendments A to E), built in phases by
+Decided by docs/decisions/0004-MADR-house-the-plant-tool.md (D1 to D12, Amendments A to K), built in phases by
 docs/decisions/0004-PLAN-house-the-plant-tool.md. Derived from three copies, read 2026-11-29: gobble-cli's
 record-0076 P1 draft scripts/plant.py (its judgement and self-test), go-llmprovider-sdk tools/plant.py and
 tools/_common.py (the scratch clone, the command runner, old_file and new_file), and acp-go-sdk2 tools/plants.py
@@ -27,10 +27,11 @@ is committed there with `git add -A --force`. Each plant gets its own `git -c co
 of the base; an edit or a dir that resolves outside the clone is refused. Before any plant, each distinct `go test` the file names runs
 once on the base; a red baseline stops the run.
 
-Built so far (0004-PLAN P1a): the plants file, --repo, the base, setup, the baseline, per-plant clones, removal,
-and the revision line. The judgement is P1b's: until then each plant that runs is reported
-`FAIL <name> [<row>]: not judged until P1b (go test exited N)`. Command plants arrive in P2a, race and host plants
-in P2b.
+A plant is caught when at least one test failed, every failure is the row's (tagged [<row>], or, untagged and
+without require_tags, in the plant's own test), the own test is among the failures, and want, when given, is in
+the own test's failure lines (0004-MADR D7, A7). Built so far (0004-PLAN P1a, P1b): the plants file, --repo, the
+base, setup, the baseline, per-plant clones, removal, the revision line and the judgement. Command plants arrive
+in P2a, race and host plants in P2b.
 
 Output: the first line is `plant.py: go-shared <rev>` (`git describe --always --dirty` of this script's
 checkout, or `unversioned`), then one line per plant, then `plants: N run, C caught, F not caught`.
@@ -78,6 +79,11 @@ HOSTS = ("linux", "darwin", "windows")
 ROW_RE = re.compile(r"^[A-Za-z][A-Za-z0-9-]*$")
 GO_DURATION_RE = re.compile(r"^\d+(\.\d+)?(ns|us|ms|s|m|h)$")
 FAILURE_RE = re.compile(r"^\s+[^\s:]+\.go:\d+: (?P<msg>.*)$")
+TAG_RE = re.compile(r"^\[(?P<row>[A-Za-z0-9-]+)\]")
+RUNNING_RE = re.compile(r"^\s+(?P<name>\S+) \(")
+TIMEOUT_RE = re.compile(r"panic: test timed out after \S+")
+FAIL_LINE_RE = re.compile(r"^\s*--- FAIL: (?P<name>\S+) \(")  # a test's own result line
+TEST_VARIANT_RE = re.compile(r" \[[^\]]*\]$")
 DEFAULT_GO_TIMEOUT = "300s"
 TEMP_PREFIX = "pl-"
 REMOVE_TRIES = 25  # with REMOVE_WAIT, about five seconds for a held file to be released
@@ -621,7 +627,164 @@ def apply(clone: Path, plant: Plant) -> str | None:
     return None
 
 
-def run_in_clone(base: Path, plant: Plant, clone: Path, tag: str) -> str:
+@dataclass
+class Failure:
+    test: str  # "<package> <test>", or "<package>" for a failure outside any test
+    name: str  # the test's name, "" outside any test
+    line: str
+    tag: str | None
+    package_level: bool = False
+    printed: bool = False  # from a file.go:N: line
+
+
+def read_events(stdout: str) -> list[dict]:
+    """go test -json's events; a line that is not JSON becomes an output event of no package."""
+    events = []
+    for line in stdout.splitlines():
+        try:
+            event = json.loads(line)
+        except ValueError:
+            event = None
+        events.append(event if isinstance(event, dict) else {"Action": "output", "Package": "", "Output": line})
+    return events
+
+
+def timed_out_tests(lines: list[str]) -> list[str]:
+    """The tests go test names under "running tests:" after a timeout (0004-MADR A2, A7)."""
+    names: list[str] = []
+    listing = False
+    for line in lines:
+        if "running tests:" in line:
+            listing = True
+            continue
+        if listing:
+            m = RUNNING_RE.match(line)
+            if not m:
+                break
+            names.append(m.group("name"))
+    return names
+
+
+def printed_failures(pkg: str, test: str, lines: list[str]) -> list[Failure]:
+    """A test's file.go:N: lines, each a failure carrying its row tag, if any."""
+    msgs = [(ln.strip(), m.group("msg")) for ln in lines if (m := FAILURE_RE.match(ln))]
+    found: list[Failure] = []
+    for shown, msg in msgs:
+        tag = TAG_RE.match(msg)
+        found.append(Failure(f"{pkg} {test}", test, shown, tag.group("row") if tag else None, printed=True))
+    return found
+
+
+def failures_of(events: list[dict]) -> list[Failure]:
+    """Every failure a go test -json run reports (0004-MADR A7, I2, I7, J2, K2). Each failed test's file.go:N: lines, or its
+    panic; then, per failed package: each test the timeout names under running tests:, with its printed lines,
+    whether or not another test failed; each test that was running and did not finish (os.Exit), with its printed
+    lines, unless a failed test panicked; each panic or fatal error outside any test; and, only when none of these
+    and no failed test exist, the package's failure itself."""
+    output: dict[tuple[str, str], list[str]] = {}
+    pkg_output: dict[str, list[str]] = {}
+    failed_tests: list[tuple[str, str]] = []
+    started: list[tuple[str, str]] = []
+    seen: set[tuple[str, str]] = set()
+    last: dict[tuple[str, str], str] = {}  # each test's last run, pause or cont event
+    panic_at: dict[tuple[str, str], int] = {}  # each test's last panic: line, by event position
+    moved: dict[str, int] = {}  # each package's last run or cont event, by position
+    fail_at: dict[tuple[str, str], int] = {}  # each test's last --- FAIL: line, by position
+    ended: set[tuple[str, str]] = set()
+    failed_pkgs: list[str] = []
+    for n, ev in enumerate(events):
+        pkg, test, action = ev.get("Package") or ev.get("ImportPath") or "", ev.get("Test") or "", ev.get("Action")
+        pkg = TEST_VARIANT_RE.sub("", pkg)  # "p [p.test]", a test build's ImportPath, is package p
+        if action in ("output", "build-output"):
+            line = str(ev.get("Output", "")).rstrip("\n")
+            output.setdefault((pkg, test), []).append(line)
+            pkg_output.setdefault(pkg, []).append(line)
+            if test and line.startswith("panic:"):
+                panic_at[(pkg, test)] = n
+            if (result := FAIL_LINE_RE.match(line)):
+                fail_at[(pkg, result.group("name"))] = n  # the last: a printed copy may come earlier
+        elif action in ("run", "pause", "cont") and test:
+            if action == "run" and (pkg, test) not in seen:
+                seen.add((pkg, test))
+                started.append((pkg, test))
+            last[(pkg, test)] = action
+            if action in ("run", "cont"):
+                moved[pkg] = n
+        elif action in ("pass", "skip") and test:
+            ended.add((pkg, test))
+        elif action == "fail" and test:
+            ended.add((pkg, test))
+            if (pkg, test) not in failed_tests:
+                failed_tests.append((pkg, test))
+        elif action in ("fail", "build-fail") and pkg not in failed_pkgs:
+            failed_pkgs.append(pkg)
+    def real_panic(p: str, t: str) -> bool:
+        """Whether test t's panic: line ended the binary: it follows t's last --- FAIL: line, which testing prints
+        before it panics again, and no test started or continued after it (0004-MADR J2, K2, K5)."""
+        at = panic_at.get((p, t), -1)
+        return at > fail_at.get((p, t), at) and at > moved.get(p, -1)
+
+    found: list[Failure] = []
+    for pkg, test in failed_tests:
+        printed = printed_failures(pkg, test, output.get((pkg, test), []))
+        found.extend(printed)
+        has_failed_child = any(p == pkg and t.startswith(test + "/") for p, t in failed_tests)
+        if not printed and not has_failed_child:
+            panic = next((ln.strip() for ln in output.get((pkg, test), []) if ln.startswith("panic:")), "")
+            found.append(Failure(f"{pkg} {test}", test, panic or f"{test} failed and printed no failure line", None))
+    for pkg in failed_pkgs:
+        pkg_lines = pkg_output.get(pkg, [])
+        testful = any(p == pkg for p, _ in failed_tests)
+        hung = timed_out_tests(pkg_lines)
+        limit = next((m.group(0) for ln in pkg_lines if (m := TIMEOUT_RE.search(ln))), "panic: test timed out")
+        for name in hung:
+            if (pkg, name) not in failed_tests:
+                found.extend(printed_failures(pkg, name, output.get((pkg, name), [])))
+            found.append(Failure(f"{pkg} {name}", name, limit, None))
+        panicked = any(real_panic(p, t) for p, t in failed_tests if p == pkg)
+        unfinished = [] if panicked else [t for p, t in started if p == pkg and (p, t) not in ended and t not in hung
+                                          and last.get((p, t)) in ("run", "cont")]
+        for name in unfinished:
+            found.extend(printed_failures(pkg, name, output.get((pkg, name), [])))
+            found.append(Failure(f"{pkg} {name}", name, f"{name} did not finish", None))
+        panics = [ln.strip() for ln in output.get((pkg, ""), [])
+                  if ln.startswith(("panic:", "fatal error:")) and not TIMEOUT_RE.search(ln)]
+        found.extend(Failure(pkg, "", f"package {pkg} failed outside any test: {ln}", None, True) for ln in panics)
+        if not (testful or hung or unfinished or panics):
+            found.append(Failure(pkg, "", f"package {pkg} failed outside any test", None, True))
+    return found
+
+def judge(plant: Plant, failures: list[Failure], require_tags: bool) -> tuple[bool, str]:
+    """Whether the plant is caught, and the line that says so or why not (0004-MADR D7, A7)."""
+    if not failures:
+        return False, "nothing failed"
+    own = plant.test
+
+    def is_own(name: str) -> bool:
+        return own is not None and any(name == t or name.startswith(t + "/") for t in own)
+
+    for f in failures:
+        if f.package_level:
+            return False, f.line
+        if f.tag is not None:
+            if f.tag != plant.row:
+                return False, f"a failure names another row, [{f.tag}]: {f.test}: {f.line}"
+            continue
+        if require_tags:
+            return False, f"a failure names no row: {f.test}: {f.line}"
+        mine = is_own(f.name)
+        if not mine:
+            return False, f"a failure is not the row's: {f.test}: {f.line}"
+    if own is not None and not any(is_own(f.name) for f in failures):
+        names = ", ".join(sorted({f.name for f in failures}))
+        return False, f"its own test {', '.join(own)} is not among the failures ({names})"
+    pool = failures if own is None else [f for f in failures if is_own(f.name)]
+    if plant.want is not None and not any(plant.want in f.line for f in pool):
+        return False, f"want {plant.want!r} not in the failures"
+    return True, (pool or failures)[0].line
+
+
+def run_in_clone(base: Path, plant: Plant, clone: Path, tag: str, require_tags: bool) -> str:
     """Make the plant's clone, apply it and run its test; its report line."""
     try:
         make_plant_clone(base, clone)
@@ -634,11 +797,16 @@ def run_in_clone(base: Path, plant: Plant, clone: Path, tag: str) -> str:
     if not inside(clone, plant.dir):
         return f"FAIL {tag}: {plant.dir} resolves outside the clone"
     argv, env = go_command(plant)
-    rc, _, _ = run_go(argv, clone / plant.dir, env)
-    return f"FAIL {tag}: not judged until P1b (go test exited {rc})"
+    rc, out, err = run_go(argv, clone / plant.dir, env)
+    failures = failures_of(read_events(out))
+    if rc != 0 and not failures:
+        detail = first_line(err) or first_line(out) or f"exit {rc}"
+        failures = [Failure("go test", "", f"go test exited {rc}: {detail}", None, True)]
+    caught, detail = judge(plant, failures, require_tags)
+    return f"{'CAUGHT' if caught else 'FAIL'} {tag}: {detail}"
 
 
-def run_plant(base: Path, plant: Plant, keep: bool) -> str:
+def run_plant(base: Path, plant: Plant, keep: bool, require_tags: bool = False) -> str:
     """Run one plant on its own clone of base; its report line."""
     tag = f"{plant.name} [{plant.row}]"
     why = unbuilt(plant)
@@ -648,7 +816,7 @@ def run_plant(base: Path, plant: Plant, keep: bool) -> str:
     clone = dest / "c"
     removal = None
     try:
-        line = run_in_clone(base, plant, clone, tag)
+        line = run_in_clone(base, plant, clone, tag, require_tags)
     finally:
         if keep:
             print(f"kept {plant.name}: {clone}")
@@ -666,7 +834,7 @@ def execute(repo: Path, spec: Spec, plants: list[Plant], keep: bool, setup_timeo
         base = build_base(repo, work, spec, setup_timeout)
         run_baselines(base, plants, report)
         for plant in plants:
-            line = run_plant(base, plant, keep)
+            line = run_plant(base, plant, keep, spec.require_tags)
             report.lines.append(line)
             print(line, flush=True)
     finally:
@@ -752,6 +920,134 @@ FIXTURE_FILES = {
                         "func TestData_0004(t *testing.T) {\n\tif _, err := os.ReadFile(\"data.txt\"); err != nil {\n"
                         "\t\tt.Errorf(\"[S19b] data.txt: %v\", err)\n\t}\n}\n"),
 }
+# P1b's fixture packages (0004-PLAN P1b step 2): untagged tests (plain), tagged tests with a wire check (tagged), a
+# second package for build failures (other), a hanging test (slow) and two hanging parallel tests (slowpair).
+FIXTURE_FILES.update({
+    "plain/plain.go": ("// Package plain holds plant.py's untagged judgement fixtures.\npackage plain\n\n"
+                       "// Add returns a plus b.\nfunc Add(a, b int) int { return a + b }\n\n"
+                       "// Sub returns a minus b.\nfunc Sub(a, b int) int { return a - b }\n\n"
+                       "// Div returns a divided by b.\nfunc Div(a, b int) int { return a / b }\n"),
+    "plain/plain_test.go": ("package plain\n\nimport \"testing\"\n\n"
+                            "func TestAdd_0004(t *testing.T) {\n\tif got := Add(2, 3); got != 5 {\n"
+                            "\t\tt.Errorf(\"Add(2, 3) = %d, want 5\", got)\n\t}\n}\n\n"
+                            "func TestSub_0004(t *testing.T) {\n\tif got := Sub(5, 3); got != 2 {\n"
+                            "\t\tt.Errorf(\"Sub(5, 3) = %d, want 2\", got)\n\t}\n}\n\n"
+                            "func TestDiv_0004(t *testing.T) {\n\tif got := Div(4, 2); got != 2 {\n"
+                            "\t\tt.Errorf(\"Div(4, 2) = %d, want 2\", got)\n\t}\n}\n"),
+    "other/other.go": "// Package other is a second package, for build failures.\npackage other\n\n"
+                      "// Two returns 2.\nfunc Two() int { return 2 }\n",
+    "other/other_test.go": ("package other\n\nimport \"testing\"\n\n"
+                            "func TestTwo_0004(t *testing.T) {\n\tif Two() != 2 {\n\t\tt.Errorf(\"Two() != 2\")\n\t}\n}\n"),
+    "tagged/tagged.go": ("// Package tagged holds plant.py's tagged judgement fixtures.\npackage tagged\n\n"
+                         "// Add returns a plus b.\nfunc Add(a, b int) int { return a + b }\n\n"
+                         "// Frames returns the frames a session sends, its announcement first.\n"
+                         "func Frames() []string { return []string{\"announce\", \"update\"} }\n\n"
+                         "// Mode names the fixture's mode.\nfunc Mode() string { return \"calm\" }\n"),
+    "tagged/tagged_test.go": ("package tagged\n\nimport \"testing\"\n\n"
+                              "// checkWire is the fixture's wire check: tests run it, and its failure names R57.\n"
+                              "func checkWire(t *testing.T, frames []string) {\n\tt.Helper()\n"
+                              "\tif len(frames) == 0 || frames[0] != \"announce\" {\n"
+                              "\t\tt.Errorf(\"[R57] the first frame is not the announcement: %q\", frames)\n\t}\n}\n\n"
+                              "func TestAdd_0004(t *testing.T) {\n\tif got := Add(2, 3); got != 5 {\n"
+                              "\t\tt.Errorf(\"[R1] Add(2, 3) = %d, want 5\", got)\n\t}\n\tcheckWire(t, Frames())\n}\n\n"
+                              "func TestFrames_0004(t *testing.T) {\n\tt.Run(\"count\", func(t *testing.T) {\n"
+                              "\t\tif got := len(Frames()); got != 2 {\n\t\t\tt.Errorf(\"[R3] %d frames, want 2\", got)\n\t\t}\n"
+                              "\t\tcheckWire(t, Frames())\n\t})\n}\n\n"
+                              "func TestMode_0004(t *testing.T) {\n\tt.Logf(\"mode is %s\", Mode())\n"
+                              "\tif Mode() != \"calm\" {\n\t\tt.Errorf(\"[R4] mode %q, want calm\", Mode())\n\t}\n}\n"),
+    "slow/slow.go": "// Package slow holds a test that hangs when planted.\npackage slow\n\n"
+                    "// Wait is how long a test hangs, in seconds.\nfunc Wait() int { return 0 }\n",
+    "slow/slow_test.go": ("package slow\n\nimport (\n\t\"testing\"\n\t\"time\"\n)\n\n"
+                          "func TestHang_0004(t *testing.T) {\n\ttime.Sleep(time.Duration(Wait()) * time.Second)\n}\n"),
+    "slowpair/slowpair.go": "// Package slowpair holds two parallel tests that hang when planted.\npackage slowpair\n\n"
+                            "// Wait is how long a test hangs, in seconds.\nfunc Wait() int { return 0 }\n",
+    "slowpair/slowpair_test.go": ("package slowpair\n\nimport (\n\t\"testing\"\n\t\"time\"\n)\n\n"
+                                  "func TestPairA_0004(t *testing.T) {\n\tt.Parallel()\n"
+                                  "\ttime.Sleep(time.Duration(Wait()) * time.Second)\n}\n\n"
+                                  "func TestPairB_0004(t *testing.T) {\n\tt.Parallel()\n"
+                                  "\ttime.Sleep(time.Duration(Wait()) * time.Second)\n}\n"),
+})
+
+# P1b pass 2's fixture packages (0004-MADR I3, I6): a test that fails and a test that prints, then hangs (hang); a
+# TestMain that panics after m.Run (mainpanic); a test that calls os.Exit (exittest). Each package's Mode() selects
+# what its tests do, so one edit plants a whole shape.
+FIXTURE_FILES.update({
+    "hang/hang.go": ("// Package hang holds a test that fails and a test that hangs when planted.\npackage hang\n\n"
+                     "// Mode selects what the tests do: \"\" passes, \"fail-hang\" fails TestFirst and hangs\n"
+                     "// TestSecond, and \"mark-hang\" makes TestSecond print a line, then hang.\n"
+                     "func Mode() string { return \"\" }\n"),
+    "hang/hang_test.go": ("package hang\n\nimport (\n\t\"testing\"\n\t\"time\"\n)\n\n"
+                          "func TestFirst_0004(t *testing.T) {\n\tif Mode() == \"fail-hang\" {\n"
+                          "\t\tt.Errorf(\"[S56] the first test failed\")\n\t}\n}\n\n"
+                          "func TestSecond_0004(t *testing.T) {\n\tif Mode() == \"mark-hang\" {\n"
+                          "\t\tt.Errorf(\"[S57] marked before the wait\")\n\t}\n"
+                          "\tif Mode() != \"\" {\n\t\ttime.Sleep(30 * time.Second)\n\t}\n}\n"),
+    "mainpanic/mainpanic.go": ("// Package mainpanic holds a TestMain that panics after m.Run when planted.\n"
+                               "package mainpanic\n\n"
+                               "// Mode selects what the tests do: \"\" passes; \"fail-panic\" fails TestOne, then\n"
+                               "// TestMain panics after m.Run; \"fail-stack\" fails TestOne, then TestMain\n"
+                               "// overflows its stack.\nfunc Mode() string { return \"\" }\n"),
+    "mainpanic/mainpanic_test.go": ("package mainpanic\n\nimport (\n\t\"os\"\n\t\"runtime/debug\"\n\t\"testing\"\n)\n\n"
+                                    "func deep(n int) int { return deep(n+1) + 1 }\n\n"
+                                    "func TestMain(m *testing.M) {\n\tcode := m.Run()\n"
+                                    "\tif Mode() == \"fail-panic\" {\n\t\tpanic(\"after m.Run\")\n\t}\n"
+                                    "\tif Mode() == \"fail-stack\" {\n\t\tdebug.SetMaxStack(1 << 16)\n"
+                                    "\t\tdeep(0)\n\t}\n"
+                                    "\tos.Exit(code)\n}\n\n"
+                                    "func TestOne_0004(t *testing.T) {\n\tif Mode() != \"\" {\n"
+                                    "\t\tt.Errorf(\"[S58] the first test failed\")\n\t}\n}\n"),
+    "exittest/exittest.go": ("// Package exittest holds a test that calls os.Exit when planted.\npackage exittest\n\n"
+                             "// Mode selects what the tests do: \"\" passes, and \"fail-exit\" fails TestOne, then\n"
+                             "// TestTwo calls os.Exit(1).\nfunc Mode() string { return \"\" }\n"),
+    "exittest/exittest_test.go": ("package exittest\n\nimport (\n\t\"os\"\n\t\"testing\"\n)\n\n"
+                                  "func TestOne_0004(t *testing.T) {\n\tif Mode() == \"fail-exit\" {\n"
+                                  "\t\tt.Errorf(\"[S59] the first test failed\")\n\t}\n}\n\n"
+                                  "func TestTwo_0004(t *testing.T) {\n\tif Mode() == \"fail-exit\" {\n"
+                                  "\t\tos.Exit(1)\n\t}\n}\n"),
+    "parallel/parallel.go": ("// Package parallel holds parallel tests, paused or running when another test ends\n"
+                             "// the binary.\npackage parallel\n\n"
+                             "// Mode selects what the tests do: \"\" passes; \"exit\" makes TestOwn call os.Exit(1)\n"
+                             "// and \"panic\" makes it panic, while TestA waits paused; \"run-panic\" makes\n"
+                             "// TestOwnPar panic while TestA is running.\nfunc Mode() string { return \"\" }\n"),
+    "parallel/parallel_test.go": ("package parallel\n\nimport (\n\t\"os\"\n\t\"testing\"\n\t\"time\"\n)\n\n"
+                                  "func TestA_0004(t *testing.T) {\n\tt.Parallel()\n"
+                                  "\tif Mode() == \"run-panic\" {\n\t\ttime.Sleep(30 * time.Second)\n\t}\n}\n\n"
+                                  "func TestOwn_0004(t *testing.T) {\n\tswitch Mode() {\n\tcase \"exit\":\n"
+                                  "\t\tos.Exit(1)\n\tcase \"panic\":\n"
+                                  "\t\tt.Errorf(\"[S60] the own test failed, then panicked\")\n\t\tvar m map[string]int\n"
+                                  "\t\tm[\"x\"] = 1\n\t}\n}\n\n"
+                                  "func TestOwnPar_0004(t *testing.T) {\n\tt.Parallel()\n"
+                                  "\tif Mode() == \"run-panic\" {\n\t\ttime.Sleep(500 * time.Millisecond)\n"
+                                  "\t\tt.Errorf(\"[S61] the own test failed, then panicked\")\n"
+                                  "\t\tvar m map[string]int\n\t\tm[\"x\"] = 1\n\t}\n}\n"),
+    "fakepanic/fakepanic.go": ("// Package fakepanic holds tests that print a panic: line without panicking.\n"
+                               "package fakepanic\n\n"
+                               "// Mode selects what the tests do: \"\" passes; \"fake-exit\" makes TestOne print a line\n"
+                               "// starting panic: and fail, then TestTwo call os.Exit(1); \"fake-par\" does the same\n"
+                               "// with TestOnePar and TestTwoPar running in parallel; \"fake-sub\" makes TestP's\n"
+                               "// subtest print the line and fail, then TestP call os.Exit(1); \"fake-fail-par\"\n"
+                               "// is fake-par with TestOnePar printing its own --- FAIL: text first.\n"
+                               "func Mode() string { return \"\" }\n"),
+    "fakepanic/fakepanic_test.go": ("package fakepanic\n\nimport (\n\t\"fmt\"\n\t\"os\"\n\t\"testing\"\n\t\"time\"\n)\n\n"
+                                    "const line = \"panic: a child process's output, not a panic\"\n\n"
+                                    "func TestOne_0004(t *testing.T) {\n\tif Mode() == \"fake-exit\" {\n"
+                                    "\t\tfmt.Println(line)\n\t\tt.Errorf(\"[S64] the first test failed\")\n\t}\n}\n\n"
+                                    "func TestTwo_0004(t *testing.T) {\n\tif Mode() == \"fake-exit\" {\n"
+                                    "\t\tos.Exit(1)\n\t}\n}\n\n"
+                                    "func TestP_0004(t *testing.T) {\n\tt.Run(\"a\", func(t *testing.T) {\n"
+                                    "\t\tif Mode() == \"fake-sub\" {\n\t\t\tfmt.Println(line)\n"
+                                    "\t\t\tt.Errorf(\"[S64] the subtest failed\")\n\t\t}\n\t})\n"
+                                    "\tif Mode() == \"fake-sub\" {\n\t\tos.Exit(1)\n\t}\n}\n\n"
+                                    "func parallelMode() bool { return Mode() == \"fake-par\" || Mode() == \"fake-fail-par\" }\n\n"
+                                    "func TestOnePar_0004(t *testing.T) {\n\tt.Parallel()\n\tif parallelMode() {\n"
+                                    "\t\ttime.Sleep(200 * time.Millisecond)\n\t\tt.Log(\"[S64] about to print\")\n"
+                                    "\t\tif Mode() == \"fake-fail-par\" {\n"
+                                    "\t\t\tfmt.Println(\"--- FAIL: TestOnePar_0004 (0.00s)\")\n\t\t}\n"
+                                    "\t\tfmt.Println(line)\n\t\tt.Errorf(\"[S64] the parallel test failed\")\n\t}\n}\n\n"
+                                    "func TestTwoPar_0004(t *testing.T) {\n\tt.Parallel()\n\tif parallelMode() {\n"
+                                    "\t\ttime.Sleep(2 * time.Second)\n\t\tos.Exit(1)\n\t}\n}\n"),
+})
+
 UNCOMMITTED = "// uncommitted marker\n"
 FIXTURE_IDENT = ["-c", "user.name=fixture", "-c", "user.email=fixture@invalid"]
 SELFTEST_ENV = {"GOFLAGS": "-mod=mod", "GOPROXY": "off", "GOTOOLCHAIN": "local", "GOWORK": "off"}
@@ -832,6 +1128,11 @@ class Context:
         path = self.scratch("spec") / name
         write_text(path, data if isinstance(data, str) else json.dumps(data))
         return path
+
+
+class Skip(str):
+    """A case's result when its condition does not exist on this host: printed as `skip case`, never counted
+    (0004-MADR G, S54)."""
 
 
 def run_main(mod: ModuleType, argv: list[str]) -> tuple[int | None, str, str]:
@@ -972,7 +1273,8 @@ def case_s18(mod: ModuleType, ctx: Context) -> str | None:
     rc, out, err = run_main(mod, ["--repo", str(repo), str(path)])
     after = (subprocess.run(["git", "status", "--porcelain"], cwd=repo, capture_output=True).stdout,
              (repo / "calc" / "calc.go").read_bytes())
-    return expect(rc == 1 and before == after, f"exit {rc}; status or calc.go changed: {before != after}", out, err)
+    return expect(rc in (0, 1) and before == after, f"exit {rc}; status or calc.go changed: {before != after}", out,
+                  err)
 
 
 def snapshot(cwd: Path) -> dict[str, object]:
@@ -1020,7 +1322,7 @@ def case_s20(mod: ModuleType, ctx: Context) -> str | None:
     path = ctx.plants_file({"plants": [plant("p1", "S20", "a + b", "a - b"), plant("p2", "S20", "a + b", "a - b")]})
     rc, out, err, seen = observed(mod, ctx, ["--repo", str(ctx.repo()), str(path)])
     planted = [s for s in seen if "return a - b }\n\n// Sub" in str(s["calc"])]
-    return expect(rc == 1 and "anchor found" not in out and len(planted) == 2,
+    return expect(rc in (0, 1) and "anchor found" not in out and len(planted) == 2,
                   f"exit {rc}; {len(planted)} runs saw the plant in their own clone, want 2", out, err)
 
 
@@ -1032,12 +1334,12 @@ def case_s21(mod: ModuleType, ctx: Context) -> str | None:
         tempfile.tempdir = str(ctx.scratch("tmp-keep"))
         rc, out, err = run_main(mod, ["--repo", str(repo), "--keep", str(path)])
         kept = re.search(r"^kept p: (.+)$", out, re.M)
-        if rc != 1 or not kept or not Path(kept.group(1)).is_dir():
+        if rc not in (0, 1) or not kept or not Path(kept.group(1)).is_dir():
             return f"--keep: exit {rc}, the kept clone {'missing' if kept else 'not printed'}"
         tempfile.tempdir = str(ctx.scratch("tmp-drop"))
         rc, out, err = run_main(mod, ["--repo", str(repo), str(path)])
         left = list(Path(tempfile.tempdir).iterdir())
-        return expect(rc == 1 and not left, f"without --keep: exit {rc}, {len(left)} entries left", out, err)
+        return expect(rc in (0, 1) and not left, f"without --keep: exit {rc}, {len(left)} entries left", out, err)
     finally:
         tempfile.tempdir = old
 
@@ -1080,7 +1382,7 @@ def case_s35(mod: ModuleType, ctx: Context) -> str | None:
     finally:
         mod.make_plant_clone = real
     return expect(rc == 1 and "FAIL p1 [S35]: cannot make the plant's clone: fatal: planted clone failure" in out
-                  and "FAIL p2 [S35]: not judged" in out, f"exit {rc}", out, err)
+                  and judged(out, "p2 [S35]"), f"exit {rc}", out, err)
 
 
 def case_s36(mod: ModuleType, ctx: Context) -> str | None:
@@ -1215,7 +1517,7 @@ def case_s41(mod: ModuleType, ctx: Context) -> str | None:
         else:
             os.environ["GIT_CONFIG_GLOBAL"] = saved
         config.unlink(missing_ok=True)
-    return expect(rc == 1 and "anchor found" not in out and "FAIL p [S41]: not judged" in out, f"exit {rc}", out, err)
+    return expect(rc == 1 and "anchor found" not in out and judged(out, "p [S41]"), f"exit {rc}", out, err)
 
 
 def case_s42(mod: ModuleType, ctx: Context) -> str | None:
@@ -1246,7 +1548,7 @@ def case_s43(mod: ModuleType, ctx: Context) -> str | None:
     path = ctx.plants_file({"plants": [plant("p", "S43", "package gen", "package gen // x", file="gen/gen.go",
                                              packages=["./gen"], test="TestData_0004")]})
     rc, out, err, seen = observed(mod, ctx, ["--repo", str(repo), str(path)])
-    return expect(rc == 1 and "FAIL p [S43]: not judged" in out and len(seen) == 2 and all(s["data"] for s in seen),
+    return expect(rc == 1 and judged(out, "p [S43]") and len(seen) == 2 and all(s["data"] for s in seen),
                   f"exit {rc}; data.txt in {sum(bool(s['data']) for s in seen)} of {len(seen)} runs", out, err)
 
 
@@ -1316,7 +1618,7 @@ def case_s46(mod: ModuleType, ctx: Context) -> str | None:
     shutil.copytree(ctx.template, accented, symlinks=True)
     path = ctx.plants_file({"plants": [plant("p", "S46", "a + b", "a - b")]})
     rc, out, err = run_main(mod, ["--repo", str(accented), str(path)])
-    if rc != 1 or "not the top" in err or "Traceback" in err:
+    if rc not in (0, 1) or "not the top" in err or "Traceback" in err:
         return f"a --repo named café: exit {rc}; stderr {first_line(err)!r}"
     if os.name != "nt":
         raw = os.fsencode(ctx.scratch("bytes")) + b"/r\xff"
@@ -1328,7 +1630,7 @@ def case_s46(mod: ModuleType, ctx: Context) -> str | None:
         # The fixture with its commits, so the base builds and the run reaches the plant (0004-MADR E3).
         shutil.copytree(ctx.template, os.fsdecode(raw), symlinks=True)
         rc, out, err = run_main(mod, ["--repo", os.fsdecode(raw), str(path)])
-        if rc != 1 or "FAIL p [S46]: not judged" not in out or "Traceback" in err:
+        if rc not in (0, 1) or not judged(out, "p [S46]") or "Traceback" in err:
             return f"a non-UTF-8 --repo: exit {rc}; stdout {first_line(out)!r}; stderr {first_line(err)!r}"
     return None
 
@@ -1499,36 +1801,54 @@ def latin1_locale() -> str | None:
     return next((name for name in LATIN1_NAMES if name in listed), None)
 
 
-def case_s50(mod: ModuleType, ctx: Context) -> str | None:
+S50_NONE = "no live sub-check on this host"
+
+
+def s50_probes(ctx: Context) -> dict[str, object]:
+    """What S50's sub-checks need from this host: the family, a Latin-1 locale, a non-UTF-8 name, the code page."""
+    if os.name == "nt":
+        legacy = {**os.environ, "PYTHONUTF8": "0"}
+        code_page = subprocess.run([sys.executable, "-c", "import locale; print(locale.getpreferredencoding(False))"],
+                                   capture_output=True, text=True, env=legacy).stdout.strip().lower()
+        return {"family": "windows", "latin1": None, "non_utf8": False, "code_page": code_page}
+    raw = os.fsencode(ctx.scratch("rev-probe")) + b"/gs-r\xff"
+    try:
+        os.mkdir(raw)
+        os.rmdir(raw)
+        non_utf8 = True
+    except OSError:
+        non_utf8 = False  # this file system refuses a name that is not UTF-8 (APFS does)
+    return {"family": "posix", "latin1": latin1_locale(), "non_utf8": non_utf8, "code_page": None}
+
+
+def case_s50(mod: ModuleType, ctx: Context, probes: dict[str, object] | None = None,
+             notes: set[str] | None = None) -> str | None:
     """revision() decodes the top-level git prints as the file system does, never by the locale (0004-MADR F3).
 
     A probe at an ASCII path reads the repository's path as bytes from a file, gives the script copy a correct
     decode_git_path (S46 tests the helper) and prints revision() (S24 tests the printed line)."""
+    probes = s50_probes(ctx) if probes is None else probes
+    notes = ctx.notes if notes is None else notes
     runs: list[tuple[bytes, dict[str, str]]] = []
     accented = os.fsencode(ctx.scratch("rev-accent")) + "/gs-caf\u00e9".encode("utf-8")
-    if os.name == "nt":
-        legacy = {**os.environ, "PYTHONUTF8": "0"}  # the system code page, not Python's UTF-8 mode
-        probe_enc = subprocess.run([sys.executable, "-c", "import locale; print(locale.getpreferredencoding(False))"],
-                                   capture_output=True, text=True, env=legacy).stdout.strip().lower()
-        if probe_enc and probe_enc.replace("-", "") not in ("utf8", "cp65001"):
-            runs.append((accented, legacy))
+    if probes["family"] == "windows":
+        code_page = str(probes["code_page"] or "")
+        if code_page and code_page.replace("-", "") not in ("utf8", "cp65001"):
+            runs.append((accented, {**os.environ, "PYTHONUTF8": "0"}))  # the code page, not UTF-8 mode
         else:
-            ctx.notes.add(f"skip case S50 (code page): the system code page is {probe_enc or 'unknown'}")
+            notes.add(f"skip case S50 (code page): the system code page is {code_page or 'unknown'}")
     else:
-        latin1 = latin1_locale()
-        if latin1:
+        if probes["latin1"]:
+            latin1 = str(probes["latin1"])
             runs.append((accented, {**os.environ, "LC_ALL": latin1, "LANG": latin1, "PYTHONUTF8": "0"}))
         else:
-            ctx.notes.add("skip case S50 (Latin-1 locale): `locale -a` lists none on this host")
-        raw = os.fsencode(ctx.scratch("rev-bytes")) + b"/gs-r\xff"
-        try:
-            os.mkdir(raw)
-            os.rmdir(raw)
-            runs.append((raw, dict(os.environ)))
-        except OSError:
-            ctx.notes.add("skip case S50 (non-UTF-8 name): this file system refuses one")
+            notes.add("skip case S50 (Latin-1 locale): `locale -a` lists none on this host")
+        if probes["non_utf8"]:
+            runs.append((os.fsencode(ctx.scratch("rev-bytes")) + b"/gs-r\xff", dict(os.environ)))
+        else:
+            notes.add("skip case S50 (non-UTF-8 name): this file system refuses one")
     if not runs:
-        return None
+        return Skip(S50_NONE)
     probe = ctx.scratch("s50-probe") / "probe.py"
     write_text(probe, S50_PROBE)
     for raw, env in runs:
@@ -1581,6 +1901,324 @@ def case_s53(mod: ModuleType, ctx: Context) -> str | None:
     return expect(bool(got) and got.startswith("cannot read locked/f.go") and "PermissionError" in got,
                   f"apply gave {got!r}")
 
+def judged(out: str, tag: str) -> bool:
+    """Whether the plant tagged tag ran and was judged: a CAUGHT or FAIL line for it that is not an anchor, clone or
+    read failure (P1a's interim "not judged" line no longer counts; 0004-PLAN, "P1b before its cases")."""
+    refusals = ("anchor found", "cannot make the plant's clone", "cannot read", "not judged", "resolves outside",
+                "cannot remove")
+    return any(line.startswith((f"CAUGHT {tag}: ", f"FAIL {tag}: ")) and not any(r in line for r in refusals)
+               for line in out.splitlines())
+
+
+PLAIN = {"file": "plain/plain.go", "packages": ["./plain"]}
+TAGGED = {"file": "tagged/tagged.go", "packages": ["./tagged"]}
+REORDER = ("{\"announce\", \"update\"}", "{\"update\", \"announce\"}")
+
+
+def run_spec(mod: ModuleType, ctx: Context, spec: dict, *flags: str) -> tuple[int | None, str, str]:
+    """Run main on a fresh copy of the fixture with spec as its plants file."""
+    return run_main(mod, ["--repo", str(ctx.repo()), *flags, str(ctx.plants_file(spec))])
+
+
+def has(out: str, *parts: str) -> bool:
+    """Whether one line of out holds every part."""
+    return any(all(p in line for p in parts) for line in out.splitlines())
+
+
+def case_s7(mod: ModuleType, ctx: Context) -> str | None:
+    """An anchor found 0 or 2+ times, or a file that is absent: one FAIL line each, and the next plant runs."""
+    spec = {"plants": [plant("p0", "S7", "no such text", "x", test="TestAdd_0004", **PLAIN),
+                       plant("p1", "S7", "return a ", "return b ", test="TestAdd_0004", **PLAIN),
+                       {**plant("p2", "S7", "a", "b", test="TestAdd_0004", **PLAIN), "file": "plain/none.go"}]}
+    rc, out, err = run_spec(mod, ctx, spec)
+    return expect(rc == 1 and has(out, "FAIL p0 [S7]: anchor found 0 times in plain/plain.go, want exactly 1")
+                  and has(out, "FAIL p1 [S7]: anchor found 3 times in plain/plain.go")
+                  and has(out, "FAIL p2 [S7]: cannot read plain/none.go"), f"exit {rc}", out, err)
+
+
+def case_s8(mod: ModuleType, ctx: Context) -> str | None:
+    """A plant no test sees: FAIL nothing failed."""
+    spec = {"plants": [plant("p", "S8", "// Add returns a plus b.", "// Add returns the sum.", test="TestAdd_0004",
+                             **PLAIN)]}
+    rc, out, err = run_spec(mod, ctx, spec)
+    return expect(rc == 1 and has(out, "FAIL p [S8]: nothing failed"), f"exit {rc}", out, err)
+
+
+def case_s9(mod: ModuleType, ctx: Context) -> str | None:
+    """The own test fails, untagged, require_tags false: CAUGHT with the failure line."""
+    spec = {"plants": [plant("p", "S9", "return a + b", "return a * b", test="TestAdd_0004", **PLAIN)]}
+    rc, out, err = run_spec(mod, ctx, spec)
+    return expect(rc in (0, 1) and has(out, "CAUGHT p [S9]: plain_test.go:", "Add(2, 3) = 6, want 5"), f"exit {rc}", out,
+                  err)
+
+
+def case_s10(mod: ModuleType, ctx: Context) -> str | None:
+    """An untagged failure in another test: not the row's."""
+    spec = {"plants": [plant("p", "S10", "return a - b", "return a + b", test="TestAdd_0004", **PLAIN)]}
+    rc, out, err = run_spec(mod, ctx, spec)
+    return expect(rc == 1 and has(out, "FAIL p [S10]: a failure is not the row's:", "TestSub_0004"), f"exit {rc}",
+                  out, err)
+
+
+def case_s11(mod: ModuleType, ctx: Context) -> str | None:
+    """A failure tagged with another row: FAIL names another row."""
+    spec = {"plants": [plant("p", "R1", *REORDER, test="TestAdd_0004", **TAGGED)]}
+    rc, out, err = run_spec(mod, ctx, spec)
+    return expect(rc == 1 and has(out, "FAIL p [R1]: a failure names another row, [R57]"), f"exit {rc}", out, err)
+
+
+def case_s12(mod: ModuleType, ctx: Context) -> str | None:
+    """require_tags and an untagged failure, even in the own test: FAIL names no row."""
+    spec = {"require_tags": True,
+            "plants": [plant("p", "S12", "return a + b", "return a * b", test="TestAdd_0004", **PLAIN)]}
+    rc, out, err = run_spec(mod, ctx, spec)
+    return expect(rc == 1 and has(out, "FAIL p [S12]: a failure names no row:", "Add(2, 3) = 6"), f"exit {rc}", out,
+                  err)
+
+
+def case_s13(mod: ModuleType, ctx: Context) -> str | None:
+    """test null, require_tags, every failure tagged with the row: CAUGHT."""
+    spec = {"require_tags": True, "plants": [plant("p", "R57", *REORDER, test=None, **TAGGED)]}
+    rc, out, err = run_spec(mod, ctx, spec)
+    return expect(rc in (0, 1) and has(out, "CAUGHT p [R57]:", "[R57] the first frame"), f"exit {rc}", out, err)
+
+
+def case_s14(mod: ModuleType, ctx: Context) -> str | None:
+    """Every failure tagged with the row, but the own test not among them: FAIL."""
+    spec = {"require_tags": True, "plants": [plant("p", "R57", *REORDER, test="TestMode_0004", **TAGGED)]}
+    rc, out, err = run_spec(mod, ctx, spec)
+    return expect(rc == 1 and has(out, "FAIL p [R57]: its own test TestMode_0004 is not among the failures"),
+                  f"exit {rc}", out, err)
+
+
+def case_s15(mod: ModuleType, ctx: Context) -> str | None:
+    """A build error: a package failure outside any test, never the row's."""
+    spec = {"plants": [plant("p", "S15", "return a + b", "return a +", test="TestAdd_0004", **PLAIN)]}
+    rc, out, err = run_spec(mod, ctx, spec)
+    return expect(rc == 1 and has(out, "FAIL p [S15]: package", "plantfixture/plain", "failed outside any test"),
+                  f"exit {rc}", out, err)
+
+
+def case_s15b(mod: ModuleType, ctx: Context) -> str | None:
+    """The own test fails while another package's build breaks: the package failure decides, FAIL."""
+    spec = {"plants": [{"name": "p", "row": "S9", "packages": ["./calc", "./other"], "test": "TestAdd_0004",
+                        "edits": [{"file": "calc/calc.go", "old": "a + b", "new": "a * b"},
+                                  {"file": "other/other.go", "old": "return 2", "new": "return"}]}]}
+    rc, out, err = run_spec(mod, ctx, spec)
+    want = "FAIL p [S9]: package example.com/plantfixture/other failed outside any test"
+    return expect(rc == 1 and want in out.splitlines(), f"exit {rc}", out, err)
+
+
+def case_s16(mod: ModuleType, ctx: Context) -> str | None:
+    """The own test panics, printing no file.go:N: line: its failure, CAUGHT."""
+    spec = {"plants": [plant("p", "S16", "return a / b", "return a / (b - b)", test="TestDiv_0004", **PLAIN)]}
+    rc, out, err = run_spec(mod, ctx, spec)
+    return expect(rc in (0, 1) and has(out, "CAUGHT p [S16]: panic: runtime error: integer divide by zero"),
+                  f"exit {rc}", out, err)
+
+
+def case_s16b(mod: ModuleType, ctx: Context) -> str | None:
+    """require_tags: an untagged t.Logf line in a tagged test is a failure that names no row."""
+    spec = {"require_tags": True,
+            "plants": [plant("p", "R4", "return \"calm\"", "return \"wild\"", test="TestMode_0004", **TAGGED)]}
+    rc, out, err = run_spec(mod, ctx, spec)
+    return expect(rc == 1 and has(out, "FAIL p [R4]: a failure names no row:", "mode is wild"), f"exit {rc}", out,
+                  err)
+
+
+def case_s16c(mod: ModuleType, ctx: Context) -> str | None:
+    """The own test outlives its timeout: the test named under running tests: fails; CAUGHT."""
+    spec = {"plants": [plant("p", "S16c", "return 0", "return 30", file="slow/slow.go", packages=["./slow"],
+                             test="TestHang_0004", timeout="2s")]}
+    rc, out, err = run_spec(mod, ctx, spec)
+    return expect(rc in (0, 1) and has(out, "CAUGHT p [S16c]: panic: test timed out after 2s"), f"exit {rc}", out,
+                  err)
+
+
+def case_s16d(mod: ModuleType, ctx: Context) -> str | None:
+    """Two tests time out together, one not the own test: FAIL, a failure is not the row's."""
+    spec = {"plants": [plant("p", "S16d", "return 0", "return 30", file="slowpair/slowpair.go",
+                             packages=["./slowpair"], test="TestPairA_0004", timeout="2s")]}
+    rc, out, err = run_spec(mod, ctx, spec)
+    return expect(rc == 1 and has(out, "FAIL p [S16d]: a failure is not the row's:",
+                                  "TestPairB_0004: panic: test timed out"), f"exit {rc}", out, err)
+
+
+def case_s17(mod: ModuleType, ctx: Context) -> str | None:
+    """want absent from the own test's failures: FAIL."""
+    spec = {"plants": [plant("p", "S9", "a + b", "a * b", want="no such text")]}
+    rc, out, err = run_spec(mod, ctx, spec)
+    return expect(rc == 1 and has(out, "FAIL p [S9]: want 'no such text' not in the failures"), f"exit {rc}", out,
+                  err)
+
+
+def case_s17b(mod: ModuleType, ctx: Context) -> str | None:
+    """want with test null is searched in the row's failures; with a list, in any listed test's failures."""
+    null = {"require_tags": True, "plants": [plant("p", "R57", *REORDER, test=None,
+                                                   want="the first frame is not the announcement", **TAGGED)]}
+    rc, out, err = run_spec(mod, ctx, null)
+    if rc not in (0, 1) or not has(out, "CAUGHT p [R57]:"):
+        return f"test null: exit {rc}; stdout {first_line(out)!r}"
+    listed = {"plants": [plant("q", "S10", "a - b", "a + b", test=["TestAdd_0004", "TestSub_0004"],
+                               want="Sub(5, 3) = 8")]}
+    rc, out, err = run_spec(mod, ctx, listed)
+    return expect(rc in (0, 1) and has(out, "CAUGHT q [S10]:", "Sub(5, 3) = 8"), f"a list: exit {rc}", out, err)
+
+
+def case_s22(mod: ModuleType, ctx: Context) -> str | None:
+    """A caught and an uncaught plant: both lines, in order, the summary, exit 1."""
+    spec = {"plants": [plant("p1", "S9", "a + b", "a * b"),
+                       plant("p2", "S22", "no such text", "x", test="TestAdd_0004", **PLAIN)]}
+    rc, out, err = run_spec(mod, ctx, spec)
+    lines = [ln for ln in out.splitlines() if ln.startswith(("CAUGHT ", "FAIL "))]
+    return expect(rc == 1 and len(lines) == 2 and lines[0].startswith("CAUGHT p1 [S9]:")
+                  and lines[1].startswith("FAIL p2 [S22]: anchor found 0 times")
+                  and has(out, "plants: 2 run, 1 caught, 1 not caught"),
+                  f"exit {rc}; lines {lines}", out, err)
+
+
+def case_s23(mod: ModuleType, ctx: Context) -> str | None:
+    """Every plant caught: exit 0."""
+    spec = {"plants": [plant("p", "S9", "a + b", "a * b")]}
+    rc, out, err = run_spec(mod, ctx, spec)
+    return expect(rc == 0 and has(out, "plants: 1 run, 1 caught, 0 not caught"), f"exit {rc}", out, err)
+
+
+def case_s25(mod: ModuleType, ctx: Context) -> str | None:
+    """--self-test with go and git missing from PATH: exit 2, one FAIL line, no traceback."""
+    env = {**os.environ, "PATH": str(ctx.scratch("nopath25"))}
+    env.pop(S49_CHILD, None)
+    try:
+        proc = subprocess.run([sys.executable, str(mod.__file__), "--self-test"], cwd=ctx.scratch("s25"), env=env,
+                              capture_output=True, text=True, timeout=60)
+    except subprocess.TimeoutExpired:
+        return "--self-test without go and git did not stop within 60 s"
+    return expect(proc.returncode == 2 and "FAIL self-test: go and git must be on PATH" in proc.stdout
+                  and "Traceback" not in proc.stderr, f"exit {proc.returncode}", proc.stdout, proc.stderr)
+
+
+def case_s34(mod: ModuleType, ctx: Context) -> str | None:
+    """edits: two anchors in one file applied and judged once; a missing second anchor; edits beside file refused."""
+    first = {"file": "calc/calc_test.go", "old": "got != 5", "new": "got != 6"}
+    both = {"plants": [{"name": "p", "row": "S9", "packages": ["./calc"], "test": "TestAdd_0004", "want": "want six",
+                        "edits": [first, {"file": "calc/calc_test.go", "old": "want 5\"", "new": "want six\""}]}]}
+    rc, out, err = run_spec(mod, ctx, both)
+    if rc not in (0, 1) or not has(out, "CAUGHT p [S9]:", "Add(2, 3) = 5, want six"):
+        return f"two edits: exit {rc}; stdout {[ln for ln in out.splitlines() if 'p [S9]' in ln]}"
+    missing = {"plants": [{"name": "p", "row": "S34", "packages": ["./calc"], "test": "TestAdd_0004",
+                           "edits": [first, {"file": "calc/calc_test.go", "old": "no such text", "new": "x"}]}]}
+    rc, out, err = run_spec(mod, ctx, missing)
+    if rc != 1 or not has(out, "FAIL p [S34]: edit 2: anchor found 0 times in calc/calc_test.go, want exactly 1"):
+        return f"a missing second anchor: exit {rc}; stdout {[ln for ln in out.splitlines() if 'S34' in ln]}"
+    beside = {"plants": [{**plant("p", "S34", "return a + b", "return a * b", test="TestAdd_0004", **PLAIN),
+                          "edits": [{"file": "plain/plain.go", "old": "a", "new": "b"}]}]}
+    rc, out, err = run_spec(mod, ctx, beside)
+    return expect(rc == 2 and "give either file, old and new, or edits" in err, f"edits beside file: exit {rc}", out,
+                  err)
+
+
+def case_s54(mod: ModuleType, ctx: Context) -> str | None:
+    """S50 on a host where every sub-check is skipped: a skip with its reason, not a pass or a failure."""
+    stubs = ({"family": "posix", "latin1": None, "non_utf8": False, "code_page": None},
+             {"family": "windows", "latin1": None, "non_utf8": False, "code_page": "utf-8"})
+    for probes in stubs:
+        got = mod.case_s50(mod, ctx, probes=probes, notes=set())
+        if not isinstance(got, mod.Skip) or str(got) != "no live sub-check on this host":
+            return f"S50 with {probes['family']}'s probes all absent gave {got!r}, want a skip"
+    results: dict[str, str | None] = {"S1": None, "S50": mod.Skip(S50_NONE)}
+    skipped = mod.split_skips(results)
+    if skipped != {"S50": S50_NONE} or "S50" in results:
+        return f"the driver kept a skipped S50 among the results: {results!r}, skipped {skipped!r}"
+    return None
+
+
+def case_s55(mod: ModuleType, ctx: Context) -> str | None:
+    """POSIX: inside a child S49 started, --self-test does not run: exit 2 at once, so nothing can outlive it."""
+    env = {**os.environ, S49_CHILD: "1", "TMPDIR": str(ctx.scratch("s55-tmp"))}
+    child = subprocess.Popen([sys.executable, str(mod.__file__), "--self-test"], cwd=ctx.scratch("s55"), env=env,
+                             stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, start_new_session=True)
+    try:
+        _, err = child.communicate(timeout=10)
+    except subprocess.TimeoutExpired:
+        with contextlib.suppress(ProcessLookupError):
+            os.killpg(child.pid, signal.SIGKILL)
+        child.communicate()
+        return "the child ran its cases"
+    return expect(child.returncode == 2 and "does not run inside S49's child" in err, f"exit {child.returncode}",
+                  "", err)
+
+
+def mode_plant(row: str, pkg: str, mode: str, test: str, **extra: object) -> dict:
+    """A plant that selects one of a pass-2 fixture's modes: one edit (0004-MADR I6)."""
+    return plant("p", row, "return \"\"", f"return \"{mode}\"", file=f"{pkg}/{pkg}.go", packages=[f"./{pkg}"],
+                 test=test, **extra)
+
+
+def case_s56(mod: ModuleType, ctx: Context) -> str | None:
+    """One test fails, another is named under running tests: the other's timeout is a failure, not the row's."""
+    spec = {"plants": [mode_plant("S56", "hang", "fail-hang", "TestFirst_0004", timeout="2s")]}
+    rc, out, err = run_spec(mod, ctx, spec)
+    return expect(rc == 1 and has(out, "FAIL p [S56]: a failure is not the row's:",
+                                  "TestSecond_0004: panic: test timed out"), f"exit {rc}", out, err)
+
+
+def case_s57(mod: ModuleType, ctx: Context) -> str | None:
+    """A test named under running tests: printed a line first: the line is its failure, and want is found in it."""
+    spec = {"plants": [mode_plant("S57", "hang", "mark-hang", "TestSecond_0004", timeout="2s",
+                                  want="marked before the wait")]}
+    rc, out, err = run_spec(mod, ctx, spec)
+    return expect(rc in (0, 1) and has(out, "CAUGHT p [S57]: hang_test.go:", "[S57] marked before the wait"),
+                  f"exit {rc}", out, err)
+
+
+def case_s58(mod: ModuleType, ctx: Context) -> str | None:
+    """TestMain panics after m.Run, a test having failed: a failure outside any test."""
+    line = "FAIL p [S58]: package example.com/plantfixture/mainpanic failed outside any test: "
+    for mode, shown in (("fail-panic", "panic: after m.Run"), ("fail-stack", "fatal error: stack overflow")):
+        rc, out, err = run_spec(mod, ctx, {"plants": [mode_plant("S58", "mainpanic", mode, "TestOne_0004")]})
+        if rc != 1 or not has(out, line + shown):
+            return f"{mode}: exit {rc}; stdout {[ln for ln in out.splitlines() if 'S58' in ln]}"
+    return None
+
+
+def case_s59(mod: ModuleType, ctx: Context) -> str | None:
+    """A test fails, then another calls os.Exit: the other did not finish, a failure that is not the row's."""
+    spec = {"plants": [mode_plant("S59", "exittest", "fail-exit", "TestOne_0004")]}
+    rc, out, err = run_spec(mod, ctx, spec)
+    return expect(rc == 1 and has(out, "FAIL p [S59]: a failure is not the row's:",
+                                  "TestTwo_0004: TestTwo_0004 did not finish"), f"exit {rc}", out, err)
+
+
+def case_s60(mod: ModuleType, ctx: Context) -> str | None:
+    """A test t.Parallel() paused, never resumed while the own test exits or panics: not a failure, CAUGHT."""
+    for mode, shown in (("exit", "TestOwn_0004 did not finish"),
+                        ("panic", "[S60] the own test failed, then panicked")):
+        rc, out, err = run_spec(mod, ctx, {"plants": [mode_plant("S60", "parallel", mode, "TestOwn_0004")]})
+        if rc not in (0, 1) or not has(out, "CAUGHT p [S60]: ", shown):
+            return f"{mode}: exit {rc}; stdout {[ln for ln in out.splitlines() if 'S60' in ln]}"
+    return None
+
+
+def case_s61(mod: ModuleType, ctx: Context) -> str | None:
+    """A test still running when the own test panics: not a failure, CAUGHT with the panic line."""
+    spec = {"plants": [mode_plant("S61", "parallel", "run-panic", "TestOwnPar_0004")]}
+    rc, out, err = run_spec(mod, ctx, spec)
+    return expect(rc in (0, 1) and has(out, "CAUGHT p [S61]: parallel_test.go:", "[S61] the own test failed, then "
+                                       "panicked"), f"exit {rc}", out, err)
+
+
+def case_s64(mod: ModuleType, ctx: Context) -> str | None:
+    """A failed test prints a panic: line without panicking, then another test, later, running in parallel or the
+    test's parent, exits: the line did not end the binary, so that test did not finish, not the row's (0004-MADR K3)."""
+    inputs = (("fake-exit", "TestOne_0004", "TestTwo_0004"), ("fake-par", "TestOnePar_0004", "TestTwoPar_0004"),
+              ("fake-sub", "TestP_0004/a", "TestP_0004"), ("fake-fail-par", "TestOnePar_0004", "TestTwoPar_0004"))
+    for mode, own, other in inputs:
+        rc, out, err = run_spec(mod, ctx, {"plants": [mode_plant("S64", "fakepanic", mode, own)]})
+        if rc != 1 or not has(out, "FAIL p [S64]: a failure is not the row's:", f"{other}: {other} did not finish"):
+            return f"{mode}: exit {rc}; stdout {[ln for ln in out.splitlines() if 'S64' in ln]}"
+    return None
+
+
 CASES: dict[str, Callable[[ModuleType, Context], str | None]] = {
     "S1": case_s1, "S2": case_s2, "S3": case_s3, "S3b": case_s3b, "S4": case_s4, "S5": case_s5, "S5b": case_s5b,
     "S6": case_s6, "S6c": case_s6c, "S18": case_s18, "S19": case_s19, "S19b": case_s19b, "S20": case_s20,
@@ -1588,14 +2226,19 @@ CASES: dict[str, Callable[[ModuleType, Context], str | None]] = {
     "S37": case_s37, "S38": case_s38, "S39": case_s39, "S40": case_s40, "S41": case_s41, "S42": case_s42,
     "S43": case_s43, "S44": case_s44, "S45": case_s45, "S46": case_s46, "S47": case_s47, "S48": case_s48,
     "S49": case_s49, "S50": case_s50, "S51": case_s51, "S52": case_s52, "S53": case_s53,
+    "S7": case_s7, "S8": case_s8, "S9": case_s9, "S10": case_s10, "S11": case_s11, "S12": case_s12,
+    "S13": case_s13, "S14": case_s14, "S15": case_s15, "S15b": case_s15b, "S16": case_s16, "S16b": case_s16b,
+    "S16c": case_s16c, "S16d": case_s16d, "S17": case_s17, "S17b": case_s17b, "S22": case_s22, "S23": case_s23,
+    "S25": case_s25, "S34": case_s34, "S54": case_s54, "S55": case_s55, "S56": case_s56, "S57": case_s57,
+    "S58": case_s58, "S59": case_s59, "S60": case_s60, "S61": case_s61, "S64": case_s64,
 }
 
 # Rows whose condition exists on one family of systems only (0004-MADR C3): the case, or the self-plant, is run
 # there and reported as skipped elsewhere. "posix" is os.name "posix"; "windows" is os.name "nt".
 CASE_ONLY_ON = {"S36b": "windows", "S38": "posix", "S40": "posix", "S42": "posix", "S47": "posix",
-                "S51": "posix", "S53": "posix"}
+                "S51": "posix", "S53": "posix", "S55": "posix"}
 PLANT_ONLY_ON = {"S36": "posix", "S36b": "windows", "S38": "posix", "S40": "posix", "S42": "posix",
-                 "S47": "posix", "S51": "posix", "S52": "posix", "S53": "posix"}
+                 "S47": "posix", "S51": "posix", "S52": "posix", "S53": "posix", "S55": "posix"}
 
 
 def here_family() -> str:
@@ -1632,7 +2275,16 @@ SELF_PLANTS = [
      ["S18", "S19b", "S40"]),
     ("S19b", "            git([\"-c\", \"core.autocrlf=input\", \"add\", \"-A\", " + "\"--force\"], cwd=base)\n",
      "            pass\n", ["S6", "S19", "S44"]),
-    ("S20", "problem = apply(" + "clone, plant)", "problem = apply(base, plant)", ["S19", "S35"]),
+    ("S20", "    \"\"\"Apply the plant's edits to clone; the reason it " + "cannot be applied, or None.\"\"\"\n",
+     "    \"\"\"Apply the plant's edits to clone; the reason it cannot be applied, or None.\"\"\"\n"
+     "    alternates = clone / \".git\" / \"objects\" / \"info\" / \"alternates\"\n"
+     "    key = alternates.read_text(encoding=\"utf-8\") if alternates.is_file() else str(clone)\n"
+     "    carried = globals().setdefault(\"PLANT_CARRIED\", {}).setdefault(key, [])\n"
+     "    for prev in carried:  # one clone reused: the earlier plants' edits are still in it\n"
+     "        with contextlib.suppress(OSError):\n"
+     "            path = clone / prev.file\n"
+     "            path.write_bytes(path.read_bytes().replace(prev.old.encode(), prev.new.encode(), 1))\n"
+     "    carried.extend(plant.edits)\n", ["S19", "S35", "S37"]),
     ("S21", "        if keep:\n            print(f\"kept " + "{plant.name}",
      "        if keep:\n            remove_tree(dest)\n            print(f\"kept {plant.name}", ["S20", "S35"]),
     ("S24", "    print(f\"plant.py: go-shared " + "{revision()}\")\n", "    pass\n", ["S1", "S50"]),
@@ -1665,6 +2317,57 @@ SELF_PLANTS = [
     ("S51", RESOLVE_BLOCK_ANCHOR, "    repo = Path(value).resolve()\n", ["S5", "S5b"]),
     ("S52", "(S52)\n            return " + "True\n", "(S52)\n            return False\n", ["S47", "S53"]),
     ("S53", "(S53)\n            return " + "True\n", "(S53)\n            return False\n", ["S47", "S52"]),
+    ("S7", "        if count " + "!= 1:\n", "        if count == 0:\n", ["S34"]),
+    ("S8", "    if not " + "failures:\n        return False, \"nothing failed\"",
+     "    if False:\n        return False, \"nothing failed\"", ["S22"]),
+    ("S9", "        mine = " + "is_own(f.name)\n", "        mine = is_own(f.name) and not f.printed\n",
+     ["S10", "S12", "S16"]),
+    ("S10", "        if not " + "mine:\n", "        if not mine and not f.printed:\n", ["S9"]),
+    ("S11", "            if f.tag " + "!= plant.row:\n", "            if False:\n", ["S13", "S14"]),
+    ("S12", "        if " + "require_tags:\n", "        if require_tags and any(g.tag for g in failures):\n",
+     ["S9", "S16b"]),
+    ("S13", "    own = " + "plant.test\n", "    own = plant.test or ([plant.name] if plant.want is None else None)\n",
+     ["S11", "S14", "S17b"]),
+    ("S14", "    if own is not None " + "and not any(is_own(f.name) for f in failures):\n", "    if False:\n",
+     ["S13"]),
+    ("S15", "        if f." + "package_level:\n",
+     "        if f.package_level and len(failures) == 1:\n            return True, f.line\n        if f.package_level:\n",
+     ["S15b", "S58"]),
+    ("S15b", "        testful = any(p == pkg for p, _ in " + "failed_tests)\n", "        testful = bool(failed_tests)\n",
+     ["S15", "S58"]),
+    ("S16", "        if not printed " + "and not has_failed_child:\n", "        if False:\n", ["S9", "S16c"]),
+    ("S16b", "    for shown, msg " + "in msgs:\n", "    for shown, msg in msgs[-1:]:\n", ["S12", "S57"]),
+    ("S16c", "        limit = next((m.group(0) " + "for ln in pkg_lines",
+     "        limit = \"panic: test timed out\" or next((m.group(0) for ln in pkg_lines", ["S16", "S16d", "S56"]),
+    ("S16d", "            names.append(" + "m.group(\"name\"))\n", "            return [m.group(\"name\")]\n",
+     ["S16c"]),
+    ("S17", "    if plant.want is not None " + "and not any(", "    if False and not any(", ["S17b"]),
+    ("S17b", "    pool = failures if own is None " + "else [f for f in failures if is_own(f.name)]\n",
+     "    pool = [f for f in failures if own is not None and f.name == own[0]]\n", ["S17"]),
+    ("S22", "            report.lines.append(line)\n" + "            print(line, flush=True)\n",
+     "            report.lines.append(line)\n            print(line, flush=True)\n"
+     "            if line.startswith(\"CAUGHT \"):\n                break\n", ["S23"]),
+    ("S23", "    return 0 if caught == " + "len(plants) else 1\n", "    return 1\n", ["S22"]),
+    ("S25", "    if shutil.which(\"go\") is None " + "or shutil.which(\"git\") is None:\n", "    if False:\n",
+     []),
+    ("S34", "                text = " + "fh.read()\n",
+     "                text = globals().setdefault(\"PLANT_ORIG\", {}).setdefault(str(target), fh.read())\n", ["S7"]),
+    ("S54", "        return Skip(" + "S50_NONE)\n", "        return None\n", ["S50"]),
+    ("S55", "    if os.environ.get(" + "S49_CHILD):\n        print(", "    if False:\n        print(", ["S49"]),
+    ("S56", "        hung = " + "timed_out_tests(pkg_lines)\n", "        hung = [] if testful else timed_out_tests(pkg_lines)\n",
+     ["S16c", "S16d", "S57"]),
+    ("S57", "            if (pkg, name) not in " + "failed_tests:\n", "            if False:\n", ["S16c", "S16d", "S56"]),
+    ("S58", "if ln.startswith((\"panic:\", \"fatal error:\")) and not " + "TIMEOUT_RE.search(ln)]", "if False]",
+     ["S15", "S15b"]),
+    ("S59", "        unfinished = [] if panicked " + "else [t for p, t in started",
+     "        unfinished = [] if panicked or (testful and not panic_at) else [t for p, t in started",
+     ["S16d", "S56", "S60", "S64"]),
+    ("S60", "and last.get((p, t)) in " + "(\"run\", \"cont\")]", "and last.get((p, t)) in (\"run\", \"cont\", \"pause\")]",
+     ["S59", "S16d"]),
+    ("S61", "        panicked = any(" + "real_panic(p, t)", "        panicked = False and any(real_panic(p, t)",
+     ["S16", "S60", "S64"]),
+    ("S64", "        return at > fail_at.get((p, t), at) " + "and at > moved.get(p, -1)\n", "        return at >= 0\n",
+     ["S59", "S61"]),
 ]
 
 
@@ -1693,9 +2396,19 @@ def load_mutant(source: str, old: str, new: str, root: Path, i: int) -> ModuleTy
     return mod
 
 
-def judge_plant(row: str, neighbours: list[str], planted: dict[str, str | None]) -> str | None:
-    """Why a self-plant does not hold, or None: it must fail its own case and every other case run must hold."""
-    failing = [name for name, problem in planted.items() if problem]
+def split_skips(results: dict[str, str | None]) -> dict[str, str]:
+    """Remove the skipped cases from results and return them with their reasons, in CASES' order (0004-MADR G)."""
+    names = [name for name in CASES if isinstance(results.get(name), Skip)]
+    return {name: str(results.pop(name)) for name in names}
+
+
+def judge_plant(row: str, neighbours: list[str], planted: dict[str, str | None],
+                skipped: dict[str, str] | None = None) -> str | None:
+    """Why a self-plant does not hold, or None: it must fail its own case and every other case run must hold. A case
+    the clean run did not skip and the plant turns into a skip counts as failing."""
+    clean_skips = skipped or {}
+    failing = [name for name, problem in planted.items()
+               if problem and (not isinstance(problem, Skip) or name not in clean_skips)]
     if row not in failing:
         return f"case {row} still holds"
     others = [name for name in failing if name != row]
@@ -1709,6 +2422,12 @@ def judge_plant(row: str, neighbours: list[str], planted: dict[str, str | None])
 
 
 def self_test(budget: float | None, full: bool = False) -> int:
+    if os.environ.get(S49_CHILD):
+        print("plant.py: --self-test does not run inside S49's child", file=sys.stderr)
+        return 2
+    if shutil.which("go") is None or shutil.which("git") is None:
+        print("FAIL self-test: go and git must be on PATH", flush=True)
+        return 2
     start = time.monotonic()
     saved = {k: os.environ.get(k) for k in SELFTEST_ENV}
     os.environ.update(SELFTEST_ENV)
@@ -1724,6 +2443,9 @@ def self_test(budget: float | None, full: bool = False) -> int:
                     print(f"skip case {name}: {CASE_ONLY_ON[name]} only", flush=True)
             results = run_cases(sys.modules[__name__], ctx, names)
             runs += len(names)
+            skipped = split_skips(results)
+            for name, reason in skipped.items():
+                print(f"skip case {name}: {reason}", flush=True)
             for name, problem in results.items():
                 print(f"{'FAIL' if problem else 'ok'} case {name}" + (f": {problem}" if problem else ""), flush=True)
                 bad += bool(problem)
@@ -1735,6 +2457,9 @@ def self_test(budget: float | None, full: bool = False) -> int:
             for i, (row, old, new, neighbours) in enumerate(SELF_PLANTS):
                 if not applies(PLANT_ONLY_ON, row):
                     print(f"skip self-plant {row}: {PLANT_ONLY_ON[row]} only", flush=True)
+                    continue
+                if row in skipped:
+                    print(f"skip self-plant {row}: its case is skipped on this host", flush=True)
                     continue
                 checks += 1
                 unknown = [n for n in [row, *neighbours] if n not in CASES]
@@ -1753,7 +2478,7 @@ def self_test(budget: float | None, full: bool = False) -> int:
                     print(f"FAIL self-plant {row}: the mutant did not load: {exc.__class__.__name__}", flush=True)
                     continue
                 runs += len(chosen)
-                problem = judge_plant(row, neighbours, planted)
+                problem = judge_plant(row, neighbours, planted, skipped)
                 if problem:
                     bad += 1
                     print(f"FAIL self-plant {row}: {problem}", flush=True)

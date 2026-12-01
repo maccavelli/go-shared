@@ -187,11 +187,14 @@ Rows S7 to S17, S15b, S16b, S16c, S17b, S22, S23, S25, S34 (19 rows).
 4. Build: anchors and `edits` (S7, S34); the failure reader from the draft (`plant.py:162-189`) plus the `running tests:` reader (S16c); the judgement (S8 to S17, S15b, S16b, S17b); output and exits (S22, S23); the missing-tool check (S25).
 5. G-cp: make S11 accept another row's tag. Expect `FAIL case S11`.
 6. Consumer smoke, read-only: a scratch clone of gobble-cli at its HEAD, outside every tree. With `require_tags: true`, `test: null`, the draft's demo plant (`strict-utf8` on `jsonx/jsonx.go`, row `R1`, `packages: ["./jsonx"]`) prints `FAIL strict-utf8 [R1]: a failure names no row:`, exit 1. With `require_tags: false` and `test: "TestPolicies"` it prints `CAUGHT`, exit 0. gobble-cli's `git status --porcelain` is unchanged.
+   *(2026-11-30, MADR J1: the second run names both tests the plant breaks, `test: ["TestPolicies", "TestStreamPolicies"]`, and expects `CAUGHT`, exit 0; run in P1b pass 2, `<scratch>/go-shared-0004-p1b/smoke3.txt`.)*
 7. Docs: `docs/architecture.md`'s `plant.py` subsection gains the judgement.
 
 Gates: G-st (N = 36 cases + 36 self-plants), G-cp, the smoke's two runs, G-rec, G-lint (5), G-disc, G-red, G-rev.
 
 ### P2a — The command runner, `dir`, `forbid`, timeouts
+
+*(2026-12-01, MADR L: P2a opens with row S65, FU9. It probes and records S65's rule first, then writes case S65 from K5's reproducer, red on P1b's committed `plant.py`, and its plant, before rows S26 to S29.)*
 
 Rows S26 to S29, S26b, S27b, S27c, S27d (8 rows).
 
@@ -341,6 +344,8 @@ Add `tools/check_rows.py` (new, P1b; go-shared's own maintainer tool, MADR B10).
 * Gates: G-st (N = 37 cases + 37 self-plants), G-cp, the smoke, G-rows, G-rec, G-lint (5), G-disc, G-red, G-rev.
 
 ### P2a
+
+*(2026-12-01, MADR L: S65 comes first, and G-st's N grows by one.)*
 
 Unchanged, but G-st's N is 45 + 45.
 
@@ -957,3 +962,423 @@ This supersedes pass 4's 9,954 s and 166 minutes.
 **Follow-up FU1 (the reviewer's out-of-row question, not built).** `inside()` (`scripts/plant.py:244-247`) answers "inside" for `ENOTDIR` and `EACCES`. So an escape through a symlink whose next component is a file, or a denied directory, is reported `cannot read <file>`, not "resolves outside the clone". Nothing is written in either case. Whether such an escape should say "resolves outside" is a question for a later record.
 
 **Budget.** Pass 6's B, 10,855 s with `timeout-minutes: 181`, is current. The earlier figures carry dated notes in place.
+
+### P1a committed (2026-11-30)
+
+The owner committed and pushed P1a as go-shared `02b9b00` (`02b9b003703e2cf29c9a7aaddc6a65d217a5cca8`, "feat(plant): add plant tool for planted-break checks") on `main`. The coordinator's gate ran on a clean clone first: the records check, markdownlint, the disclosure self-test, denyscan and `plant.py --self-test`, each exit 0. P1b's re-ground starts from this commit.
+
+### P1b re-ground (2026-11-30, at `02b9b00`) — stopped on an open decision
+
+* **The timeout and log-line probe**, re-run (`<scratch>/go-shared-0004-p1b-probe.txt`), matches MADR A2: a timed-out test gets no `fail` event; `running tests:` names it; `t.Logf` prints in the `file.go:N:` form.
+* **P1b's rows,** checked one by one. S7 to S17, S15b, S16b, S16c, S16d, S17b, S22, S23, S25, S34 (B9) and S54, S55 (G) each have a condition, an outcome, a test and a plant. A7's `forbid` belongs to row S27c, which is P2a's, so `forbid` is built in P2a for both runners and not in P1b.
+* **Open: B10's row-coverage tool cannot gate P1b as recorded.**
+  * B10 has `tools/check_rows.py` read "the original table, A12 and B7" and print `FAIL <row>: no case` for every row the self-test lacks.
+  * At P1b the self-test has no cases for P2a's and later rows (S26 onward), by design, so the gate would fail on them.
+  * It would also miss the rows Amendments C, D, E, F and G added (S34 to S55), which sit in other tables.
+  * The record has no phase map for the tool to read, and B9's ranges stopped being complete when Amendments C to G added rows to P1a and P1b.
+  * P1b's cases are not started. The decision goes to the owner.
+
+### P1b deviation entry (2026-11-30): rows by phase, before P1b's code
+
+The owner, exact: "Add a 'Rows by phase' table first (Recommended)". Option text: "A records-only MADR amendment listing every row per phase; `check_rows.py --phase P1b` reads every row table plus that map and checks only rows up to the phase. Also corrects the stale phase ranges."
+
+* The MADR's Amendment H adds H1's phase map: 111 rows (73 `plant.py` case rows, 25 `check_claims.py` case rows, 13 other rows), taken from every `| Row |` table by `<scratch>/go-shared-plant/list_rows.py`. B9 gains a dated note. H3 amends B10's contract for `tools/check_rows.py`.
+* P1b now holds 22 case rows: S54 and S55 were added by Amendment G. G-st's N for P1b is 35 + 22 = 57 cases on a host where every row runs. Per-system skips reduce the count: on POSIX S36b, and on Windows the POSIX-only rows.
+* `tools/check_rows.py` is P1b's first file. Its two plants are H3's.
+
+### P1b before its cases (2026-11-30): host assumptions, and P1a's interim assertions
+
+**Host assumptions of P1b's cases.** P1a's record failed six times on host details its cases assumed. Each assumption below says how the case behaves where it does not hold.
+
+| Case(s) | Assumes | Where that fails |
+| :--- | :--- | :--- |
+| every P1b case except S25, S54 | `go` and `git` on `PATH`, and a local Go new enough for the fixture's `go 1.22`, with `GOTOOLCHAIN=local` and `GOPROXY=off` (no network) | S25's check fails the whole self-test first, exit 2, `FAIL self-test: go and git must be on PATH`; an older Go fails each case with its build error shown, never hidden |
+| S8 to S17, S15b, S16, S16b | `go test -json` events with `Action`, `Package`, `Test` and `Output` (stable since Go 1.14); a failed test's messages in the `file.go:N: message` form | a host whose Go prints otherwise fails these cases, with the line seen, because the tool would misjudge plants there too |
+| S16c, S16d | the timeout's form, `panic: test timed out after <d>` then `running tests:` and one indented test per line, with no `fail` event for the test (probed on go1.27.4, the fleet's pin, MADR A2 and this phase's re-ground); a 2 s `go test -timeout`, which counts the test binary's run time only, not its build | a host with another Go form fails S16c and S16d with the output shown; a slow host gains nothing from the build, which the timeout does not count; the hanging tests sleep 30 s, far past the limit |
+| S16d | `t.Parallel()` running both hanging tests at once, so `running tests:` names both | if only one is named, S16d fails, saying which |
+| S25 | an empty directory as `PATH` hides `go` and `git` | on Windows, `CreateProcess` also searches the system directories; `go` and `git` are not installed there in the fleet's setup. If a host has either there, S25 fails, saying it still ran |
+| S54 | none: every host probe is stubbed | — |
+| S55 | POSIX sessions (`start_new_session`, `os.killpg`) and `os.kill(pid, 0)` for liveness | Windows: the case and its plant are POSIX-only (its row says POSIX), and print `skip` there |
+| all | Python 3.12 or later; a writable temporary directory; ASCII-only file names and text in P1b's fixtures, so no locale or file-system encoding matters; files written with `newline=""` | — |
+
+**P1a's interim assertions.** Four P1a cases assert P1a's interim line, `FAIL … not judged until P1b`: S35 (`p2`), S41, S43 and S46. P1a's execution record named that line as standing "until P1b". With the judgement built, each asserts instead that the plant ran and was judged: a `FAIL <name> [<row>]:` line that is not an anchor, clone or read failure. No row changes.
+
+### P1b: S55 verified, and its mechanism named (2026-11-30)
+
+**Evidence.** `<scratch>/go-shared-plant/verify_s55.py` runs case S49 of a copy of `plant.py` at `02b9b00` with S49's self-plant applied. It then lists the processes whose command line holds the setups' `time.sleep(30)`.
+
+* This Mac, through `run-heavy`: the case reported `a self-test started` after 20.0 s, and no such process was alive at +0 s or +2 s. The killed child had not reached S44's or S48's `setup` in 20 s.
+* The Linux machine, through `run-on-host --need linux --race`: the same report after 20.0 s. S44's `setup` (pid 405635, parent 1) and its child (405636) were still alive at +0 s and +2 s. They are orphans, because `run_setup` started them in a session of their own, which the child's group kill does not reach.
+
+**The mechanism (S55), named before the code.** Inside a child that S49 started (`PLANT_SELFTEST_S49_CHILD` set), `--self-test` does not run. It prints `plant.py: --self-test does not run inside S49's child` and exits 2. Under S49's plant the child therefore exits at once: no case runs, no `setup` starts, and nothing can outlive the case. S49 still reports its plant, through the message, and no longer through a 20 s timeout. This replaces G's example mechanism (ending processes the child recorded) with prevention.
+
+* **S55's test:** run `--self-test` with the marker set; it must exit 2 within 10 s with that message, and leave no process.
+* **Its plant:** the refusal removed, so the child runs its cases until the case kills it.
+* S55's case and plant are POSIX-only, as its row's condition is.
+
+### P1b deviation entry (2026-11-30): four more P1a assertions bound to P1a's interim result
+
+The plant gate (G-cp: S11's break, a copy at `<scratch>/go-shared-0004-p1b/cp/plant.py`) exited 1 with `FAIL case S11`. It also failed four P1a cases: S18, S20, S21 and S46.
+
+Their plants change `calc`, whose tests carry the tag `[S9]`, and they asserted exit 1. Under P1a that meant "not judged"; under P1b it comes from "a failure names another row". With S11's tag check broken, those plants are CAUGHT and exit 0. A `--full` run would have reported them as S11's undeclared neighbours.
+
+Their exit code is not what they test: the consumer's tree, the per-plant clones, `--keep`, an `é` repository. So they now accept exit 0 or 1, the same correction as the entry "P1b before its cases" made for the interim line. No row changes.
+
+The same pass also separated seven self-plants that failed a neighbour on the first local run (S7/S34, S8/S22, S9/S16, S12/S16b, S13/S17b, S15/S15b, S16c/S16d). Each was a same-row plant swap under A10, or a case-input or assertion change:
+
+* S9's plant now drops printed own-test failures only (`Failure.printed`);
+* S12's plant skips the `require_tags` check when no `want` is given, and S16b's plant file gives `want: "mode is wild"`;
+* S13's plant requires a null test to fail unless `want` is given;
+* S16c's plant drops the timeout's duration from the line;
+* S15b asserts the other package's failure in its `FAIL` line, without S15's prefix;
+* S22's uncaught plant is a failure in another test;
+* S34's second-anchor check is a repeated anchor.
+
+### P1b pass 1, the code review, and the stop (2026-11-30)
+
+**Built so far.**
+
+* `tools/check_rows.py`. Its plants were run on scratch copies: S7 removed from the map printed `FAIL S7: in a table, not in the phase map`, exit 1; `ok case S20` removed from an output printed `FAIL S20: no case`, exit 1. At P1b, before P1b's cases, it printed 44 `FAIL` lines.
+* P1b's 22 cases and self-plants, red first: every P1b case except S7 failed on P1a's code, and S7's red comes from its plant.
+* The reader and the judgement, S25's check, S55's refusal, `Skip`, and S50's injectable probes.
+
+**Runs** (this Mac, `run-heavy`):
+
+* local self-test on Python 3.14: `112 checks, 112 passed, 0 failed`, `took 130.2 s`; on Python 3.12 (before the review fixes): 112 of 112;
+* G-rows `--phase P1b`: `check_rows: 111 rows in the tables, 111 in the map, 57 case rows up to P1b checked, 0 failed`;
+* G-cp (S11's break), after the fixes: exit 1, one `FAIL case S11`;
+* docs gates on a scratch clone: records check 0, markdownlint 0 (5 files), disclosure 0, redact 0, each plant caught.
+
+The `--full` runs, the consumer smoke and B's recomputation were not done, because of the stop below.
+
+**The code review** (`code-reviewer`, one pass): FIX REQUIRED.
+
+* **Fixed in-row:**
+  * `judged()` also rejects `resolves outside` and `cannot remove`;
+  * a test build's `ImportPath` (`p [p.test]`) is read as package `p`, so a build failure is reported once;
+  * S13's plant is swapped to `own = plant.test or ([plant.name] if plant.want is None else None)`, which fails S13 on the row's own defect, "its own test … not among the failures", not by a crash;
+  * the driver's skip handling moved into `split_skips`, which S54 now tests, and a neighbour the plant newly turns into a skip counts as failing;
+  * `check_rows.py` prints `FAIL '<cell>': not a row id` for a malformed id, and exits 2 on a file that is not UTF-8. Shown on scratch inputs: `FAIL 's56': not a row id`, exit 1; `not UTF-8 …`, exit 2.
+* **Blocker, outside every row:** `failures_of` drops failures in two shapes, so a plant that should fail is reported CAUGHT.
+  * a test that fails, and another that then hangs, in one package: the timeout's `running tests:` list is never read;
+  * a test that prints a failure line and then hangs: only the untagged timeout line is kept.
+
+  The reviewer showed both with synthetic events. An open question in the same class: a package that fails again outside any test after a test failed (`TestMain` after `m.Run`, `os.Exit(1)`).
+* **Important:** three of this pass's own changes go beyond A10's same-row plant swap.
+  * S34's case uses a repeated anchor where its row decides a missing one.
+  * S15b's assertion is looser than its row's outcome line.
+  * S16b's plant file gains a `want` its row does not name.
+
+  These need the owner.
+* **Follow-ups, not built:**
+  * **FU2:** a timed-out subtest whose parent `running tests:` also lists. go1.27.4 keeps the parent in the running list (`testing.go:2265-2266`), so `test: "TestX/sub"` always reads the parent's timeout as another test's. The record should decide whether a listed ancestor counts as the own test.
+  * **FU3:** `want` is matched only on the `file.go:N:` line, not on a multi-line message's continuation lines. The guide should say so.
+
+**Pass count:** P1b pass 1, stopped on the review's blocker and its important finding.
+
+### P1b deviation entry (2026-11-30): pass 2, failures the reader dropped, and three cases restored
+
+The owner, exact:
+
+* "New row + a case and plant per shape (Recommended)". Option text: "Always read Go's `running tests:` list, keep a hung test's printed lines, suppress only the generic package line; ~3 cases; this P1b pass."
+* "Restore each to its row; separate plants another way (Recommended)". Option text: "Cases test exactly what their rows say; plants get different targets; possibly re-split neighbours; same pass."
+
+**Records.** The MADR's Amendment I:
+
+* I1 holds the probe's evidence, `<scratch>/go-shared-plant/probe_shapes.py` on go1.27.4.
+* I2 sets the reading order for a failed package.
+* I3 adds the rows: S56 (another test hangs after a failure), S57 (a hung test's printed lines), S58 (a package-level panic, `TestMain` after `m.Run`) and S59 (a test that did not finish, `os.Exit`). It also adds O5, `TestMain`'s `os.Exit` after `m.Run` while a test failed, out of scope because nothing separates it.
+* I4 records the restored cases and the moved plants.
+* I5 has the counts.
+
+H1's map lists the new rows. Four shapes, not "~3": the probe found `os.Exit` inside a test (S59) in the same class, and the coordinator asked for `TestMain` and `os.Exit` to be decided.
+
+**This pass's steps:**
+
+1. Fixtures: packages `hang` (a test that fails, and a test that prints, then sleeps), `mainpanic` (a `TestMain` that panics after `m.Run`) and `exittest` (a test that calls `os.Exit`). Each has `func` switches a plant flips.
+2. Cases S56 to S59, red first on pass 1's code. The restored S34, S15b and S16b, the tighter S16d and the new S22 input are written in the same step.
+3. Build I2's reader, with a helper for a test's printed lines that failed and hung tests share. Self-plants: new ones for S56 to S59, and moved ones for S7, S10, S12 and S15. The anchors of S15b, S16, S16b and S16c follow the new code.
+4. Local self-test, 3.14 and 3.12. Then `--full` once on each host: this Mac through `run-heavy`, then `--need linux --race`, then `--need windows`. Recompute B at `R_final = 77 × 78`.
+5. G-cp, G-rows `--phase P1b`, the gobble consumer smoke as P1b step 6 states it, the docs gates on a scratch clone, the docs rows, and one delta `code-reviewer` pass.
+
+G-st's N for P1b is 35 + 26 = 61 cases on a host where every row runs.
+
+**Host assumptions of the new cases**, in addition to the table in "P1b before its cases":
+
+| Case(s) | Assumes | Where that fails |
+| :--- | :--- | :--- |
+| S56, S57 | S16c's timeout form (that table). `go test -json` runs the binary with `-test.v=test2json`, which streams a test's `t.Errorf` line before the test ends (Go 1.14 onward; probed on go1.27.4). Tests run in source order. | Without streaming, S57 fails with its `FAIL … want … not in the failures` line shown. A host that reorders tests fails S56 with its line shown. |
+| S56 | the hanging test sleeps 30 s against a 2 s timeout | a host too slow to reach the failed test's line in 2 s fails S56. The failed test does no work. |
+| S58 | `TestMain`'s panic after `m.Run` is output with no `Test` (probed on go1.27.4) | a Go that attributes it to a test fails S58 with its line shown |
+| S59 | `os.Exit(1)` in a test leaves a `run` event with no end event (probed on go1.27.4), on every operating system | a Go that reports such a test as failed gives a `fail` event; S59 then fails with its line shown, and the reader would count the test through item 1 |
+| S16d | `running tests:` sorted by name (probed: `TestPairA` before `TestPairB`) | under S16d's plant the other test is read first; its timeout line would hide the plant, and S16d's self-plant would fail, saying so |
+
+### P1b deviation entry (2026-11-30): pass 2's first full matrix, six collisions re-split
+
+* **Local run** (this Mac, `run-heavy`, Python 3.14): exit 0, `120 checks, 120 passed`, `took 153.4 s`.
+* **The new cases, red first** (`<scratch>/go-shared-plant/run_only.py`, pass 2's cases against pass 1's `plant.py`):
+  * S56, S58 and S59 exited 0: the false `CAUGHT` the review reported.
+  * S57 exited 1: `want` was not seen in the hung test's line.
+  * The restored S34, S15b, S16b and S16d, and the new S22 input, held on pass 1's code, as expected: their production code did not change.
+* **`--full`, round 1, this Mac:** exit 1, `took 1561.5 s`, `3660 case runs`, `120 checks, 114 passed, 6 failed`. The plants of S20, S9, S17b, S22, S23 and S34 also failed other cases. The MADR's I6 records each fix. They are applied before round 2, and no row's condition or outcome changes.
+* **Consumer smoke** (`<scratch>/go-shared-plant/smoke_gobble.py`, a scratch clone of gobble-cli at `dc81a8a`):
+  * `require_tags: true` and `test: null` printed `FAIL strict-utf8 [R1]: a failure names no row: … TestPolicies: jsonx_test.go:100: MarshalStrict accepted invalid UTF-8`, exit 1, as step 6 expects.
+  * `require_tags: false` and `test: "TestPolicies"` printed `FAIL strict-utf8 [R1]: a failure is not the row's: … TestStreamPolicies: jsonx_test.go:144: …`, exit 1, **not** step 6's `CAUGHT`. The plant also breaks `TestStreamPolicies`, which has been in gobble-cli since `b32942a` (2026-11-01), so the tool's verdict is correct under S10.
+  * With `test: ["TestPolicies", "TestStreamPolicies"]` it printed `CAUGHT`, exit 0.
+  * gobble-cli's `git status --porcelain` did not change.
+
+  Step 6's expectation is not met as written, and this goes to the owner.
+
+### P1b deviation entry (2026-11-30): pass 2's delta review, its findings pulled in
+
+The delta `code-reviewer` pass returned FIX REQUIRED.
+
+* **Critical:** a paused parallel test counted as "did not finish", which broke S16 and S16c.
+* **Important:** a `fatal error:` with no `Test` was not read.
+* **Minors:** S56's duration, a quadratic membership test, the docstring's amendment range, `want`'s wording in `docs/architecture.md`, and I4's cells.
+* **Open questions:** the `go test` kill, and S20's plant fidelity.
+
+The MADR's I7 decides each one:
+
+* S60 (a paused test) and S61 (a running test when another panicked) are new rows.
+* S58 now covers `fatal error:`, and S59's condition is narrowed.
+* FU5 and FU6 are follow-ups.
+
+The probe evidence for the new shapes is in I7. G-st's N for P1b becomes 35 + 28 = 63.
+
+**Host assumptions,** in addition to this pass's first table:
+
+| Case(s) | Assumes | Where that fails |
+| :--- | :--- | :--- |
+| S56, S57, S59, S60 | Tests run in source order. `go test` does this unless `-shuffle` is set; the self-test sets `GOFLAGS=-mod=mod`, replacing any inherited `-shuffle`. | a host that reorders tests fails the case, with its line shown |
+| S60, S61 | `go test -json` emits `pause` and `cont` events for `t.Parallel()` (probed on go1.27.4) | a Go without them leaves a paused test's last event as `run`; S60 then fails, with its line shown |
+| S61 | the other parallel test is running 500 ms after both start | a host that has not started it by then leaves it paused, and S61's input is then S60's: still `CAUGHT`, and its plant may not be seen. The self-plant reports `case S61 still holds` on that host. |
+| S58 (stack input) | `debug.SetMaxStack(1 << 16)` and unbounded recursion in `TestMain` give `fatal error: stack overflow` with no `Test`, on every operating system (probed on go1.27.4). A deadlock was not used, because its detection depends on no other goroutine staying alive. | a Go that reports it otherwise fails S58, with its line shown |
+
+### P1b deviation entry (2026-11-30): the fix check of I7
+
+The reviewer's check of the I7 fixes: every pass-2 finding resolved; S59's self-plant also failed S60 (A10), so it moved (MADR I8) before the final runs; two false-`FAIL` shapes (a binary-ending panic without a `fail` event; a subtest's ancestor) and one unprobed false-`CAUGHT` question go to the owner (I8). The Linux and Windows `--full` runs started on the I7 code were cancelled through `run-on-host` (`run-heavy --cancel`, exit 0) and rerun on the final code. S61 assumes `GOMAXPROCS` of 2 or more; every fleet host has 4 or more CPUs.
+
+### P1b pass 2 execution record (2026-11-30)
+
+**Red first.** Every new case was run against the code before its fix (`<scratch>/go-shared-plant/run_only.py`):
+
+* S56, S58 and S59 exited 0, a false `CAUGHT`, and S57 exited 1. The code under test was pass 1's.
+* S58's stack input exited 0, S60's exit input gave `TestA_0004 did not finish`, and S61 failed. The code under test was I6's, before I7.
+* Each case passes on the final code.
+* Under the S16 and S59 mutants (`make_cp.py`), only the row's own case failed. S60 and S61 held.
+
+**Final code, every run:**
+
+| Run | Host | Result |
+| :--- | :--- | :--- |
+| local, Python 3.12.15 | this Mac, `run-heavy` | exit 0, `took 163.4 s`, `237 case runs`, `124 checks, 124 passed` |
+| `--full`, Python 3.14 | this Mac, `run-heavy` | exit 0, `took 1711.9 s`, `3906 case runs`, `124 checks, 124 passed`; no `pl-st-*` left by it |
+| `--full` | `--need linux --race`, the Linux machine | exit 0, `took 942.3 s`, `3906 case runs`, `124 checks, 124 passed` |
+| `--full` | `--need windows`, the Windows laptop | exit 0, `took 4365.1 s`, `3080 case runs`, `110 checks, 110 passed`; the POSIX-only rows print `skip` |
+| G-cp (S11's break, `<scratch>/go-shared-0004-p1b/cp3/plant.py`) | this Mac | exit 1; among the cases only `FAIL case S11`; `FAIL self-plant S11: anchor found 0 times` and `FAIL self-plant S13: also fails S11` follow from the break |
+| G-rows `--phase P1b` on the Mac `--full` output | this Mac | exit 0, `118 rows in the tables, 118 in the map, 63 case rows up to P1b checked, 0 failed` |
+
+Earlier rounds in this pass:
+
+* `--full` round 1 failed 6 plants, and I6 recorded the fixes.
+* Round 2, on I6's code, passed 120 of 120 on this Mac and the Linux machine.
+* The Linux run on I7's code failed `self-plant S16` against S60 and S61. The fix is in I8's note.
+* Three runs on superseded code were cancelled through `run-heavy --cancel`. The one `pl-st-*` directory a cancelled run left on this Mac was removed.
+
+**B, recomputed** (B2 at I7's count):
+
+* Per case run: the Windows laptop 4365.1 / 3080 = 1.417240 s, the slowest host; this Mac 1711.9 / 3906 = 0.438274 s; the Linux machine 942.3 / 3906 = 0.241244 s.
+* `R_final = 79 × 80 = 6,320`.
+* `B = 2 × 1.417240 × 6,320 = 17,913.9 s`, rounded up to **17,914 s**.
+* CI's `plant.py` step: `timeout-minutes: ceil(17,914 / 60) = 299`, running `--self-test --full --budget 17914`.
+
+This supersedes pass 6's 10,855 s and 181 minutes.
+
+*(2026-11-30, MADR J4: CI runs the full matrix in shards, built in P4, so this single-job figure is superseded: Windows 8 shards of 2,808 s, macOS 2 of 2,889 s, Linux 2 of 1,604 s, from pass 3's final runs.)*
+
+**Consumer smoke** (final code, `<scratch>/go-shared-0004-p1b/smoke3.txt`) gives the same three results as the entry "pass 2's first full matrix". The `require_tags: false`, `test: "TestPolicies"` run prints `FAIL … a failure is not the row's: … TestStreamPolicies`, so step 6's expected `CAUGHT` is not met. That goes to the owner. gobble-cli's `git status --porcelain` did not change.
+
+**Docs rows:**
+
+* `docs/architecture.md`, the `plant.py` judgement list: the timeout list is read even when another test failed; a test that did not finish (a paused test is not counted, nor any test once another has panicked); a `panic:` or `fatal error:` outside any test; O5's gap; and `want` with a null `test`.
+* The `plant.py` docstring names Amendments A to I.
+
+**Pass count:** P1b pass 2.
+
+### P1b deviation entry (2026-11-30): pass 3, the owner's three rulings
+
+The owner's rulings, exact, are in the MADR's Amendment J.
+
+* **J1** amends step 6: its second run names both tests, and smoke3 is its run.
+* **J2** probes finding (c). It reproduces: pass 2's reader gave a false `CAUGHT`. J2 adds row S62 and amends I7's item 3: a `panic:` line ends the binary only when no test of its package starts or continues after it.
+* **J3** records findings (a) and (b), and FU2, as known false-`FAIL` limits L1 and L2.
+* **J4** shards CI's full matrix:
+  * Windows runs 8 shards, macOS 2 and Linux 2, each with a budget of 3,000 s or less (pass 3's final runs; 7 from pass 2's).
+  * The single 17,914 s, 299-minute job is superseded.
+  * `--shard i/n` and its row S63 are P4's. They are not built in P1b.
+
+**This pass's steps:**
+
+1. Fixture `fakepanic`, whose `Mode()` switch selects the shape, and case S62. Red first, on pass 2's final `plant.py` (`<scratch>/go-shared-0004-p1b/pass2-final-plant.py`).
+2. Build J2's rule in `failures_of`, and add S62's self-plant. S61's self-plant anchor follows the new `panicked` line.
+3. Run the local self-test on Python 3.12 and 3.14. Then run `--full` once on each host: this Mac through `run-heavy`, `--need linux --race`, and `--need windows`. G-cp and G-rows follow.
+4. One delta `code-reviewer` pass. Then the gates on a scratch clone and the docs rows: `docs/architecture.md` gains J2's rule and J3's limits.
+
+G-st's N for P1b becomes 35 + 29 = 64.
+
+**Host assumptions of S62:**
+
+* Output a test writes with `fmt.Println` is attributed to that test by `go test -json`. This was probed on go1.27.4.
+* Tests run in source order (see "the delta review, its findings pulled in").
+
+A Go that attributes the line elsewhere makes S62 fail, with its line shown.
+
+### P1b pass 3 execution record (2026-11-30)
+
+**Records:** the MADR's Amendment J (J1 to J6) and this pass's deviation entry were written before the code. J6 records the delta review.
+
+**(c), red first:**
+
+* `probe_c.py` reproduced the false `CAUGHT` on pass 2's final reader.
+* Case S62, run against that reader (`pass2-final-plant.py`), exited 0. That is the false `CAUGHT`.
+* On the final code, S62 passes.
+* Under each of the S59, S61 and S62 mutants (`make_cp.py`), only that row's own case failed:
+  * S62's plant failed S62, while S59 and S61 held;
+  * S61's plant failed S61, while S62 held;
+  * S59's moved plant (J6) failed S59, while S60 and S62 held.
+
+**Final code, every run:**
+
+| Run | Host | Result |
+| :--- | :--- | :--- |
+| local, Python 3.14 | this Mac, `run-heavy` | exit 0, `took 162.9 s`, `243 case runs`, `126 checks, 126 passed` |
+| local, Python 3.12.15 | this Mac, `run-heavy` | exit 0, `took 166.0 s`, `243 case runs`, `126 checks, 126 passed` |
+| `--full` | this Mac, `run-heavy` | exit 0, `took 1712.0 s`, `4032 case runs`, `126 checks, 126 passed` |
+| `--full` | `--need linux --race`, the Linux machine | exit 0, `took 950.4 s`, `4032 case runs`, `126 checks, 126 passed` |
+| `--full` | `--need windows`, the Windows laptop | exit 0, `took 4610.6 s`, `3192 case runs`, `112 checks, 112 passed` |
+| G-cp (S11's break) | this Mac | exit 1; among the cases only `FAIL case S11` |
+| G-rows `--phase P1b` (the Mac `--full` output) | this Mac | exit 0, `120 rows in the tables, 120 in the map, 64 case rows up to P1b checked, 0 failed` |
+
+**Cancelled runs.** The delta review found S59's plant failing S62 while the first `--full` runs of this pass were under way. Those runs were cancelled through `run-heavy --cancel` and rerun on the final code. The cancelled Mac run left one `pl-st-*` directory, which was removed.
+
+**B.** CI shards (J4), with the table re-based on this pass's final runs:
+
+| Host | Shards | Seconds per shard |
+| :--- | :--- | :--- |
+| Windows | 8 | 2,808 |
+| macOS | 2 | 2,889 |
+| Linux | 2 | 1,604 |
+
+A single job at 81 rows would need 19,188 s. `--shard` is P4's.
+
+**Consumer smoke:** J1 records smoke3 as step 6's run. The two-test run printed `CAUGHT`, exit 0, and gobble-cli's porcelain did not change.
+
+**Docs rows:**
+
+* `docs/architecture.md`:
+  * J2's rule;
+  * what it does not detect (FU8);
+  * the known limits L1 to L3;
+  * the local run's time;
+  * CI in shards from P4.
+* The `plant.py` docstring now says "Amendments A to J", and `failures_of` cites J2.
+
+**Gates** on a scratch clone (`<scratch>/go-shared-0004-p1b/gates6/`): records 0, markdownlint 0, disclosure 0, redact 0. Each plant was caught.
+
+**Pass count:** P1b pass 3, the last authorised pass, is finished.
+
+### P1b deviation entry (2026-11-30): pass 4, FU8
+
+The owner, exact: "P1b pass 4 for FU8 only (Recommended)". Option text: "Probe, the FAIL-before-panic rule, a row, a case and a plant; full runs on three hosts (~75 min on Windows); delta review; then my gate and commit."
+
+* **The MADR's Amendment K.** K1 is the probe: both FU8 shapes are a false `CAUGHT` on pass 3's reader, and every real panic probed has its test's `--- FAIL:` line before its `panic:` line. K2 is the rule. K3 merges S62 into the new row S64. K4 records FU9 and confirms L1 to L3.
+* **The deviation, and why.** The coordinator asked for one case per shape, each with its own plant. The owner's option text names "a row, a case and a plant". The three shapes are decided by one rule, so each plant would fail the other shapes' cases, against A10. They become one row, S64, with one case of three inputs and one plant. S62 is struck, as S31c was.
+* **Steps:**
+  1. `fakepanic` gains the modes `fake-par` and `fake-sub`.
+  2. Case S64 replaces S62, red first on pass 3's code.
+  3. K2 goes into `failures_of`.
+  4. Self-plants: S64's is new, and S62's is removed. S61's anchor follows the new line, and the neighbour lists of S59 and S61 name S64.
+  5. Local runs on 3.12 and 3.14. `--full` on this Mac, `--need linux --race` and `--need windows`, then G-cp and G-rows.
+  6. Gates on a scratch clone, and the docs rows: `docs/architecture.md`, K2's rule.
+  7. One delta `code-reviewer` pass, covering J6 and K.
+* **Host assumptions of S64,** in addition to S62's:
+  * In `fake-par`, a `t.Log` line just before the printed line makes test2json give that line to the printing test. This was probed on go1.27.4.
+  * Both parallel tests run at once, which needs `-parallel` (default `GOMAXPROCS`) of 2 or more, as S61 does (wording corrected 2026-11-30, K5).
+
+  Where the line lands on another test, the input stays a `FAIL`, and S64's self-plant may not be seen. The self-plant then reports `case S64 still holds`.
+
+### P1b pass 4 execution record (2026-11-30)
+
+**Records:** the MADR's Amendment K, K1 to K5, and this pass's deviation entry were written before the code. K5 records the delta review, and was written before its fixes.
+
+**Red first.** On pass 3's code, S64's `fake-par` and `fake-sub` inputs each gave a false `CAUGHT` (`<scratch>/go-shared-0004-p1b/red6.txt`). On the first-match code, before K5, the `fake-fail-par` input gave a false `CAUGHT` (`red7.txt`). All four inputs pass on the final code.
+
+**Plants.**
+
+* Under the S64, S9, S61, S59, S16, S10 and S12 mutants (`make_cp.py`), only each row's own case failed, and S64 held.
+* The reviewer's fix check judged the events of all four S64 inputs with every one of the 64 self-plants. Only S64's plant was `CAUGHT`.
+* The probe events of the real panics, judged again (`rejudge-p4.txt`), gave the panic line or FU5's line, and never a sibling's "did not finish". These cover sequential, parallel, paused, subtest and parallel-subtest panics.
+
+**Final code, every run:**
+
+| Run | Host | Result |
+| :--- | :--- | :--- |
+| local, Python 3.14 | this Mac, `run-heavy` | exit 0, `took 173.2 s`, `243 case runs`, `126 checks, 126 passed` |
+| local, Python 3.12.15 | this Mac, `run-heavy` | exit 0, `took 174.8 s`, `243 case runs`, `126 checks, 126 passed` |
+| `--full` | this Mac, `run-heavy` | exit 0, `took 1793.5 s`, `4032 case runs`, `126 checks, 126 passed` |
+| `--full` | `--need linux --race`, the Linux machine | exit 0, `took 1001.8 s`, `4032 case runs`, `126 checks, 126 passed` |
+| `--full` | `--need windows`, the Windows laptop | exit 0, `took 4908.3 s`, `3192 case runs`, `112 checks, 112 passed` |
+| G-cp (S11's break) | this Mac | exit 1; among the cases only `FAIL case S11` |
+| G-rows `--phase P1b` (the Mac `--full` output) | this Mac | exit 0, `120 rows in the tables, 120 in the map, 64 case rows up to P1b checked, 0 failed` |
+
+**Cancelled runs.** The first `--full` runs of this pass were cancelled through `run-heavy --cancel` when the review found S9's plant failing S64. They were then rerun on the final code. The one `pl-st-*` directory the cancelled Mac run left was removed.
+
+**Shards, re-measured** (J4's rule, `shards.py`):
+
+| OS | Shards | Seconds per shard | `timeout-minutes` |
+| :--- | :--- | :--- | :--- |
+| Windows | 8 | 2,990 | 50 |
+| macOS | 3 | 2,018 | 34 |
+| Linux | 2 | 1,691 | 29 |
+
+macOS moved from 2 shards to 3, because this Mac's runs were slower than in pass 3. P4 re-measures on its CI runners.
+
+**Docs rows:**
+
+* `docs/architecture.md`'s `plant.py` list now carries K2's rule, its guarantee for the failed test's own lines, and FU9's sibling gap.
+* The `plant.py` docstrings say "A to K", and `real_panic` cites K5.
+
+**Pass count:** P1b pass 4, FU8 only, finished.
+
+### P1b state (2026-12-01): built, awaiting commit
+
+The owner ruled, exact: "Commit P1b now; FU9 is P2a's first row (Recommended)". Option text: "Gate and commit what's proven; FU9 is fixed first thing next phase, with its reproducer as the red case. Stops the P1b loop."
+
+**State:** P1b is **built, awaiting commit**. The coordinator gates it, and the owner commits with `git commit --no-edit`. This plan's frontmatter stays `in-progress`, because P2a to P4 remain.
+
+**Passes:** four build passes. Each counts as one record failure, because a review found a case or rule the record had not decided.
+
+| Pass | Built | Record failure, and what it added |
+| :--- | :--- | :--- |
+| 1 | the judgement, `tools/check_rows.py` (H), and S7 to S17, S15b, S16b to S16d, S17b, S22, S23, S25, S34, S54, S55 | the review's blocker: the reader dropped failures in two shapes. It also found three cases that had drifted from their rows. Amendment I followed. |
+| 2 | I: S56 to S61, the cases restored to their rows, and six full-matrix collisions re-split (I6) | the review's critical finding: paused parallel tests counted as "did not finish". A `fatal error:` was not read. Two plant collisions followed (I7, I8). |
+| 3 | J: the step 6 smoke, S62 (a printed `panic:` line), limits L1 to L3, CI shards (P4) | the review found S59's plant failing S62, and J2 claiming too much. FU8 was left open (J6). |
+| 4 | K: FU8, with S62 merged into S64 and K2's last-`--- FAIL:` rule | the review found S9's plant failing S64, and the first-match `fail_at`. FU9 got a deterministic input (K5). |
+
+**Final evidence:** pass 4's execution record.
+
+* Local runs: 126/126 on Python 3.12 and on 3.14.
+* `--full`: 126/126 on this Mac and on the Linux machine, and 112/112 on the Windows laptop.
+* G-cp, G-rows (64 case rows) and the docs gates all passed.
+
+**Follow-ups, not built:**
+
+* **FU1:** `inside()` escapes are reported as "cannot read".
+* **FU2 (L2):** a subtest's ancestors count as other tests.
+* **FU3:** `want` is matched only on `file.go:N:` lines.
+* **FU5:** a subtest's panic text is attributed to its parent.
+* **FU6:** the `go test` kill when `TestMain` hangs after `m.Run`.
+* **FU7 (L1):** a binary-ending panic with no `fail` event.
+
+FU9 moved to P2a as row S65 (MADR L).

@@ -23,6 +23,7 @@ scripts/check_records.py  record numbering and link check
 scripts/check_libs.py     library-compatibility check, run against a consuming repository
 scripts/check_disclosure.py home-path disclosure check, run against a consuming repository
 scripts/plant.py          runs a record's plants on scratch clones of a consuming repository
+tools/check_rows.py       this repository's own check of the 0004 record's rows against a self-test's output
 docs/
   README.md               ToC and the "I want to…" matrix
   architecture.md         this file
@@ -102,17 +103,61 @@ cannot be removed is reported as a `FAIL` line and the run goes on; a base that 
 The first output line names the revision that ran, `plant.py: go-shared <rev>`, or `unversioned` outside a
 checkout. Then comes one line per plant, then `plants: N run, C caught, F not caught`.
 
-So far this is phase P1a of the plan. Judging whether a plant was caught arrives in P1b; until then, each plant
-that runs is reported as `not judged until P1b`. Command plants arrive in P2a, and race and host plants in P2b.
+Each plant's `go test -json` output is read for its failures:
+
+- each `file.go:N: message` line of a failing test, `t.Log` lines included;
+- a failing test that printed no such line, such as a panic;
+- each test that `go test` names under `running tests:` after a timeout, even when another test of the package
+  failed, with the `file.go:N:` lines it printed before the timeout;
+- each test that was running and never finished, such as one that called `os.Exit`, as `<test> did not finish`,
+  with its printed lines. A test `t.Parallel()` left paused is not counted, and neither is any test still running
+  when a failed test of the package panicked, since the panic ended the test binary. A failed test's `panic:` line
+  counts as that end only when it follows the test's last `--- FAIL:` line, which `testing` prints before it
+  panics again, and no test started or continued after it. A line the failed test printed itself, before its
+  last `--- FAIL:` line, hides no other test. A `panic:` line that `go test -json` places after that line hides
+  a sibling that was already running, for example a running parallel test that wrote a child process's panic
+  to stderr and then exited (MADR 0004, K2, K5, FU9);
+- a `panic:` or `fatal error:` line outside any test, such as `TestMain` panicking after `m.Run`, as a package
+  failure;
+- a package that failed with none of these, such as a build error.
+
+A `TestMain` that exits non-zero after `m.Run` without a panic, while a test also failed, is not seen: `go test`
+prints nothing that separates the two (MADR 0004, O5).
+
+Known limits, each a `FAIL` where a reader would say caught, never a false `CAUGHT` (MADR 0004, J3, J6):
+
+- L1: a panic or `fatal error:` that ends the binary with no `fail` event, such as a panic in a goroutine a test
+  started, leaves the tests still running counted as `did not finish`;
+- L2: a subtest's ancestors count as other tests. A subtest that calls `os.Exit` leaves its parent `did not
+  finish`, and a timed-out subtest's parent is named under `running tests:` too;
+- L3: in a run of parallel tests, a sibling's output can take a real panic's line, so the panic does not count
+  and the sibling `did not finish`.
+
+Naming those tests in the plant's `test` list, or planting elsewhere, avoids each of them.
+
+A plant is `CAUGHT` when at least one failure exists and every failure is the row's. A failure is the row's when it
+is tagged `[<row>]`, or, when it is untagged and `require_tags` is false, when it is in the plant's own `test`. The
+own test must be among the failures, unless `test` is null. `want`, when given, must be in a failure line of the own
+test, or of any failure when `test` is null.
+A package failure is never the row's. Anything else is a `FAIL` line that says why: nothing failed, another row's
+tag, no tag, another test, the own test missing, the package failure, or `want` not found. Command plants arrive in
+P2a, and race and host plants in P2b.
 
 `--self-test` needs `go` and `git`, and runs offline. Each of its cases has a plant of the script itself, which must
 fail that case and no other. A maintainer declares each plant's neighbours, the cases that run the code the plant
 changes, as the fourth field of its `SELF_PLANTS` entry. Locally, each plant runs against its own case and its
-neighbours, in about a minute on this Mac. `--self-test --full`, which CI runs, runs every plant against every
-case, and reports a plant that fails a case it did not declare. A row whose condition exists on one family of
+neighbours, in about three minutes on this Mac. `--self-test --full` runs every plant against every case, and
+reports a plant that fails a case it did not declare. A row whose condition exists on one family of
 systems runs its check there only and prints `skip` elsewhere. `--budget SECONDS` makes a self-test that runs
 longer fail, as one more check. `--full` and `--budget` are refused without `--self-test`, and `--self-test`
-refuses every other flag and a plants file.
+refuses every other flag and a plants file. Without `go` or `git` on `PATH` it exits 2 at once. Inside a child that
+its own case S49 started, it does not run at all, so no process of a killed child can outlive the case. On one
+host the full matrix takes up to about 75 minutes, so CI is to run it in shards per operating system, from P4
+(MADR 0004, J4).
+
+`tools/check_rows.py` is this repository's own maintainer tool, run by no consumer. It checks that every row of the
+0004 MADR's tables is in its phase map, and with `--phase` and a self-test's output, that every case row of each phase
+so far has a case and a self-plant.
 
 Exit 0 is every plant caught. Exit 1 is one not caught, or `setup` timed out. Exit 2 is a tool error: a refused file,
 a bad `--repo`, git that cannot be run or fails, a failing `setup`, a red baseline, a base that cannot be removed, or

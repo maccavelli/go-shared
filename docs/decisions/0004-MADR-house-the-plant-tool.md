@@ -199,6 +199,8 @@ Every row is decided. A row's test is a `--self-test` case of the same id unless
 | O3 | plants run in parallel | out of scope: plants run one at a time; a host's queue is `run-on-host`'s | none | none | — |
 | O4 | Dart or other test output parsed per test | out of scope: a `command` plant is judged by exit status and `want` | none | none | — |
 
+*(2026-11-30, Amendment I: the plants of S7, S10, S12 and S15 moved to other targets, and the cases of S15b, S16b, S16d, S22 and S34 were restored or changed within their rows; see I4.)*
+
 ### Consequences
 
 * Good, because one judgement, "every failure is the row's", replaces three: a plant caught by another test is reported in every repository, not only in gobble.
@@ -603,6 +605,8 @@ The shallow clone's source is `Path(base).as_uri()`, so a Windows path becomes a
 
 ### B9 — Phases (supersede A13)
 
+*(2026-11-30, Amendment H: the row column below is superseded by H1's Rows by phase; Amendments C to G added rows to P1a and P1b. The "What it builds" column stands.)*
+
 | Phase | Rows | What it builds |
 | :--- | :--- | :--- |
 | P1a | S1 to S6, S3b, S5b, S6c, S18 to S21, S19b, S24, S35, S36, T1 (17 cases) | the spec, the clones, `setup`, the baseline, the revision line, the budget |
@@ -840,4 +844,388 @@ The two notes become P1b's first rows. P1b builds them before its own.
 | S54 | case S50 on a host where every sub-check is skipped: no Latin-1 locale, no non-UTF-8 name, and a UTF-8 system code page on Windows (the empty-runs branch, `scripts/plant.py:1530-1531`) | the self-test prints `skip case S50: no live sub-check on this host` once, and S50 counts as skipped, neither passed nor failed. Its self-plant is reported skipped on that host for the same reason, so a Windows host with a UTF-8 system code page is not turned red with a misleading reason. | case S54: S50's sub-check selection run with every host probe stubbed to "absent" | the empty-runs branch returns without the note |
 | S55 | POSIX, under S49's own plant: the child self-test S49 kills had started a `setup` process in a session of its own (`run_setup`, `scripts/plant.py:528-529`), which the group kill at `:1455` does not reach | no process the child started outlives S49's case on a fast POSIX host. P1b first verifies whether one does, and records the evidence. If one does, S49 also ends the processes the child recorded (for example, process ids the child writes under its `TMPDIR`), and the record names the mechanism before the code. | case S55: S49's child path with a child whose `setup` sleeps; after the case, no such process is alive | the extra cleanup removed |
 
+*(2026-11-30, P1b: S55 verified on the Linux machine, where S44's `setup` outlived the killed child as an orphan. The mechanism is prevention: `--self-test` does not run inside S49's child (`PLANT_SELFTEST_S49_CHILD`), exit 2; see the PLAN's entry "S55 verified, and its mechanism named".)*
+
 S54's outcome is "skip, with a note". The other reading, "fail, with that reason", is not taken: a host's configuration is not a defect of the tool.
+
+## Amendment H — 2026-11-30: rows by phase, and the row-coverage tool's contract
+
+The owner ruled (AskUserQuestion, 2026-11-30), exact: **"Add a 'Rows by phase' table first (Recommended)"**. Option text: "A records-only MADR amendment listing every row per phase; `check_rows.py --phase P1b` reads every row table plus that map and checks only rows up to the phase. Also corrects the stale phase ranges."
+
+### H1 — Rows by phase
+
+Every row id in every table of this record whose first column is `Row`: the original table, A12, B7, C5, D3, E2, F2 and G. Each is listed exactly once, under the phase that builds it. A row struck anywhere (S31c, merged into S31b by B3) is not listed.
+
+* **Case rows** have a self-test case of the same id, and a self-plant.
+* **Other rows** are checked by a gate, a measurement or a scratch run (S33, T1 to T3, W1 to W4, F1), or are out of scope (O1 to O4).
+
+| Phase | Case rows | Other rows |
+| :--- | :--- | :--- |
+| P1a | S1, S2, S3, S3b, S4, S5, S5b, S6, S6c, S18, S19, S19b, S20, S21, S24, S35, S36, S36b, S37, S38, S39, S40, S41, S42, S43, S44, S45, S46, S47, S48, S49, S50, S51, S52, S53 | T1, T3 |
+| P1b | S7, S8, S9, S10, S11, S12, S13, S14, S15, S15b, S16, S16b, S16c, S16d, S17, S17b, S22, S23, S25, S34, S54, S55, S56, S57, S58, S59, S60, S61, S64 | — |
+| P2a | S65, S26, S26b, S27, S27b, S27c, S27d, S28, S29 | — |
+| P2b | S6b, S19c, S30, S31, S31b, S32, S32b, S32c | S33 |
+| P2c | — | — |
+| P3a | C1, C2, C3, C3b, C4, C9, C10, C11, C12, C13, C14, C20, C21 | T2 |
+| P3b | C5, C6, C7, C7b, C8, C15, C16, C17, C17b, C18, C19, C19b | — |
+| P4 | S63 | W1, W2, W3, W4, F1 |
+| out of scope | — | O1, O2, O3, O4, O5 |
+
+Counts: 35 + 22 + 8 + 8 = 73 `plant.py` case rows, 25 `check_claims.py` case rows, and 13 other rows, 111 in all. B2's `R_final` for `plant.py` becomes `73 × 74`; it is applied when P1b re-measures.
+
+*(2026-11-30, Amendment I: S56 to S61 were added to P1b and O5 to the out-of-scope row. The counts above become 79 `plant.py` case rows and 14 other rows, 118 in all, and `R_final` becomes `79 × 80`; see I5 and I7. Amendment J adds S62 to P1b and S63 to P4: 81 `plant.py` case rows, 120 in all, `R_final` `81 × 82`; see J5. Amendment K merges S62 into S64, which H1 lists in its place; the counts stand; see K3. Amendment L adds S65 (FU9) as P2a's first row: 82 `plant.py` case rows, 121 in all, `R_final` `82 × 83`.)*
+
+### H2 — B9's ranges, corrected
+
+B9's table no longer lists every row of P1a and P1b: Amendments C to G added rows to both. H1's table supersedes B9's row column. B9's "What it builds" column stands. B9 gains a dated note pointing here.
+
+### H3 — B10, amended: `tools/check_rows.py`
+
+* It reads every table in this MADR whose header's first cell is `Row`, and the H1 table. A row is struck when its id cell starts with `~~` in any table.
+* Consistency, checked on every run:
+  * a non-struck row id that is in a table but not in H1 is `FAIL <row>: in a table, not in the phase map`;
+  * an id in H1 that is in no table, or only struck, is `FAIL <row>: in the phase map, in no table`;
+  * an id listed twice in H1 is `FAIL <row>: listed twice in the phase map`.
+* With `--phase PN` and one or more `--output FILE`, each case row of every phase up to PN, in H1's order, must have:
+  * a case line (`ok case <row>`, `FAIL case <row>` or `skip case <row>`), else `FAIL <row>: no case`;
+  * a self-plant line (`ok self-plant <row>`, `FAIL self-plant <row>` or `skip self-plant <row>`), else `FAIL <row>: no self-plant`.
+
+  A `FAIL case` or `FAIL self-plant` line is the self-test's own failure and is not counted again here.
+* Exit 0 when nothing fails, 1 on any `FAIL` line, 2 on a usage error or an unreadable file. Standard library, floor 3.12.
+* **Its plants**, run on scratch copies:
+  * a copy of this MADR with one case row removed from H1 must print `FAIL <row>: in a table, not in the phase map`;
+  * a copy of a self-test output with one case line removed must print `FAIL <row>: no case`.
+* Gate G-rows: P1b, P2b, P3b and P4, as before.
+
+## Amendment I — 2026-11-30: P1b pass 2, failures the reader dropped, and three cases restored to their rows
+
+The code review of P1b pass 1 returned FIX REQUIRED. Its blocker: the failure reader dropped failures in two shapes, so a plant that should fail was reported `CAUGHT`. It also found three cases whose inputs or assertions had moved away from their rows. The owner ruled (AskUserQuestion, 2026-11-30), exact:
+
+* **"New row + a case and plant per shape (Recommended)"**. Option text: "Always read Go's `running tests:` list, keep a hung test's printed lines, suppress only the generic package line; ~3 cases; this P1b pass."
+* **"Restore each to its row; separate plants another way (Recommended)"**. Option text: "Cases test exactly what their rows say; plants get different targets; possibly re-split neighbours; same pass."
+
+### I1 — Evidence: what `go test -json` prints for each shape
+
+Probed on go1.27.4, this Mac, with `<scratch>/go-shared-plant/probe_shapes.py`. That script runs one throwaway package per shape with `-timeout 2s`.
+
+| Shape | What the events show |
+| :--- | :--- |
+| a test fails, then another hangs | The first test has a `fail` event. The hanging test has a `run` event and no end event. The timeout's `panic: test timed out after 2s`, `running tests:` and the test's name are output events of the hanging test. The package has a `fail` event. |
+| a test prints a `file.go:N:` line, then hangs | The line is an output event of that test, printed before the timeout. That test has no `fail` event. |
+| `TestMain` panics after `m.Run`, a test having failed | `panic: after m.Run` is an output event with no `Test`, after the test's `fail` event. |
+| `TestMain` calls `os.Exit(1)` after `m.Run`, a test having failed | The output with no `Test` is `FAIL`, the line `TestMain` printed, then `FAIL\t<pkg>`. Nothing marks the exit as `TestMain`'s. |
+| a test fails, then another calls `os.Exit(1)` | The second test has a `run` event and no end event. There is no timeout. |
+| a test panics | Its panic lines are output events of that test, with its `fail` event. There is no `panic:` line without a `Test`. |
+| two parallel tests hang, `TestPairB` declared first | `running tests:` lists `TestPairA`, then `TestPairB`: sorted by name. |
+
+### I2 — How a failed package is read (amends A7; S15, S16c and S16d stand)
+
+For each package with a `fail` or `build-fail` event, in this order:
+
+1. Each failed test's `file.go:N:` lines are its failures. A failed test with none, and no failed subtest, gives its `panic:` line or `<test> failed and printed no failure line`. This is unchanged.
+2. Each test the timeout's `running tests:` names is read, whether or not another test of the package failed. Its `file.go:N:` lines are its failures, with their tags, followed by the timeout line `panic: test timed out after <d>`.
+3. Each test with a `run` event and no `pass`, `fail` or `skip` event, and not named in item 2, did not finish. Its `file.go:N:` lines are its failures, followed by `<test> did not finish`.
+4. Each `panic:` line with no `Test` gives `package <pkg> failed outside any test: <panic line>`, a failure outside any test, unless it is the timeout's.
+5. `package <pkg> failed outside any test` is added only when items 1 to 4 found nothing for the package.
+
+### I3 — Rows added
+
+| Row | Condition | Outcome | Test | Plant |
+| :--- | :--- | :--- | :--- | :--- |
+| S56 | one test fails, and another test of the same package is named under `running tests:` | every named test gets the timeout failure as well. A named test that is not the own test gives `FAIL …: a failure is not the row's: <pkg> <test>: panic: test timed out after <d>`. | case S56: the own test fails with a line tagged with the row, then another test hangs past a 2 s timeout | the `running tests:` list read only when no test of the package failed |
+| S57 | a test named under `running tests:` printed `file.go:N:` lines before the timeout | those lines are its failures, with their tags, judged like any failed test's lines; `want` is searched in them | case S57: the own test prints a line tagged with the row, then hangs past a 2 s timeout; `want` names text found only in that line; `CAUGHT` | a hung test's printed lines dropped |
+| S58 | a `panic:` line with no `Test` that is not the timeout's, such as `TestMain` panicking after `m.Run`, with or without a failed test | `FAIL …: package <pkg> failed outside any test: <panic line>` | case S58: the own test fails with a line tagged with the row, then `TestMain` panics | package-level `panic:` lines ignored |
+| S59 | a test that started, did not finish, and is not named under `running tests:`, such as one that called `os.Exit` | counted as that test's failure: `<test> did not finish`. Another test's gives `FAIL …: a failure is not the row's: <pkg> <test>: <test> did not finish`. | case S59: the own test fails with a line tagged with the row, then another test calls `os.Exit(1)` | tests that did not finish ignored |
+| O5 | `TestMain` exits non-zero after `m.Run` without a panic, while a test also failed | out of scope. `go test -json` prints nothing that separates that exit from the failed test's (I1), so the plant is judged on its tests' failures. With every test passing, it is S15's package failure, as before. | none | none |
+
+S56 to S59 are P1b's. O5 is out of scope. H1's map lists them under those phases.
+
+### I4 — Cases restored to their rows; plants separated by other targets
+
+Each case below now tests what its row says. Where a neighbour's plant then failed it as well, that plant moved to another target in its own row's code (A10), or the neighbour's case changed its input within its row's condition.
+
+| Case | Restored to | Plant moved, and why |
+| :--- | :--- | :--- |
+| S34 | a missing second anchor: `FAIL …: edit 2: anchor found 0 times in plain/plain.go, want exactly 1` | S7's plant becomes "the count check changed to `== 0`": a repeated anchor is applied silently. B7's `> 1` also hid S34's missing anchor. |
+| S15b | its outcome, as one exact line: `FAIL p [S15b]: package example.com/plantfixture/other failed outside any test` | S15's plant becomes "a lone package failure counted as the row's" (`CAUGHT`). The former plant, which skipped the package-failure check, failed S15b too. |
+| S16b | a plant file with no `want` | S12's plant becomes "`require_tags` checked only when some failure carries a tag". The former plant skipped the check when `want` was absent. |
+| S16d | asserts the other test's timeout line (`<test>: panic: test timed out`), as its outcome states | With I2's item 3, S16d's plant ("only the first listed test read") leaves the second test as `did not finish`. S16d's assertion now tells the two apart. The duration stays S16c's to assert. |
+| S10 and S22 | — | S10's plant becomes "any test's printed failure counted as the row's". `if False` also accepted the timeout and `did not finish` lines that S16d, S56 and S59 assert. S22's uncaught plant becomes a missing anchor, which fits its condition, "a caught and an uncaught plant". A failure in another test is what S10's new plant accepts. |
+
+*(2026-11-30, I6: the S15b and S34 inputs above were moved again, to the plant's row `[S9]` and to `calc/calc_test.go`; I6 is current.)*
+
+### I5 — Counts
+
+H1's P1b row gains S56, S57, S58 and S59: 26 case rows. The out-of-scope row gains O5. The totals are 77 `plant.py` case rows, 25 `check_claims.py` case rows and 14 other rows: 116 in all. B2's `R_final` for `plant.py` becomes `77 × 78 = 6,006`. It is applied when P1b re-measures.
+
+### I6 — 2026-11-30: the full matrix's six collisions, re-split (P1b pass 2)
+
+The first `--full` run of pass 2 on this Mac, `<scratch>/go-shared-0004-p1b/full-mac1.txt`, exited 1 with `120 checks, 114 passed, 6 failed`. Six self-plants also failed cases outside their own. Pass 1's local runs had not run those plants against those cases. Each failing plant is listed below with its fix. Every fix is a same-row plant move (A10), or a case input or assertion change within its row's condition.
+
+| Plant | Also failed | Fix |
+| :--- | :--- | :--- |
+| S20 (P1a: `apply(base, plant)`) | 21 P1b cases | Under P1a's interim judgement every case accepted "not judged". With the judgement built, a plant that never reaches the clone fails every case that judges. S20's plant becomes its row's "one clone reused for every plant": each plant's clone first receives the earlier plants' edits of the same run. S20's second plant then finds its anchor 0 times. |
+| S9 | S15b, S17, S17b, S22, S23, S34 | Those cases used untagged `plain` failures in the own test, which is S9's condition, though their rows do not decide it. Their caught plants now use `calc`, whose failures carry the tag `[S9]` or `[S10]`, with the plant's row set to match. |
+| S17b | S34 | S34's two-edit input moves to `calc/calc_test.go`, with one own test (below). |
+| S22 | 23 cases | Its break came before the `print`, so every run lost its line. S22's case now runs the caught plant first and the uncaught plant second. Its plant becomes "the loop stops after the first `CAUGHT`", placed after the `print`. Stopping after the first `FAIL` would also fail S7, S20, S35 and S37, whose first plants fail by design. S7's case, three `FAIL` plants that must each print a line, catches that defect. |
+| S23 (`return 1`) | S9, S13, S16, S16c, S17b, S34, S57 | Those cases asserted exit 0. Exit status is S23's row (and S22's), not theirs. They now assert their `CAUGHT` line, with exit 0 or 1, as pass 1 did for S18, S20, S21 and S46. |
+| S34 (`plant.edits[:1]`) | S15b, S56, S58, S59 | Any plant with two edits needs both. S56 to S59 now flip one switch each: their fixtures' `Mode()` returns `""`, and one edit selects the mode. S15b keeps its two edits, in two packages. S34's plant becomes "a second edit to the same file starts from the file's original text", so the first edit is lost. Its case's two edits are in one file: `calc/calc_test.go`, `got != 5` to `got != 6`, and `want 5"` to `want six"`. With `want: "want six"`, the plant is caught only when both edits apply. The missing-anchor input stays: `edit 2: anchor found 0 times in calc/calc_test.go, want exactly 1`. |
+
+S10's declared neighbours drop S22, whose plants are no longer untagged.
+
+### I7 — 2026-11-30: the delta review's findings (P1b pass 2)
+
+The delta review of pass 2 (`code-reviewer`) returned FIX REQUIRED.
+
+**Critical: I2's item 3 broke S16 and S16c.** A parallel test that `t.Parallel()` paused, and that never resumed because the binary ended, has a `run` and a `pause` event and no end event. Item 3 counted it as "did not finish", so a panic or a timeout of the own test, in any package with a parallel test, gave `FAIL …: a failure is not the row's`. S16 and S16c decide `CAUGHT`. Pass 1 judged these shapes correctly.
+
+**Important: I2's item 4 read only `panic:`.** A runtime `fatal error:` with no `Test`, such as `TestMain` deadlocking after `m.Run`, was dropped when a test had failed: a false `CAUGHT`.
+
+**Evidence.** The same probe (I1) on go1.27.4, this Mac:
+
+| Shape | What the events show |
+| :--- | :--- |
+| a parallel test paused, then the own test panics | the paused test has `run`, then `pause`, and no end event; the own test has its panic lines and `fail` |
+| a parallel test paused, then the own test outlives the timeout | the paused test has `run` and `pause`. `running tests:` names only the own test, because Go drops a paused test from the running list. |
+| two parallel tests running; the own test panics after 500 ms | the other test has `run`, `pause`, then `cont`, and no end event; the own test has its panic lines and `fail` |
+| `TestMain` deadlocks after `m.Run`, a test having failed | `fatal error: all goroutines are asleep - deadlock!` is output with no `Test` |
+| `TestMain` overflows its stack after `m.Run` (`debug.SetMaxStack`), a test having failed | `runtime: goroutine stack exceeds …`, then `fatal error: stack overflow`, are output with no `Test` |
+
+**I2, amended.**
+
+* **Item 3:** a test did not finish only when all three hold:
+  * its last `run`, `pause` or `cont` event is `run` or `cont`, so it was running, not paused;
+  * the timeout does not name it;
+  * no failed test of the package printed a `panic:` line. A panic ends the test binary, so the tests still running are collateral.
+* **Item 4:** reads each line with no `Test` that starts with `panic:` (other than the timeout's) or `fatal error:`.
+
+**Rows added and amended.**
+
+| Row | Condition | Outcome | Test | Plant |
+| :--- | :--- | :--- | :--- | :--- |
+| S59 (amended) | a test that was running (its last lifecycle event `run` or `cont`), did not finish, is not named under `running tests:`, in a package where no failed test printed a `panic:` line, such as one that called `os.Exit` | as I3 | case S59 | as I3 |
+| S58 (amended) | a line with no `Test` that starts with `fatal error:`, or with `panic:` (not the timeout's) | `FAIL …: package <pkg> failed outside any test: <line>` | case S58, two inputs: `TestMain` panics after `m.Run`; `TestMain` overflows its stack after `m.Run`; a test failed in each | package-level `panic:` and `fatal error:` lines ignored |
+| S60 | a test paused by `t.Parallel()` that never resumed, while the own test called `os.Exit` or panicked | not a failure. `CAUGHT <name> [<row>]: <own test> did not finish`, or the own test's panic line. | case S60, two inputs in fixture `parallel`: a paused parallel test while the own test calls `os.Exit(1)`; the same while the own test panics | paused tests counted as not finished |
+| S61 | a test still running when another test of its package panicked | not a failure, so the panicking own test is `CAUGHT` with its panic line | case S61: two parallel tests running; the own test panics after 500 ms while the other sleeps | the panic check dropped, so the running test "did not finish" |
+
+**Minor findings, decided.**
+
+* S56's assertion leaves the timeout's duration to S16c, as I4 records for S16d. Asserting `after 2s` in S56 would make S16c's plant, which drops the duration, fail S56 too.
+* The reader keeps a set of started tests beside its ordered list, so it stays linear in a package's test count.
+* The `plant.py` docstring names Amendments A to I. `docs/architecture.md` says `want` is searched in the own test's lines, or in every failure when `test` is null.
+* I4's cells for S15b and S34 name the inputs before I6 moved them: the plant's row `[S9]`, and `calc/calc_test.go`. I6 is current for both.
+
+**Follow-ups, not built:**
+
+* **FU5 (pre-existing):** a subtest's panic lines go to its parent in `go test -json`. A failed subtest with no lines reports `<test> failed and printed no failure line` and not the panic text, so a `want` naming the panic text fails.
+* **FU6 (not probed; it needs a run longer than 60 s):** `TestMain` hanging after `m.Run` is killed by `go test` itself (`*** Test killed … ran too long`), with no `panic:` line. With a test failed, it may be dropped, as O5 is.
+
+S60 and S61 are P1b's. H1's map lists them. The totals become 79 `plant.py` case rows and 118 rows in all, and `R_final` becomes `79 × 80 = 6,320`.
+
+### I8 — 2026-11-30: the fix check of I7, and what stays open
+
+The reviewer's check of I7 confirmed that pass 2's critical, important and minor findings are resolved. It found three more problems.
+
+* **S59's plant also failed S60, against A10.** The plant ("tests that did not finish ignored") also hid S60's own test, the one that called `os.Exit`. S59's plant becomes "a test that did not finish is ignored when another test of the package failed" (`… if panicked or testful else …`). S59's case has a failed test and S60's has none.
+* **Open: a panic or `fatal error:` that ends the binary without a `fail` event.** Examples are a runtime fatal error in a test, or a panic in a goroutine a test started. The running siblings of that test are then counted as "did not finish". This is a false `FAIL` in the S61 shape. Deciding it needs the attribution of such output under parallel tests probed first, so it goes to the owner.
+* **Open: an ancestor of a subtest that ended the binary** (`os.Exit` or `log.Fatal` in `TestP/b`) counts as another test that did not finish. This is a false `FAIL` when the own test is the subtest, the same class as FU2, which also goes to the owner.
+* **Open question (not probed):** `panicked` matches the text `panic:` at the start of a line. A failed test that prints such a line without panicking hides a later `os.Exit` in another test. That is a possible false `CAUGHT`.
+
+S61 assumes at least two tests run at once, which needs `GOMAXPROCS` of 2 or more. Every fleet host has 4 or more CPUs.
+
+*(2026-11-30, the final Linux `--full` run: S16's plant, which drops a line-less failed test's failure, also failed S60's panic input and S61, whose own tests only panicked. Both own tests now print a line tagged with their row before they panic, so S60 and S61 test the paused or running sibling, not S16's line-less panic; the `CAUGHT` line is that printed line. No row's condition or outcome changes.)*
+
+### Consequences of Amendment I
+
+* A plant is no longer reported `CAUGHT` when another test of its package hangs, calls `os.Exit`, or when its package panics outside any test. Each is a failure the judgement sees.
+* O5 stays a known gap. A consumer whose `TestMain` checks something after `m.Run` reports that check inside a test, or panics, if a plant must see it.
+
+## Amendment J — 2026-11-30: P1b pass 3, the smoke's step, a printed `panic:` line, known limits, and CI shards
+
+The owner ruled (AskUserQuestion, 2026-11-30), exact:
+
+* **"Name both tests in the step (Recommended)"**. Option text: "`test: [\"TestPolicies\",\"TestStreamPolicies\"]`, expecting CAUGHT; that run already printed CAUGHT, exit 0. Records only."
+* **"Fix (c) now; record (a), (b) as known false-FAIL gaps (Recommended)"**. Option text: "Only the unsafe direction gets a pass-3 fix (probe, row, case, plant); the safe-direction gaps are documented limits and follow-ups."
+* **"Split the full matrix across parallel CI jobs (Recommended)"**. Option text: "Shard cases across several jobs per OS so each stays well under an hour; a records amendment now, built in P4."
+
+### J1 — The consumer smoke's second run
+
+The PLAN's P1b step 6 runs its second plant with `test: ["TestPolicies", "TestStreamPolicies"]` and expects `CAUGHT`, exit 0. The demo plant breaks both tests. `TestStreamPolicies` has been in gobble-cli since `b32942a`. That run printed `CAUGHT strict-utf8 [R1]: jsonx_test.go:100: MarshalStrict accepted invalid UTF-8`, exit 0, on gobble-cli `dc81a8a`, on the final code of pass 2 (`<scratch>/go-shared-0004-p1b/smoke3.txt`). P2b step 7's remote plant uses the same list.
+
+### J2 — A printed `panic:` line that did not end the binary (finding (c))
+
+**Probe** (`<scratch>/go-shared-plant/probe_c.py`, go1.27.4, this Mac, against pass 2's final `plant.py`):
+
+* `TestOne` prints `panic: a child process's output, not a panic` with `fmt.Println`, then `t.Errorf("[R1] …")`.
+* `TestTwo` then calls `os.Exit(1)`.
+* The events: `TestOne` has the line, then its `fail` event. `TestTwo` has a `run` event and no end event.
+* Pass 2's reader returned one failure, `TestOne`'s `[R1]` line. `TestTwo`'s exit was dropped, because I7's item 3 treated any `panic:` line of a failed test as the end of the binary.
+* The finding reproduces: a plant with row `R1` and `test: "TestOne"` is a false `CAUGHT`.
+
+**I7's item 3, amended.** A `panic:` line of a failed test ends the binary only when no test of its package has a `run` or `cont` event after that line. A real panic ends the test binary, so nothing starts after it. Only then are the tests still running collateral. *(2026-11-30, J6: the rule does not detect a printed line while other tests are already running; FU8.)*
+
+| Row | Condition | Outcome | Test | Plant |
+| :--- | :--- | :--- | :--- | :--- |
+| ~~S62~~ | a failed test printed a line starting `panic:`, and a test of its package started after that line, then did not finish | the line did not end the binary. The later test did not finish (S59), so `FAIL …: a failure is not the row's: <pkg> <test>: <test> did not finish`. | case S62, fixture `fakepanic`: the own test prints `panic: …` with `fmt.Println` and fails with a line tagged with the row, then another test calls `os.Exit(1)` | any `panic:` line of a failed test taken as the end of the binary, wherever it falls |
+
+### J3 — Known limits: false `FAIL`s, the conservative direction
+
+These shapes make the tool report `FAIL` for a plant that a reader would call caught. None of them gives a false `CAUGHT`. They are documented limits, not built:
+
+* **L1 (finding (a)):** a panic or a `fatal error:` that ends the binary with no `fail` event, such as a panic in a goroutine a test started, or a runtime fatal error inside a test. The tests still running are counted as "did not finish".
+* **L2 (finding (b), with FU2):** a test's ancestors are counted as other tests:
+  * a subtest that ends the binary (`os.Exit` or `log.Fatal` in `TestP/b`) leaves its parent "did not finish";
+  * a timed-out subtest's parent is named under `running tests:` too.
+
+  With the subtest as the own test, the parent is "a failure that is not the row's".
+
+The workaround for either is to name the tests in the plant's `test` list, or to plant somewhere other than those shapes. They are follow-ups **FU7** (L1) and **FU2** (L2, which now also covers finding (b)). `docs/architecture.md` lists them beside O5.
+
+### J4 — CI: the full matrix in shards (amends B2, A11 and P4; built in P4)
+
+* **The flag** is `--self-test --full --shard i/n`, with `1 ≤ i ≤ n`.
+* **Which plants a shard runs:** it runs the clean cases once, then each self-plant whose 0-based index `k` in `SELF_PLANTS` has `k % n == i - 1`, against every case. This is deterministic: the same table and `n` always give the same split.
+* **Bad usage:** `--shard` without `--full`, `i` outside `1..n`, or `n < 1` is exit 2. Every shard run, refused or not, prints `self-test: shard i/n` first.
+* **When it is built:** in P4, not P1b. CI is P4's, and the flag has no use before it. Row S63 is P4's.
+* **G-rows** reads all of an OS's shard outputs with repeated `--output`. The tool takes that already.
+
+| Row | Condition | Outcome | Test | Plant |
+| :--- | :--- | :--- | :--- | :--- |
+| S63 | `--self-test --full --shard i/n` | the clean cases, then the self-plants with `k % n == i - 1`; together the `n` shards run every self-plant exactly once; bad usage exits 2 | case S63: a stub table of five plants, shards `1/2` and `2/2`, checked for their plant sets and their union; `0/2`, `3/2` and a shard without `--full` refused | the shard index ignored, so every shard runs shard 1's plants |
+
+**Budget per shard** (B2's rule per shard, at `R` = 81 `plant.py` case rows, including S62 and S63): *(2026-11-30, K3, K5: S64 replaces S62 in that count, which stands.)*
+
+* Each shard runs `R_shard = R × (1 + ceil(R / n))` case runs.
+* Its budget is `B_shard = 2 × c_os × R_shard`.
+* `n` per OS is the smallest that keeps `B_shard` at or under 3,000 s (50 minutes). That puts each shard's expected run at about 25 minutes, well under an hour.
+* `c_os` comes from P1b pass 3's final `--full` runs (`<scratch>/go-shared-plant/shards.py`): the Windows laptop 4,610.6 s / 3,192, this Mac 1,712.0 s / 4,032, the Linux machine 950.4 s / 4,032.
+
+| OS | `c_os` (s per case run) | `n` | Plants per shard (at most) | `R_shard` | Expected | `B_shard` | `timeout-minutes` |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| Windows | 1.444424 | 8 | 11 | 972 | 1,404 s | 2,808 s | 47 |
+| macOS | 0.424603 | 2 | 41 | 3,402 | 1,444 s | 2,889 s | 49 |
+| Linux | 0.235714 | 2 | 41 | 3,402 | 802 s | 1,604 s | 27 |
+
+Each job runs `--self-test --full --shard i/n --budget <B_shard>`. *(2026-11-30, P1b pass 4's final runs: Windows 8 shards of 2,990 s, macOS 3 of 2,018 s, Linux 2 of 1,691 s; see the PLAN's pass-4 execution record.)* P4 re-measures `c_os` on its own CI runners and recomputes `n` by the same rule; the table above is the starting point.
+
+This supersedes the single CI job of P1b pass 2: `B = 17,914 s`, `timeout-minutes: 299`. At 81 rows that job would need `B = 2 × 1.444424 × 81 × 82 = 19,188 s` (320 minutes). The PLAN's figures carry dated notes.
+
+### J5 — Counts
+
+* H1's P1b row gains S62, for 29 case rows.
+* H1's P4 row gains S63 as its first case row.
+* Totals: 81 `plant.py` case rows, 25 `check_claims.py` case rows and 14 other rows, 120 in all.
+* `R_final = 81 × 82 = 6,642`.
+
+### J6 — 2026-11-30: pass 3's delta review
+
+The delta `code-reviewer` pass returned FIX REQUIRED. It confirmed the following:
+
+* J2's rule is built as written.
+* Case S62 matches its row.
+* S62's self-plant, and S61's moved self-plant, each fail only their own case.
+* J4's arithmetic is correct.
+
+Its findings:
+
+* **S59's self-plant also failed S62, against A10.** S62's outcome is S59's: another test did not finish. S62's fixture has a failed test, so S59's plant ("ignored when another test failed") also dropped S62's exit. The plant becomes "a test that did not finish is ignored when another test of the package failed and no test printed a `panic:` line" (`… if panicked or (testful and not panic_at) else …`):
+  * S59's input has no such line, so S59 fails under the plant;
+  * S62's input has one, so S62 holds;
+  * S60's input has no failed test.
+
+  This is a same-row plant move (A10).
+* **J2 claims too much (records and docs corrected; the code gap is FU8).** J2's rule catches a test that starts after the printed line, which is S62's condition. It does not catch a test that was already running when the line was printed. Two inputs, probed by the reviewer on go1.27.4, still give a false `CAUGHT`, as on pass 2:
+  * (a) two parallel tests, where the own test prints a `panic:` line and fails while the other, already running, calls `os.Exit(1)`;
+  * (b) a subtest prints the line and fails, then its parent calls `os.Exit(1)`.
+
+  J2's sentence "Only then are the tests still running collateral" is true for a real panic but does not detect a printed line among running tests. The reviewer's proposed discriminator is that a real panic's `panic:` line follows that test's own `--- FAIL:` line, because `testing` reports before it re-panics. A printed line comes before it. Changing the rule needs a ruling, so it is **FU8: unsafe direction, for the owner**.
+* **L3 (known limit, a false `FAIL` that does not always occur):** in S61's shape, a running sibling that prints a `===` line between the panicking test's `--- FAIL:` and its `panic:` line takes the panic line in `go test -json`. The panic then does not count, and the sibling "did not finish". The reviewer saw this in 3 of 4 runs with a sibling running subtests in a loop. Pass 2's text check had it too.
+* **Wording:**
+  * Every shard run prints `self-test: shard i/n` first, refused or not.
+  * The `plant.py` docstring names Amendments A to J, and `failures_of`'s docstring cites J2.
+
+## Amendment K — 2026-11-30: P1b pass 4, a printed `panic:` line among running tests (FU8)
+
+The owner ruled (AskUserQuestion, 2026-11-30), exact: **"P1b pass 4 for FU8 only (Recommended)"**. Option text: "Probe, the FAIL-before-panic rule, a row, a case and a plant; full runs on three hosts (~75 min on Windows); delta review; then my gate and commit."
+
+### K1 — Evidence
+
+Probed on go1.27.4, this Mac, against pass 3's final reader, with `<scratch>/go-shared-plant/probe_fu8.py`. The output is in `<scratch>/go-shared-0004-p1b/probe-fu8.txt`.
+
+| Shape | Events | Pass 3's reader |
+| :--- | :--- | :--- |
+| FU8 (a): parallel `TestOne` and `TestTwo` are both running. `TestOne` prints `panic: …` with `fmt.Println`, then fails. `TestTwo` then calls `os.Exit(1)`. | Both `cont` events come before the line. Without a `t.Log` first, test2json gave the line to `TestTwo`, the test last continued, and the reader gave `FAIL … TestTwo did not finish`. With a `t.Log` in `TestOne` just before it, the line goes to `TestOne` (the pass-3 reviewer's probe). | with the line in `TestOne`: false `CAUGHT` |
+| FU8 (b): `TestP/a` prints the line and fails, then the parent `TestP` calls `os.Exit(1)` | the line is at position 5, `TestP/a`'s `--- FAIL:` at 7. `TestP` has `run` and no end event. | false `CAUGHT`: only `TestP/a`'s line |
+| a real panic in a sequential test (S16's shape) | `--- FAIL: TestPanic` comes before `panic: …` (probed in pass 2) | `CAUGHT` |
+| a real panic in a parallel test while a sibling runs (S61's shape) | `--- FAIL: TestOwn` at 13, `panic:` at 14 | `CAUGHT` |
+| a real panic in a subtest `TestP/b` | `--- FAIL: TestP/b` at 5, `--- FAIL: TestP` at 7, and `panic:` at 8, in `TestP`'s output | `TestP/b failed and printed no failure line` (FU5) |
+| a real panic in a parallel subtest while a sibling subtest runs | `--- FAIL: TestP/b` at 15, `--- FAIL: TestP` at 17, and `panic:` at 18, in `TestP`'s output | as above |
+
+In every real panic, the test holding the `panic:` line has its own `--- FAIL:` line before it, because `testing` reports up the chain before it panics again. In every printed line, the line comes before that test's `--- FAIL:`. *(2026-11-30, K5: only for a line the failed test printed itself; see K5.)*
+
+### K2 — The rule (amends I7's item 3 and J2)
+
+A failed test's `panic:` line ends the binary, and makes the tests still running collateral, only when both hold:
+
+* it follows that test's own `--- FAIL: <test> (` line. A test with no such line has not panicked.
+* no test of its package has a `run` or `cont` event after it (J2).
+
+The check in the second bullet is kept as a guard. No input in the probe reaches it without the first one also deciding, so it has no case of its own (see K4).
+
+### K3 — Row S62 merged into row S64
+
+S62's input and FU8's two shapes are all decided by one rule, so they share one plant: "a `panic:` line taken as the end of the binary, wherever it falls". Under A10, three rows each with its own plant would fail one another's cases. They become one row with one case of three inputs, as B3 merged S31c into S31b. S62 is struck in J2's table, and H1 lists S64 in its place. The counts do not change: 81 `plant.py` case rows and 120 in all, so J4's shards stand.
+
+| Row | Condition | Outcome | Test | Plant |
+| :--- | :--- | :--- | :--- | :--- |
+| S64 | a failed test printed a line starting `panic:` before its own `--- FAIL:` line, and another test did not finish. That test either started after the line (S62's input), was already running as a parallel sibling (FU8 a), or is the parent that called `os.Exit` after its subtest printed the line (FU8 b). | the line did not end the binary, so the test that did not finish is a failure (S59): `FAIL …: a failure is not the row's: <pkg> <test>: <test> did not finish` | case S64, fixture `fakepanic`, three inputs (four after K5, adding `fake-fail-par`): `fake-exit`, `fake-par` (a `t.Log` just before the line, so test2json gives it to the printing test) and `fake-sub`; the own test is the printing test each time | any `panic:` line of a failed test taken as the end of the binary |
+
+### K4 — What stays open
+
+* **FU9:** a `panic:` line printed after its test's own `--- FAIL:` line, by a goroutine the test left running, with a later test that then exits. Only K2's guard (J2's check) separates it, and no deterministic input for it was found, so it has no case. *(2026-11-30, K5: superseded; K5 names a deterministic input.)* Without the guard it would be a false `CAUGHT`.
+* L1 to L3 stand. The pass-4 probe found no real panic that K2 turns into a false `FAIL`. The real subtest panics stay `CAUGHT` or FU5's line, as before.
+
+### K5 — 2026-11-30: pass 4's delta review
+
+The delta `code-reviewer` pass covered J6 and K and returned FIX REQUIRED. It confirmed several things:
+
+* J6's fixes are sound.
+* K2's premise holds in `testing`'s source: `doPanic` prints `--- FAIL:` for the test and each ancestor before it panics again (go1.27.4 `testing.go:2112-2125`).
+* S64's plant fails only S64 among the cases that reach the rule.
+* No real panic probed becomes a false `FAIL` beyond L1 to L3: nested subtests, `t.Cleanup`, and names with spaces and brackets.
+
+Its findings:
+
+* **S9's plant also failed S64, against A10.** In `fake-par`, the untagged `t.Log` line is a printed failure of the own test, and S9's plant makes it "not the row's". The fixture now tags it `[S64]`. The parallel input's wait also widens from 200 ms against 600 ms to 200 ms against 2 s, so a loaded host still prints the line before the sibling exits.
+* **K2's first bullet was built as "the first `--- FAIL:` text".** It should have been the test's own line. A test that prints its own `--- FAIL: <test> (` text, then a `panic:` line, before its real result line passed as a real panic: a false `CAUGHT` inside S64's condition. A test that re-executes itself (`exec.Command(os.Args[0], "-test.run=…")`, with the child's stdout passed through) prints exactly these lines. The reader keeps the **last** `--- FAIL: <test> (` line, because a real panic's own result line is the last one before it. S64 gains a fourth input, `fake-fail-par`: a parallel test prints `--- FAIL: TestOnePar_0004 (0.00s)` and a `panic:` line, then fails, while its running sibling exits. K3's Test column is amended to four inputs.
+* **FU9 has a deterministic input, out of the row.** This is the reviewer's probe `mis`, 3 of 3 runs:
+  * Parallel `TestMisA` fails at 200 ms.
+  * Parallel `TestMisB`, already running, writes `panic: …` to stderr at 600 ms, as a crashing child with inherited stderr would, then calls `os.Exit(1)`.
+  * test2json gives the line to `TestMisA`, after its `--- FAIL:` line, and no `run` or `cont` event follows. So K2 counts it as a real panic, and `TestMisB`'s exit is dropped: a false `CAUGHT`.
+  * The same happens on pass 2 and pass 3.
+
+  K1's sentence "In every printed line, the line comes before that test's `--- FAIL:`" holds only for a line the failed test printed itself. K4's "no deterministic input for it was found" is superseded. FU9 now names this input, so a later record can give it a case. It goes to the owner.
+* **Docs:**
+  * `docs/architecture.md` states the guarantee only for a line placed before the test's last `--- FAIL:` line, and names FU9's sibling gap.
+  * The `real_panic` docstring says "the last `--- FAIL:` line".
+  * The PLAN's S64 host assumption names `-parallel` (default `GOMAXPROCS`) of 2 or more.
+  * J4's sentence on `R` = 81 gains a note that S64 replaces S62 in that count.
+
+## Amendment L — 2026-12-01: P1b closed; FU9 becomes P2a's first row
+
+The owner ruled (AskUserQuestion, 2026-12-01), exact: **"Commit P1b now; FU9 is P2a's first row (Recommended)"**. Option text: "Gate and commit what's proven; FU9 is fixed first thing next phase, with its reproducer as the red case. Stops the P1b loop."
+
+P1b is committed as built through pass 4. FU9 stays a known false `CAUGHT` until P2a builds S65, P2a's first row, ahead of S26 to S29.
+
+| Row | Condition | Outcome | Test | Plant |
+| :--- | :--- | :--- | :--- | :--- |
+| S65 | a test already running writes a line starting `panic:`, for example a crashing child process's output on inherited stderr, and then exits. `go test -json` gives the line to a failed test, after that test's last `--- FAIL:` line, and no `run` or `cont` event follows. This is FU9, recorded in K4 and K5. | the line did not end the binary, so the test that wrote it and exited did not finish: `FAIL …: a failure is not the row's: <pkg> <test>: <test> did not finish` | case S65. Its fixture is the K5 reproducer: parallel `TestMisA` fails with a line tagged with the row at 200 ms; parallel `TestMisB`, already running, writes `panic: a child process crashed` to stderr at 600 ms, then calls `os.Exit(1)`. It is red on P1b's committed `plant.py` (a false `CAUGHT`). | the check that P2a adds for S65, removed |
+
+**P2a decides the mechanism before its code.** A `panic:` line that is not the failed test's own panic has to be told apart from the real panic that K2 keeps. P2a probes first and records the rule in this record, as K1 did. The rule must not turn a K1 real-panic shape into a false `FAIL`, beyond L1 to L3.
+
+**Counts.**
+
+* H1's P2a row gains S65 first: 9 case rows.
+* The totals become 82 `plant.py` case rows and 121 in all.
+* `R_final` is `82 × 83 = 6,806`, applied when P2a re-measures.
+* J4's shard counts are recomputed then, by the same rule.
