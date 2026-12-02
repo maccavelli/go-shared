@@ -1382,3 +1382,174 @@ The owner ruled, exact: "Commit P1b now; FU9 is P2a's first row (Recommended)". 
 * **FU7 (L1):** a binary-ending panic with no `fail` event.
 
 FU9 moved to P2a as row S65 (MADR L).
+
+### P2a re-ground (2026-12-01, at `9b49120`): stopped on open decisions
+
+P1b was committed as `9b49120`. P2a's rows were read one by one: S65, S26, S26b, S27, S27b, S27c, S27d, S28 and S29, with D3, D5 to D7, A3, A5 to A7 and L.
+
+**Probe for S65** (`<scratch>/go-shared-plant/probe_fu9.py`, go1.27.4, this Mac, 3 runs each):
+
+* **The FU9 reproducer.** The line `panic: a child process crashed` lands in `TestMisA` at position 15, after `--- FAIL: TestMisA` at 14. `TestMisA`'s `fail` event comes at once (16). No stack follows, and the line has no `[recovered` marker.
+* **A real parallel panic.** `panic: … [recovered, repanicked]` comes at 15, after `--- FAIL:` at 14. Fifteen stack lines follow, starting `goroutine N [running]:` with `testing.tRunner` frames, before the `fail` event at 30.
+
+**Open or vacuous cases. No code is written until they are ruled.**
+
+1. **S65's rule.** L left it for P2a to decide. A real panic and FU9's line differ only in the panic's text: the `[recovered` marker, and a `goroutine N [running]:` stack in the same test's output. A child Go test binary that crashes, re-executed with its output passed through, prints both.
+2. **Multi-row tags** (the coordinator's item). magic-cli-remote 0251's tests cover several rows each. No P2a row lets one failure name several rows, so such tests must stay untagged.
+3. **S26b is vacuous as written.** The baseline (D5) runs each command before any plant. A missing executable fails the baseline first, as exit 2, so no plant reaches "`FAIL …: cannot run <name>: not found`". A plant cannot remove an executable, because it only edits text.
+4. **A command plant whose `dir` does not exist** is not decided. S28 decides only a `packages` plant without `go.mod`. Without a decision, this case would raise a traceback, against D8.
+5. **A `forbid` text already in the unplanted output** is not decided. A plant with such a text could never be caught, the same reasoning as S27b's `want`.
+
+**Host assumptions of P2a's cases,** to be confirmed in the build:
+
+* S26, S27, S27b, S27c: the fixture's command is `sys.executable` with an absolute path, never `python3`, which the Windows laptop does not have.
+* S26b: `shutil.which` with `PATHEXT` on Windows, for a name that is absent on every host.
+* S27d: S44's `kill_tree` ends the command's process tree on POSIX and on Windows. The command sleeps 30 s against a 2 s timeout.
+* Command output is decoded as UTF-8 with `errors="replace"`, with `\r\n` normalised, so that `want` and `forbid` match the same way on Windows.
+* S28, S29: a nested module, offline.
+* S65: test2json gives a sibling's stderr line to the test whose output it last framed (probed, 3 of 3).
+
+### P2a pass 1 begins (2026-12-01): the rulings, recorded
+
+The owner's five rulings, exact, are in the MADR's Amendment M, along with the rows they decide: S65's rule, S66, and the amended S26b, S28 and S27b. P2a now holds 10 case rows. G-st's N for P2a is 64 + 10 = 74 cases on a host where every row runs.
+
+**Steps:**
+
+1. Fixtures:
+   * `pyproj`, a Python `unittest` project run with the absolute path of `sys.executable`;
+   * `nested`, a nested Go module;
+   * `sibpanic`, S65's reproducer;
+   * a `[R5,R6]` test in `tagged`;
+   * S64's printed lines with the marker and a stack line (M1).
+2. Cases for every P2a row, red first on `9b49120`.
+3. Build:
+   * the command runner (`shutil.which`, its own process group, merged output, a timeout that kills the process tree);
+   * the command judgement (`forbid`, the timeout, the exit status, `want`);
+   * `forbid` for `packages` plants;
+   * the baselines of both runners with the `want` and `forbid` checks;
+   * `dir` (not a directory, no `go.mod`, nested modules);
+   * M1's panic rule;
+   * S66's tags.
+4. Self-plants for each row, caught alone.
+5. Runs: `check_rows --phase P2a`, the local self-test on 3.12 and 3.14, `--full` once per host as one single run each (sharding is P4's), G-cp, the gates on a scratch clone, the docs rows, and one `code-reviewer` pass.
+
+**Host assumptions** (the re-ground's list, unchanged):
+
+* the absolute `sys.executable`;
+* `PATHEXT` on Windows;
+* `kill_tree` for S27d;
+* UTF-8 output with `errors="replace"` and `\r\n` normalised;
+* the nested module offline;
+* S65's stderr framing.
+
+Two more:
+
+* S27d's command sleeps 30 s against a 2 s timeout;
+* S65's sibling writes at 2 s against the own test's 200 ms.
+
+### P2a pass 1 execution record (2026-12-01): built; stopped on the review's M1 finding
+
+**Red first.** On `9b49120`, every P2a case failed except S29. S29's `dir` was built in P1a, and S29's self-plant shows that the case sees it. S64, with its new printed lines, passes on both codes (`<scratch>/go-shared-0004-p2a/red1.txt`).
+
+**Runs on pass 1's code** (`<scratch>/go-shared-0004-p2a/pass1-plant.py`):
+
+* local, Python 3.14 (this Mac, `run-heavy`): `146 checks, 145 passed`. S26's mutant did not load: its plant text dropped a parenthesis. That was fixed, and the mutant now loads and fails S26 alone.
+* local, Python 3.12.15: exit 0, `took 248.2 s`, `278 case runs`, `146 checks, 146 passed`.
+* `--full`, `--need linux --race`, the Linux machine: exit 0, `took 1826.2 s`, `5402 case runs`, `146 checks, 146 passed`.
+* G-rows `--phase P2a`: exit 0, `122 rows in the tables, 122 in the map, 74 case rows up to P2a checked, 0 failed`.
+* The `--full` runs on Windows and this Mac, and G-cp, were cancelled through `run-heavy --cancel` once the review stopped the pass. Pass 2 changes the code they would have measured.
+* Three checks have no self-plant of their own: the `is_dir` refusal, the forbid check at the baseline, and the `packages` runner's forbid. Each, removed on a scratch copy (`<scratch>/go-shared-plant/p2a/unplanted_mutants.py`), fails its case: S28 (`not a directory: exit 2 … baseline fails`), S27b (`forbid, command: exit 1`) and S27c (`packages: exit 0`).
+
+**The review** (`code-reviewer`, one pass): FIX REQUIRED. It found no blocker and no new false `CAUGHT`.
+
+* **Important 1 (M1; needs a ruling).** M1's premise, that a real test panic always carries the marker and a stack, is false. Five real-panic shapes in S61's shape now judge `FAIL`; all were `CAUGHT` on `9b49120`:
+  * a panic message with a newline (the marker is on the continuation line);
+  * `runtime.Goexit()` (`panic: test executed panic(nil) or runtime.Goexit`, no marker);
+  * `GOTRACEBACK=system` or `crash` (`goroutine N gp=… m=… [running]:`);
+  * `runtime.LockOSThread` (`[running, locked to thread]:`);
+  * `GOTRACEBACK=none` (no stack).
+
+  L forbids this beyond L1 to L3.
+* **Important 2 (docs, in-row):** `docs/architecture.md` states M1 backwards.
+* **Important 3 (S27d, in-row):** the case does not show that the process tree is killed. It needs a grandchild, and pids checked as S44 does.
+* **Important 4 (out of the rows; needs a ruling):** on Windows, `shutil.which` looks for a bare name in the tool's own working directory, the live tree, not in `dir`.
+* **Minors:**
+  * TAG_RE's list items are not checked as row ids, so `[1,2]` is now a tag (in-row: S66 says "each a row id");
+  * the three unplanted checks above (shown);
+  * S26's plant swap needs its PLAN record, and S26b's plant text in M2 needs correcting;
+  * command baselines run one after another in one base tree, so later baselines see earlier outputs but the plants do not (out of the rows; needs a ruling);
+  * the docstring's amendment range and exit-2 list, and an architecture.md sentence that does not parse.
+
+**Plant swap, recorded (A10):** S26's plant is "the CAUGHT line taken from the first output line, not the line holding `want`". The row's "exit-status check removed" fails S27, not S26.
+
+**Pass count:** P2a pass 1 of 3, stopped for the owner on Important 1, Important 4 and the baseline minor. The in-row fixes wait for pass 2.
+
+### P2a deviation entry (2026-12-01): pass 2, the review's rulings
+
+The owner's three rulings, exact, are in the MADR's Amendment N: the panic rule widened (N2, with L4), bare command names looked up in `dir` first (S67, amending A6), and each baseline run in its own clone (S68). Rows S67 (the `dir` lookup) and S68 (baselines in clones) are added, and S61 gains the four panic shapes as inputs, with one self-plant per N2 branch (N3, rewritten before any code: as rows of their own, S61's plant would fail them all). G-st's N for P2a becomes 64 + 12 = 76. The review's in-row findings are N4. Steps: fixtures `realpanic` (S61's inputs, modes `newline`, `goexit`, `system`, `locked`), `pyproj/run_tests` and `run_tests.cmd` (written at fixture time with this interpreter's path; `run_tests` executable on POSIX), `test_cold` in `pyproj`; cases S61's new inputs, S67 and S68 red first on pass 1's code; then N2, S67's lookup, S68's clones and N4; then local 3.12 and 3.14, `--full` on all three hosts, G-cp, G-rows, gates, docs rows and a delta review. Host assumptions added: S61's system and locked inputs rely on `debug.SetTraceback("system")` and `runtime.LockOSThread()` shaping the header as probed (N1); S67 relies on POSIX honouring the executable bit and Windows' `PATHEXT` holding `.CMD`; S68's command writes into its own `dir`.
+
+### P2a pass 2 (2026-12-01): the Windows `--full` run reported hung, cancelled
+
+**Cancellation.** The coordinator reported pass 2's Windows `--full` run (ticket `…-23e7`) as hung after 10,756 s, with the process nearly idle and no children. The ticket and the two queued probe tickets (`…-7984`, `…-4462`) were cancelled through `run-on-host` (`run-heavy --cancel`, exit 0 each). The self-test process outlived its cancelled ticket and was ended with `taskkill /T /F`. The laptop's queue then held only other streams' tickets. The self-test's leftover temp directories on the laptop were removed with `<scratch>/go-shared-plant/p2a/clean_laptop_tmp.py`:
+
+* every `pl-st-*` directory;
+* every `pl-*` directory that holds the fixture module;
+* the emptied work directories that timed-out `setup` cases left holding `setup.log`.
+
+**Diagnosis: it was not hung; it was slow.** The run's scratch directory numbers each case's directories in order (`Context.scratch`). It grew steadily from 12:53 until the kill:
+
+* about 760 new entries every ten minutes;
+* 13,832 entries in all;
+* the last ones written at 15:53:52.
+
+The streamed output had reached the self-plants after S29 (S67 and S68 remained). So every case was ending; none was waiting without end.
+
+**Cause of the length.** P2a's command cases add Python start-ups, S27d's 2 s timeout, S27d's 30 s under its own plant, S61's four new inputs and S68's clones to every mutant's pass. This Mac's `--full` went from 1,712 s (P1b) to 4,306 s (pass 2), 2.5 times as long. Scaling the Windows laptop's 4,908 s by that factor gives about 12,300 s, which matches the 10,756 s already spent at S67.
+
+**Effect.** The single-job Windows `--full` now runs about three and a half hours, holding the laptop's queue for that time. J4's shards would split it, but they are P4's. This is a scheduling problem, not a defect in a row. No Windows `--full` runs until the owner decides.
+
+### P2a deviation entry (2026-12-01): pass 3, the shards
+
+The coordinator's correction, recorded: the "hung" call on pass 2's Windows `--full` run was wrong; it was slow, as the steady growth of its scratch directory showed, and the cancellation cost about 3 hours of runtime. The owner's ruling, exact, and the move of S63 and J4 from P4 to P2a are the MADR's Amendment O, with the shard counts recomputed: Windows 13, macOS 3, Linux 2. Steps: `--shard i/n` and `shard_plants` as J4 specifies; S63's case (the stub table, the real table's union and disjointness for n = 1 to 9, the refusals under S49's marker) and plant, red first; then local 3.12 and 3.14; `--full` as shards: Linux 2 and this Mac 3 through their queues, Windows 13 one at a time; the two one-off Windows probes; G-cp, G-rows over each host's shard outputs, the gates and a delta review of the shard code. G-st's N for P2a becomes 64 + 13 = 77.
+
+### P2a pass 3 execution record (2026-12-01): built, every host green
+
+**Code.**
+
+* `--self-test --full --shard I/N`, with `shard_plants` and `parse_shard`, as J4 specifies.
+* Case S63 checks a stub table, the real table's union and disjointness for n = 1 to 9, and four refusals under S49's marker. Its plant is `k % n == 0`.
+* Red first: S63 raised `AttributeError` on pass 2's code. Its mutant fails S63 alone; S24, S45 and S49 hold.
+
+**Runs, on the final code** (`<scratch>/go-shared-0004-p2a/pass3-plant.py`, byte-identical to `scripts/plant.py`):
+
+| Run | Host | Result |
+| :--- | :--- | :--- |
+| local, Python 3.14 | this Mac | exit 0, `took 334.8 s`, `156 checks, 156 passed` |
+| local, Python 3.12.15 | this Mac | exit 0, `took 327.3 s`, `156 checks, 156 passed` |
+| `--full`, shards 1/2 and 2/2 | the Linux machine | 117 and 115 checks, all passed; 1,130.3 s and 1,054.6 s |
+| `--full`, shards 1/3 to 3/3 | this Mac | 103, 103 and 102 checks, all passed; 1,485.7, 1,493.2 and 1,397.2 s |
+| `--full`, shards 1/13 to 13/13, queued one at a time | the Windows laptop | every shard exit 0, 0 `FAIL` lines; 14,546.3 s and 5,880 case runs in all |
+| G-rows `--phase P2a`, each host's shard outputs merged | all three | exit 0, `77 case rows up to P2a checked, 0 failed`; 81 self-plant lines on each host, each plant once |
+| G-cp (S11's break) | this Mac | exit 1; among the cases only `FAIL case S11`. S66's plant shares S11's anchor, so it reports `anchor found 0 times` too. |
+
+**The two one-off Windows probes** (a scratch copy each, `<scratch>/go-shared-plant/p2a/win_mutants.py`):
+
+* **`taskkill` without `/T`:** `FAIL case S44: setup's child … survived the timeout` and `FAIL case S27d: … still alive [27196]`; S67 held. The Windows tree kill is seen to fail by both cases, as N6's note records.
+* **Relative `PATH` entries searched again:** `FAIL case S67: from the tool's working directory: exit 2; … '.\run_here.CMD' is not recognized …`. S67's second input is red on Windows.
+
+**Clean-up.** The surviving sleeper from the first probe was ended. The probes' temp directories on the laptop, and two old self-test leftovers on this Mac, were removed. The laptop's queue is empty.
+
+**Review.** The delta review of the shard code returned PASS WITH NOTES. Its findings are fixed in the records:
+
+* O2 counted cases as plants: 81 plants against 77 cases. The note under O2 recounts the CI counts as 14, 4 and 2. P2a's own runs, at 13 and 3, cover every plant once whatever `n` is.
+* J4 carries dated notes: built in P2a, and argparse's own refusals print no shard line.
+* `docs/architecture.md`'s `--self-test` sentence now says it takes only `--full`, `--budget` and `--shard`, and refuses a plants file.
+
+**Gates** on a scratch clone (`gates3`): records, markdownlint (5 files), disclosure and redact, each exit 0, each plant caught.
+
+**Docs rows:**
+
+* `docs/architecture.md`: the shards, how they are assigned and refused, and the corrected `--self-test` sentence;
+* the `plant.py` docstring: the usage line and `--full --shard`.
+
+**Pass count:** P2a pass 3 of 3, finished.

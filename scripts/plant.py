@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Run a record's plants: each one change on a scratch clone of a repository, never its working tree.
 
-Decided by docs/decisions/0004-MADR-house-the-plant-tool.md (D1 to D12, Amendments A to K), built in phases by
+Decided by docs/decisions/0004-MADR-house-the-plant-tool.md (D1 to D12, Amendments A to N), built in phases by
 docs/decisions/0004-PLAN-house-the-plant-tool.md. Derived from three copies, read 2026-11-29: gobble-cli's
 record-0076 P1 draft scripts/plant.py (its judgement and self-test), go-llmprovider-sdk tools/plant.py and
 tools/_common.py (the scratch clone, the command runner, old_file and new_file), and acp-go-sdk2 tools/plants.py
@@ -10,7 +10,7 @@ tools/_common.py (the scratch clone, the command runner, old_file and new_file),
 Usage:
   python3 <go-shared>/scripts/plant.py [--repo DIR] PLANTS.json [--only NAME] [--keep] [--setup-timeout SECONDS]
                                       [--run-on-host PATH]
-  python3 <go-shared>/scripts/plant.py --self-test [--full] [--budget SECONDS]
+  python3 <go-shared>/scripts/plant.py --self-test [--full [--shard I/N]] [--budget SECONDS]
 
 The plants file is a JSON object (0004-MADR D3, A3):
 
@@ -24,23 +24,28 @@ git does not ignore, deletions) and committed there with `git commit-tree`, so n
 never touched; it stages with core.autocrlf=input, and a tracked file that matches .gitignore is force-added.
 `setup` runs in the base, killed with its process group past --setup-timeout (default 600 s), and what it writes
 is committed there with `git add -A --force`. Each plant gets its own `git -c core.autocrlf=false clone --shared`
-of the base; an edit or a dir that resolves outside the clone is refused. Before any plant, each distinct `go test` the file names runs
-once on the base; a red baseline stops the run.
+of the base; an edit or a dir that resolves outside the clone is refused, and a dir that is not a directory stops
+the run. Before any plant, each distinct `go test` or command the file names runs once, in its own clone of the
+base; a red
+baseline stops the run, and so does a want or forbid text already in its unplanted output.
 
 A plant is caught when at least one test failed, every failure is the row's (tagged [<row>], or, untagged and
 without require_tags, in the plant's own test), the own test is among the failures, and want, when given, is in
-the own test's failure lines (0004-MADR D7, A7). Built so far (0004-PLAN P1a, P1b): the plants file, --repo, the
-base, setup, the baseline, per-plant clones, removal, the revision line and the judgement. Command plants arrive
-in P2a, race and host plants in P2b.
+the own test's failure lines (0004-MADR D7, A7); a tag may list several rows, [S1,S1s,W8] (S66). A command plant
+is caught when it exits non-zero with want in its output; a forbid text fails either kind. Built so far (0004-PLAN
+P1a, P1b, P2a): the plants file, --repo, the base, setup, the baselines, per-plant clones, removal, the revision
+line, the judgement, command plants, dir and forbid. Race and host plants arrive in P2b.
 
 Output: the first line is `plant.py: go-shared <rev>` (`git describe --always --dirty` of this script's
 checkout, or `unversioned`), then one line per plant, then `plants: N run, C caught, F not caught`.
 
 Exit status: 0 when every plant is caught; 1 when any is not, or setup timed out; 2 on bad usage (--full or --budget
 without --self-test, and --self-test with any other flag or a plants file, included), a refused plants file, a --repo that is not the top of a git work tree, git that
-cannot be run or fails while building the base, a failing setup, a red baseline, a base that cannot be removed, or
-a Python older than 3.12. --self-test exits 0 when every check holds and 1 when one does not. It runs each self-plant
-against its own case and its declared neighbours; --full, which CI runs, runs it against every case.
+cannot be run or fails while building the base, a failing setup, a dir that is not a directory, a red baseline
+(a command whose executable is not found included), a want or forbid text already in a baseline's output, a
+base that cannot be removed, or a Python older than 3.12. --self-test exits 0 when every check holds and 1 when one does not. It runs each self-plant
+against its own case and its declared neighbours; --full runs it against every case, and --full --shard I/N runs
+every case clean, then only the self-plants with index k % N == I - 1.
 """
 
 from __future__ import annotations
@@ -79,7 +84,11 @@ HOSTS = ("linux", "darwin", "windows")
 ROW_RE = re.compile(r"^[A-Za-z][A-Za-z0-9-]*$")
 GO_DURATION_RE = re.compile(r"^\d+(\.\d+)?(ns|us|ms|s|m|h)$")
 FAILURE_RE = re.compile(r"^\s+[^\s:]+\.go:\d+: (?P<msg>.*)$")
-TAG_RE = re.compile(r"^\[(?P<row>[A-Za-z0-9-]+)\]")
+# A row tag: one row id, or several, [S1,S1s,W8] (0004-MADR S66, N4)
+TAG_RE = re.compile(r"^\[(?P<rows>[A-Za-z][A-Za-z0-9-]*(?:,[A-Za-z][A-Za-z0-9-]*)*)\]")
+# A panic's stack header, with GOTRACEBACK=system's fields and a locked thread (0004-MADR M1, N2)
+GOROUTINE_RE = re.compile(r"^goroutine \d+ (?:gp=\S+ m=\S+(?: mp=\S+)? )?\[running[\],]")
+GOEXIT_LINE = "panic: test executed panic(nil) or runtime.Goexit"  # testing's own message (N2)
 RUNNING_RE = re.compile(r"^\s+(?P<name>\S+) \(")
 TIMEOUT_RE = re.compile(r"panic: test timed out after \S+")
 FAIL_LINE_RE = re.compile(r"^\s*--- FAIL: (?P<name>\S+) \(")  # a test's own result line
@@ -551,7 +560,99 @@ def go_command(plant: Plant) -> tuple[list[str], dict[str, str]]:
     return argv, {"GOWORK": "off"}
 
 
+def resolve_executable(name: str, cwd: Path) -> str | None:
+    """The command's executable as shutil.which finds it (PATHEXT on Windows): a name with a directory part taken
+    relative to cwd; a bare name looked up in cwd, the plant's dir, first, then in each PATH directory, never in this
+    tool's own working directory; None when it is not found (0004-MADR A6, N3 S67, M2 S26b)."""
+    if os.path.dirname(name):
+        return shutil.which(str(cwd / name))
+    on_path = [f for f in os.environ.get("PATH", os.defpath).split(os.pathsep) if os.path.isabs(f)]
+    for folder in [str(cwd), *on_path]:  # a relative PATH entry would name this tool's own directory (N6)
+        found = shutil.which(str(Path(folder) / name))
+        if found:
+            return found
+    return None
+
+
+def run_command(argv: list[str], cwd: Path, timeout: float) -> tuple[int | None, str, str | None]:
+    """Run a command plant's argument list in cwd, never through a shell, in a process group of its own, stdout and
+    stderr merged and decoded as UTF-8 with \r\n made \n: (exit, output, why). why is "cannot run <name>: not found"
+    or "timed out after <N> s" (the process tree killed, exit None), else None (0004-MADR A3, A6, S26b, S27d)."""
+    exe = resolve_executable(argv[0], cwd)
+    if exe is None:
+        return None, "", f"cannot run {argv[0]}: not found"
+    group = ({"creationflags": subprocess.CREATE_NEW_PROCESS_GROUP} if os.name == "nt"
+             else {"start_new_session": True})
+    with tempfile.TemporaryFile() as log:
+        try:
+            proc = subprocess.Popen([exe, *argv[1:]], cwd=cwd, stdout=log, stderr=subprocess.STDOUT,
+                                    stdin=subprocess.DEVNULL, **group)
+        except OSError as exc:
+            return None, "", f"cannot run {argv[0]}: {exc.strerror or exc}"
+        why = None
+        try:
+            rc: int | None = proc.wait(timeout=timeout)
+        except subprocess.TimeoutExpired:
+            kill_tree(proc)
+            rc, why = None, f"timed out after {timeout:g} s"
+        log.seek(0)
+        text = log.read().decode("utf-8", errors="replace").replace("\r\n", "\n")
+    return rc, text, why
+
+
+def command_text(plant: Plant) -> str:
+    return " ".join(plant.command or [])
+
+
+def judge_command(plant: Plant, rc: int | None, out: str, why: str | None) -> tuple[bool, str]:
+    """A command plant's verdict (0004-MADR D7, A7): a forbid text, then the run's own failure, then the exit
+    status, then want; CAUGHT with the first line holding want."""
+    hit = next((text for text in plant.forbid if text in out), None)
+    if hit is not None:
+        return False, f"forbidden text {hit!r} in the output"
+    if why:
+        return False, why
+    if rc == 0:
+        return False, "nothing failed"
+    if plant.want not in out:
+        return False, f"want {plant.want!r} not in the output"
+    return True, next((ln.strip() for ln in out.splitlines() if plant.want in ln), first_line(out))[:240]
+
+
+def go_text(out: str, err: str) -> str:
+    """A go test -json run's text: every output event's Output, then stderr, for want and forbid."""
+    texts = [str(ev.get("Output", "")) for ev in read_events(out) if ev.get("Action") in ("output", "build-output")]
+    return "".join(texts) + err
+
+
+def no_go_mod(base: Path, plant: Plant) -> bool:
+    """A packages plant whose dir holds no go.mod (0004-MADR S28)."""
+    return plant.packages is not None and not (base / plant.dir / "go.mod").is_file()
+
+
+def check_dirs(base: Path, plants: list[Plant]) -> None:
+    """Every plant's dir is inside the repository and a directory, once the base and setup are ready (0004-MADR M2,
+    S28): else exit 2, before any baseline or plant runs."""
+    for plant in plants:
+        if not inside(base, plant.dir):
+            raise ToolError(f"plant {plant.name}: dir {plant.dir} resolves outside the repository")
+        if not (base / plant.dir).is_dir():
+            raise ToolError(f"dir {plant.dir} is not a directory (plant {plant.name})")
+
+
+def unplanted_checks(plant: Plant, text: str, command: str) -> None:
+    """A want (a command plant's) or a forbid text already in the unplanted output stops the run (0004-MADR A5, M2,
+    S27b): such a plant could never be judged."""
+    if plant.command is not None and plant.want in text:
+        raise ToolError(f"want {plant.want!r} already in the unplanted output of {command}")
+    hit = next((t for t in plant.forbid if t in text), None)
+    if hit is not None:
+        raise ToolError(f"forbid {hit!r} already in the unplanted output of {command}")
+
+
 def baseline_key(plant: Plant) -> tuple:
+    if plant.command is not None:
+        return ("command", tuple(plant.command), plant.dir, plant.timeout)
     return ("go", tuple(plant.packages or ()), plant.dir, plant.race, plant.host, plant.timeout)
 
 
@@ -576,35 +677,65 @@ def first_failure(out: str, err: str, rc: int) -> str:
 
 
 def unbuilt(plant: Plant) -> str | None:
-    if plant.command is not None:
-        return "command plants are built in 0004-PLAN P2a"
     if plant.race or plant.host:
         return "race and host plants are built in 0004-PLAN P2b"
     return None
 
 
 def run_baselines(base: Path, plants: list[Plant], report: Report) -> None:
-    seen: set[tuple] = set()
+    """Each distinct command once on the base (0004-MADR D5, A5): a red one stops the run, and so does a plant's want
+    or forbid text already in its key's unplanted output (M2, S27b)."""
+    texts: dict[tuple, tuple[str, str]] = {}
     for plant in plants:
-        if unbuilt(plant):
+        if unbuilt(plant) or no_go_mod(base, plant):
             continue
         key = baseline_key(plant)
-        if key in seen:
-            continue
-        seen.add(key)
-        if not inside(base, plant.dir):
-            raise ToolError(f"plant {plant.name}: dir {plant.dir} resolves outside the repository")
-        argv, env = go_command(plant)
-        base_rc, base_out, base_err = run_go(argv, base / plant.dir, env)
-        report.baselines.append(key)
-        if base_rc != 0:
-            raise ToolError(f"baseline fails: {' '.join(argv)} in {plant.dir}: "
-                            f"{first_failure(base_out, base_err, base_rc)}")
+        if key not in texts:
+            report.baselines.append(key)
+            texts[key] = baseline_in_clone(base, plant)
+        unplanted_checks(plant, *texts[key])
+
+
+def run_baseline(root: Path, plant: Plant) -> tuple[str, str]:
+    """Run plant's command, unplanted, in root / dir: (its output, its command line), or exit 2 when it fails."""
+    if plant.command is not None:
+        command = command_text(plant)
+        base_rc, text, why = run_command(plant.command, root / plant.dir, float(plant.timeout))
+        if why or base_rc != 0:
+            raise ToolError(f"baseline fails: {command}: {why or first_line(text) or f'exit {base_rc}'}")
+        return text, command
+    argv, env = go_command(plant)
+    command = " ".join(argv)
+    base_rc, base_out, base_err = run_go(argv, root / plant.dir, env)
+    if base_rc != 0:
+        raise ToolError(f"baseline fails: {command} in {plant.dir}: {first_failure(base_out, base_err, base_rc)}")
+    return go_text(base_out, base_err), command
+
+
+def baseline_in_clone(base: Path, plant: Plant) -> tuple[str, str]:
+    """A baseline run in a clone of its own, as a plant is, so what one baseline writes reaches no other
+    (0004-MADR N3, S68)."""
+    dest = Path(tempfile.mkdtemp(prefix=TEMP_PREFIX))
+    try:
+        try:
+            make_clone(base, dest / "c")
+        except (subprocess.CalledProcessError, OSError) as exc:  # baseline clone
+            detail = first_line(getattr(exc, "stderr", None)) or str(exc)
+            raise ToolError(f"cannot make a baseline's clone: {detail}") from None
+        return run_baseline(dest / "c", plant)
+    finally:
+        removal = remove_quietly(dest)
+        if removal:
+            print(f"plant.py: cannot remove a baseline's clone {dest}: {removal}", file=sys.stderr)
+
+
+def make_clone(base: Path, dest: Path) -> None:
+    git(["-c", "core.autocrlf=false", "clone", "--quiet", "--shared", "--branch", BASE_BRANCH, str(base),
+         str(dest)], cwd=base.parent)
 
 
 def make_plant_clone(base: Path, dest: Path) -> None:
-    git(["-c", "core.autocrlf=false", "clone", "--quiet", "--shared", "--branch", BASE_BRANCH, str(base),
-         str(dest)], cwd=base.parent)
+    make_clone(base, dest)
 
 
 def apply(clone: Path, plant: Plant) -> str | None:
@@ -632,7 +763,7 @@ class Failure:
     test: str  # "<package> <test>", or "<package>" for a failure outside any test
     name: str  # the test's name, "" outside any test
     line: str
-    tag: str | None
+    tag: str | None  # the tag's row list as written, "S1" or "S1,S1s,W8"
     package_level: bool = False
     printed: bool = False  # from a file.go:N: line
 
@@ -671,7 +802,7 @@ def printed_failures(pkg: str, test: str, lines: list[str]) -> list[Failure]:
     found: list[Failure] = []
     for shown, msg in msgs:
         tag = TAG_RE.match(msg)
-        found.append(Failure(f"{pkg} {test}", test, shown, tag.group("row") if tag else None, printed=True))
+        found.append(Failure(f"{pkg} {test}", test, shown, tag.group("rows") if tag else None, printed=True))
     return found
 
 
@@ -690,6 +821,9 @@ def failures_of(events: list[dict]) -> list[Failure]:
     panic_at: dict[tuple[str, str], int] = {}  # each test's last panic: line, by event position
     moved: dict[str, int] = {}  # each package's last run or cont event, by position
     fail_at: dict[tuple[str, str], int] = {}  # each test's last --- FAIL: line, by position
+    marked: dict[tuple[str, str], bool] = {}  # whether each test's last panic: line carries testing's marks
+    continuing: set[tuple[str, str]] = set()  # tests whose panic: line may still have continuation lines
+    stack_at: dict[tuple[str, str], int] = {}  # each test's last goroutine N [running]: line, by position
     ended: set[tuple[str, str]] = set()
     failed_pkgs: list[str] = []
     for n, ev in enumerate(events):
@@ -701,6 +835,15 @@ def failures_of(events: list[dict]) -> list[Failure]:
             pkg_output.setdefault(pkg, []).append(line)
             if test and line.startswith("panic:"):
                 panic_at[(pkg, test)] = n
+                marked[(pkg, test)] = "[recovered" in line or line == GOEXIT_LINE
+                continuing.add((pkg, test))
+            elif (pkg, test) in continuing and line.startswith("\t"):  # a panic message's later lines
+                if "[recovered" in line:
+                    marked[(pkg, test)] = True
+            else:
+                continuing.discard((pkg, test))
+            if test and GOROUTINE_RE.match(line):
+                stack_at[(pkg, test)] = n
             if (result := FAIL_LINE_RE.match(line)):
                 fail_at[(pkg, result.group("name"))] = n  # the last: a printed copy may come earlier
         elif action in ("run", "pause", "cont") and test:
@@ -720,9 +863,11 @@ def failures_of(events: list[dict]) -> list[Failure]:
             failed_pkgs.append(pkg)
     def real_panic(p: str, t: str) -> bool:
         """Whether test t's panic: line ended the binary: it follows t's last --- FAIL: line, which testing prints
-        before it panics again, and no test started or continued after it (0004-MADR J2, K2, K5)."""
+        before it panics again; no test started or continued after it; and it carries testing's [recovered marker
+        with a goroutine stack after it (0004-MADR J2, K2, K5, M1)."""
         at = panic_at.get((p, t), -1)
-        return at > fail_at.get((p, t), at) and at > moved.get(p, -1)
+        testing_marks = marked.get((p, t), False) and stack_at.get((p, t), -1) > at
+        return at > fail_at.get((p, t), at) and at > moved.get(p, -1) and testing_marks
 
     found: list[Failure] = []
     for pkg, test in failed_tests:
@@ -767,7 +912,7 @@ def judge(plant: Plant, failures: list[Failure], require_tags: bool) -> tuple[bo
         if f.package_level:
             return False, f.line
         if f.tag is not None:
-            if f.tag != plant.row:
+            if plant.row not in f.tag.split(","):
                 return False, f"a failure names another row, [{f.tag}]: {f.test}: {f.line}"
             continue
         if require_tags:
@@ -796,8 +941,15 @@ def run_in_clone(base: Path, plant: Plant, clone: Path, tag: str, require_tags: 
         return f"FAIL {tag}: {problem}"
     if not inside(clone, plant.dir):
         return f"FAIL {tag}: {plant.dir} resolves outside the clone"
+    if plant.command is not None:
+        rc, text, why = run_command(plant.command, clone / plant.dir, float(plant.timeout))
+        caught, detail = judge_command(plant, rc, text, why)
+        return f"{'CAUGHT' if caught else 'FAIL'} {tag}: {detail}"
     argv, env = go_command(plant)
     rc, out, err = run_go(argv, clone / plant.dir, env)
+    hit = next((t for t in plant.forbid if t in go_text(out, err)), None)
+    if hit is not None:  # forbid, over the whole output, before anything else (0004-MADR A7, S27c)
+        return f"FAIL {tag}: forbidden text {hit!r} in the output"
     failures = failures_of(read_events(out))
     if rc != 0 and not failures:
         detail = first_line(err) or first_line(out) or f"exit {rc}"
@@ -812,6 +964,8 @@ def run_plant(base: Path, plant: Plant, keep: bool, require_tags: bool = False) 
     why = unbuilt(plant)
     if why:
         return f"FAIL {tag}: {why}"
+    if no_go_mod(base, plant):
+        return f"FAIL {tag}: no go.mod in {plant.dir}"
     dest = Path(tempfile.mkdtemp(prefix=TEMP_PREFIX))
     clone = dest / "c"
     removal = None
@@ -832,6 +986,7 @@ def execute(repo: Path, spec: Spec, plants: list[Plant], keep: bool, setup_timeo
     base_removal = None
     try:
         base = build_base(repo, work, spec, setup_timeout)
+        check_dirs(base, plants)
         run_baselines(base, plants, report)
         for plant in plants:
             line = run_plant(base, plant, keep, spec.require_tags)
@@ -868,7 +1023,16 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--full", action="store_true",
                     help="with --self-test: run every case under every self-plant (CI), not own case and neighbours")
     ap.add_argument("--budget", type=float, help="with --self-test: fail when it takes longer, in seconds")
+    ap.add_argument("--shard", metavar="I/N", help="with --self-test --full: run the clean cases, then the "
+                    "self-plants k with k %% N == I - 1 (0004-MADR J4)")
     args = ap.parse_args(argv)
+    shard = None
+    if args.shard is not None:
+        print(f"self-test: shard {args.shard}", flush=True)  # every shard run, refused or not
+        shard = parse_shard(args.shard)
+        if not (args.self_test and args.full) or shard is None:
+            print("plant.py: --shard I/N goes with --self-test --full, with 1 <= I <= N", file=sys.stderr)
+            return 2
     if not args.self_test and (args.full or args.budget is not None):
         print("plant.py: --full and --budget go with --self-test", file=sys.stderr)
         return 2
@@ -877,7 +1041,7 @@ def main(argv: list[str] | None = None) -> int:
         print("plant.py: --self-test takes only --full and --budget", file=sys.stderr)
         return 2
     if args.self_test:
-        return self_test(args.budget, args.full)
+        return self_test(args.budget, args.full, shard)
     print(f"plant.py: go-shared {revision()}")
     if not args.plants:
         ap.print_usage(sys.stderr)
@@ -942,7 +1106,8 @@ FIXTURE_FILES.update({
                          "// Add returns a plus b.\nfunc Add(a, b int) int { return a + b }\n\n"
                          "// Frames returns the frames a session sends, its announcement first.\n"
                          "func Frames() []string { return []string{\"announce\", \"update\"} }\n\n"
-                         "// Mode names the fixture's mode.\nfunc Mode() string { return \"calm\" }\n"),
+                         "// Mode names the fixture's mode.\nfunc Mode() string { return \"calm\" }\n\n"
+                         "// Level is the fixture's level.\nfunc Level() int { return 1 }\n"),
     "tagged/tagged_test.go": ("package tagged\n\nimport \"testing\"\n\n"
                               "// checkWire is the fixture's wire check: tests run it, and its failure names R57.\n"
                               "func checkWire(t *testing.T, frames []string) {\n\tt.Helper()\n"
@@ -954,7 +1119,9 @@ FIXTURE_FILES.update({
                               "\t\tif got := len(Frames()); got != 2 {\n\t\t\tt.Errorf(\"[R3] %d frames, want 2\", got)\n\t\t}\n"
                               "\t\tcheckWire(t, Frames())\n\t})\n}\n\n"
                               "func TestMode_0004(t *testing.T) {\n\tt.Logf(\"mode is %s\", Mode())\n"
-                              "\tif Mode() != \"calm\" {\n\t\tt.Errorf(\"[R4] mode %q, want calm\", Mode())\n\t}\n}\n"),
+                              "\tif Mode() != \"calm\" {\n\t\tt.Errorf(\"[R4] mode %q, want calm\", Mode())\n\t}\n}\n\n"
+                              "func TestMulti_0004(t *testing.T) {\n\tif Level() != 1 {\n"
+                              "\t\tt.Errorf(\"[R5,R6] level %d, want 1\", Level())\n\t}\n}\n"),
     "slow/slow.go": "// Package slow holds a test that hangs when planted.\npackage slow\n\n"
                     "// Wait is how long a test hangs, in seconds.\nfunc Wait() int { return 0 }\n",
     "slow/slow_test.go": ("package slow\n\nimport (\n\t\"testing\"\n\t\"time\"\n)\n\n"
@@ -1029,7 +1196,8 @@ FIXTURE_FILES.update({
                                "// is fake-par with TestOnePar printing its own --- FAIL: text first.\n"
                                "func Mode() string { return \"\" }\n"),
     "fakepanic/fakepanic_test.go": ("package fakepanic\n\nimport (\n\t\"fmt\"\n\t\"os\"\n\t\"testing\"\n\t\"time\"\n)\n\n"
-                                    "const line = \"panic: a child process's output, not a panic\"\n\n"
+                                    "const line = \"panic: a re-executed child's panic [recovered, repanicked]\\n\\n"
+                                    "goroutine 1 [running]:\"\n\n"
                                     "func TestOne_0004(t *testing.T) {\n\tif Mode() == \"fake-exit\" {\n"
                                     "\t\tfmt.Println(line)\n\t\tt.Errorf(\"[S64] the first test failed\")\n\t}\n}\n\n"
                                     "func TestTwo_0004(t *testing.T) {\n\tif Mode() == \"fake-exit\" {\n"
@@ -1046,6 +1214,62 @@ FIXTURE_FILES.update({
                                     "\t\tfmt.Println(line)\n\t\tt.Errorf(\"[S64] the parallel test failed\")\n\t}\n}\n\n"
                                     "func TestTwoPar_0004(t *testing.T) {\n\tt.Parallel()\n\tif parallelMode() {\n"
                                     "\t\ttime.Sleep(2 * time.Second)\n\t\tos.Exit(1)\n\t}\n}\n"),
+})
+# P2a's fixture packages (0004-MADR M): a Python unittest project for command plants (pyproj), a nested Go
+# module (nested), and S65's reproducer (sibpanic).
+FIXTURE_FILES.update({
+    "pyproj/calc.py": ("\"\"\"The command plants' fixture: what the tests call.\"\"\"\n\n\n"
+                       "def add(a, b):\n    return a + b\n\n\n"
+                       "def wait():\n    return 0\n"),
+    "pyproj/test_calc.py": ("import os\nimport subprocess\nimport sys\nimport time\nimport unittest\n\n"
+                            "import calc\n\n\n"
+                            "class CalcTest(unittest.TestCase):\n"
+                            "    def test_add(self):\n"
+                            "        self.assertEqual(calc.add(2, 3), 5, \"[S26] add(2, 3) is wrong\")\n\n"
+                            "    def test_wait(self):\n        seconds = calc.wait()\n        if seconds:\n"
+                            "            child = subprocess.Popen([sys.executable, \"-c\", \"import time; time.sleep(60)\"])\n"
+                            "            pids = os.environ.get(\"PLANT_S27D_PIDS\")\n            if pids:\n"
+                            "                with open(pids, \"w\") as fh:\n"
+                            "                    fh.write(f\"{os.getpid()} {child.pid}\")\n"
+                            "        time.sleep(seconds)\n\n"
+                            "    def test_cold(self):\n"
+                            "        self.assertFalse(os.path.exists(\"warm.txt\"), "
+                            "\"[S68] a baseline's file reached another baseline\")\n"),
+    "nested/go.mod": "module example.com/nested\n\ngo 1.22\n",
+    "nested/n.go": "// Package nested is a module inside the fixture's module.\npackage nested\n\n"
+                   "// Twice returns 2n.\nfunc Twice(n int) int { return 2 * n }\n",
+    "nested/n_test.go": ("package nested\n\nimport \"testing\"\n\n"
+                         "func TestTwice_0004(t *testing.T) {\n\tif got := Twice(2); got != 4 {\n"
+                         "\t\tt.Errorf(\"[S29] Twice(2) = %d, want 4\", got)\n\t}\n}\n"),
+    "sibpanic/sibpanic.go": ("// Package sibpanic holds S65's reproducer: a running sibling writes a panic: line, then\n"
+                             "// exits.\npackage sibpanic\n\n"
+                             "// Mode selects what the tests do: \"\" passes, and \"sibling\" fails TestMisA, then has\n"
+                             "// TestMisB write a panic: line to stderr and call os.Exit(1).\n"
+                             "func Mode() string { return \"\" }\n"),
+    "sibpanic/sibpanic_test.go": ("package sibpanic\n\nimport (\n\t\"fmt\"\n\t\"os\"\n\t\"testing\"\n\t\"time\"\n)\n\n"
+                                  "func TestMisA_0004(t *testing.T) {\n\tt.Parallel()\n\tif Mode() == \"sibling\" {\n"
+                                  "\t\ttime.Sleep(200 * time.Millisecond)\n"
+                                  "\t\tt.Errorf(\"[S65] the own test failed\")\n\t}\n}\n\n"
+                                  "func TestMisB_0004(t *testing.T) {\n\tt.Parallel()\n\tif Mode() == \"sibling\" {\n"
+                                  "\t\ttime.Sleep(2 * time.Second)\n"
+                                  "\t\tfmt.Fprintln(os.Stderr, \"panic: a child process crashed\")\n"
+                                  "\t\tos.Exit(1)\n\t}\n}\n"),
+    "realpanic/realpanic.go": ("// Package realpanic holds real panics of other shapes, in S61's form (0004-MADR N).\n"
+                               "package realpanic\n\n"
+                               "// Mode selects the own test's panic: \"\" passes; \"newline\", \"goexit\", \"system\" and\n"
+                               "// \"locked\" fail it, then end it as named, while TestA runs.\n"
+                               "func Mode() string { return \"\" }\n"),
+    "realpanic/realpanic_test.go": ("package realpanic\n\nimport (\n\t\"runtime\"\n\t\"runtime/debug\"\n\t\"testing\"\n"
+                                    "\t\"time\"\n)\n\n"
+                                    "func TestA_0004(t *testing.T) {\n\tt.Parallel()\n\tif Mode() != \"\" {\n"
+                                    "\t\ttime.Sleep(30 * time.Second)\n\t}\n}\n\n"
+                                    "func TestOwn_0004(t *testing.T) {\n\tt.Parallel()\n\tif Mode() == \"\" {\n\t\treturn\n\t}\n"
+                                    "\ttime.Sleep(500 * time.Millisecond)\n"
+                                    "\tt.Errorf(\"[S61] the own test failed, then panicked\")\n"
+                                    "\tswitch Mode() {\n\tcase \"newline\":\n\t\tpanic(\"first line\\nsecond line\")\n"
+                                    "\tcase \"goexit\":\n\t\truntime.Goexit()\n"
+                                    "\tcase \"system\":\n\t\tdebug.SetTraceback(\"system\")\n\t\tpanic(\"boom\")\n"
+                                    "\tcase \"locked\":\n\t\truntime.LockOSThread()\n\t\tpanic(\"boom\")\n\t}\n}\n"),
 })
 
 UNCOMMITTED = "// uncommitted marker\n"
@@ -1070,6 +1294,10 @@ def make_fixture(root: Path) -> None:
     subprocess.run(["git", "-c", "init.defaultBranch=main", "init", "-q", str(root)], check=True, capture_output=True)
     for rel, text in FIXTURE_FILES.items():
         write_text(root / rel, text)
+    # S67: a bare command name found in the plant's dir (0004-MADR N3), with this interpreter's absolute path
+    write_text(root / "pyproj" / "run_tests", f"#!/bin/sh\nexec '{sys.executable}' -B -m unittest -q test_calc\n")
+    os.chmod(root / "pyproj" / "run_tests", 0o755)
+    write_text(root / "pyproj" / "run_tests.cmd", f"@\"{sys.executable}\" -B -m unittest -q test_calc\r\n")
     fixture_git(root, "add", "-A")
     fixture_git(root, "commit", "-q", "-m", "fixture: first")
     write_text(root / "README.txt", "the second commit\n")
@@ -2201,10 +2429,13 @@ def case_s60(mod: ModuleType, ctx: Context) -> str | None:
 
 def case_s61(mod: ModuleType, ctx: Context) -> str | None:
     """A test still running when the own test panics: not a failure, CAUGHT with the panic line."""
-    spec = {"plants": [mode_plant("S61", "parallel", "run-panic", "TestOwnPar_0004")]}
-    rc, out, err = run_spec(mod, ctx, spec)
-    return expect(rc in (0, 1) and has(out, "CAUGHT p [S61]: parallel_test.go:", "[S61] the own test failed, then "
-                                       "panicked"), f"exit {rc}", out, err)
+    inputs = [("parallel", "run-panic", "TestOwnPar_0004")]
+    inputs += [("realpanic", mode, "TestOwn_0004") for mode in ("newline", "goexit", "system", "locked")]
+    for pkg, mode, own in inputs:  # 0004-MADR N3: one input per shape of a real panic
+        rc, out, err = run_spec(mod, ctx, {"plants": [mode_plant("S61", pkg, mode, own)]})
+        if rc not in (0, 1) or not has(out, "CAUGHT p [S61]:", "[S61] the own test failed, then panicked"):
+            return f"{pkg} {mode}: exit {rc}; stdout {[ln for ln in out.splitlines() if 'S61' in ln]}"
+    return None
 
 
 def case_s64(mod: ModuleType, ctx: Context) -> str | None:
@@ -2216,6 +2447,194 @@ def case_s64(mod: ModuleType, ctx: Context) -> str | None:
         rc, out, err = run_spec(mod, ctx, {"plants": [mode_plant("S64", "fakepanic", mode, own)]})
         if rc != 1 or not has(out, "FAIL p [S64]: a failure is not the row's:", f"{other}: {other} did not finish"):
             return f"{mode}: exit {rc}; stdout {[ln for ln in out.splitlines() if 'S64' in ln]}"
+    return None
+
+
+def py_plant(name: str, row: str, old: str, new: str, **extra: object) -> dict:
+    """A command plant on the pyproj fixture, run with this interpreter's absolute path (0004-MADR M)."""
+    return {"name": name, "row": row, "file": "pyproj/calc.py", "old": old, "new": new, "dir": "pyproj",
+            "command": [sys.executable, "-B", "-m", "unittest", "-q", "test_calc"], **extra}
+
+
+ADD_BROKEN = ("return a + b", "return a * b")
+
+
+def case_s26(mod: ModuleType, ctx: Context) -> str | None:
+    """A command plant exits non-zero with want in its output: CAUGHT with the line that holds want."""
+    spec = {"plants": [py_plant("p", "S26", *ADD_BROKEN, want="add(2, 3) is wrong")]}
+    rc, out, err = run_spec(mod, ctx, spec)
+    return expect(rc in (0, 1) and has(out, "CAUGHT p [S26]:", "add(2, 3) is wrong"), f"exit {rc}", out, err)
+
+
+def case_s26b(mod: ModuleType, ctx: Context) -> str | None:
+    """A command plant's executable not found: the baseline stops the run, exit 2, no traceback."""
+    spec = {"plants": [{**py_plant("p", "S26b", *ADD_BROKEN, want="x"), "command": ["no-such-program-0004"]}]}
+    rc, out, err = run_spec(mod, ctx, spec)
+    return expect(rc == 2 and "baseline fails: no-such-program-0004: cannot run no-such-program-0004: not found" in err
+                  and "Traceback" not in err, f"exit {rc}", out, err)
+
+
+def case_s27(mod: ModuleType, ctx: Context) -> str | None:
+    """A command plant exiting 0, or non-zero without want: nothing failed; want not in the output."""
+    quiet = {"plants": [py_plant("p", "S27", "def add(a, b):", "def add(a, b):  # planted", want="is wrong")]}
+    rc, out, err = run_spec(mod, ctx, quiet)
+    if rc != 1 or not has(out, "FAIL p [S27]: nothing failed"):
+        return f"exit 0: exit {rc}; stdout {[ln for ln in out.splitlines() if 'S27' in ln]}"
+    other = {"plants": [py_plant("p", "S27", *ADD_BROKEN, want="no such text")]}
+    rc, out, err = run_spec(mod, ctx, other)
+    return expect(rc == 1 and has(out, "FAIL p [S27]: want 'no such text' not in the output"),
+                  f"without want: exit {rc}", out, err)
+
+
+def case_s27b(mod: ModuleType, ctx: Context) -> str | None:
+    """want, or a forbid text, already in the unplanted output, for either runner: exit 2."""
+    want = {"plants": [py_plant("p", "S27b", *ADD_BROKEN, want="OK")]}
+    rc, out, err = run_spec(mod, ctx, want)
+    if rc != 2 or "want 'OK' already in the unplanted output of" not in err:
+        return f"want: exit {rc}; stderr {first_line(err)!r}"
+    forbid = {"plants": [py_plant("p", "S27b", *ADD_BROKEN, want="is wrong", forbid=["Ran 3 tests"])]}
+    rc, out, err = run_spec(mod, ctx, forbid)
+    if rc != 2 or "forbid 'Ran 3 tests' already in the unplanted output of" not in err:
+        return f"forbid, command: exit {rc}; stderr {first_line(err)!r}"
+    gone = {"plants": [plant("p", "S27b", "return a + b", "return a * b", test="TestAdd_0004",
+                             forbid=["TestSub_0004"], **PLAIN)]}
+    rc, out, err = run_spec(mod, ctx, gone)
+    return expect(rc == 2 and "forbid 'TestSub_0004' already in the unplanted output of go test" in err,
+                  f"forbid, packages: exit {rc}", out, err)
+
+
+def case_s27c(mod: ModuleType, ctx: Context) -> str | None:
+    """A forbid text in the output of a plant otherwise caught, for either runner: FAIL."""
+    command = {"plants": [py_plant("p", "S27c", *ADD_BROKEN, want="is wrong", forbid=["AssertionError"])]}
+    rc, out, err = run_spec(mod, ctx, command)
+    if rc != 1 or not has(out, "FAIL p [S27c]: forbidden text 'AssertionError' in the output"):
+        return f"command: exit {rc}; stdout {[ln for ln in out.splitlines() if 'S27c' in ln]}"
+    packages = {"plants": [plant("p", "S27c", "return a + b", "return a * b", test="TestAdd_0004",
+                                 forbid=["Add(2, 3) = 6"], **PLAIN)]}
+    rc, out, err = run_spec(mod, ctx, packages)
+    return expect(rc == 1 and has(out, "FAIL p [S27c]: forbidden text 'Add(2, 3) = 6' in the output"),
+                  f"packages: exit {rc}", out, err)
+
+
+def case_s27d(mod: ModuleType, ctx: Context) -> str | None:
+    """A command plant outlives its timeout: FAIL timed out, the process tree killed."""
+    spec = {"plants": [py_plant("p", "S27d", "return 0", "return 30", want="is wrong", timeout=2)]}
+    pids_file = ctx.scratch("s27d") / "pids"
+    saved = os.environ.get("PLANT_S27D_PIDS")
+    os.environ["PLANT_S27D_PIDS"] = str(pids_file)
+    start = time.monotonic()
+    try:
+        rc, out, err = run_spec(mod, ctx, spec)
+    finally:
+        if saved is None:
+            os.environ.pop("PLANT_S27D_PIDS", None)
+        else:
+            os.environ["PLANT_S27D_PIDS"] = saved
+    took = time.monotonic() - start
+    pids = [int(p) for p in pids_file.read_text().split()] if pids_file.is_file() else []
+    left = [pid for pid in pids if alive(pid)]
+    return expect(rc == 1 and has(out, "FAIL p [S27d]: timed out after 2 s") and took < 25 and len(pids) == 2
+                  and not left, f"exit {rc}, took {took:.1f} s, pids {pids}, still alive {left}", out, err)
+
+
+def case_s28(mod: ModuleType, ctx: Context) -> str | None:
+    """A packages plant's dir without go.mod: FAIL no go.mod; a dir that is not a directory: exit 2."""
+    no_mod = {"plants": [plant("p", "S28", "return a + b", "return a * b", file="plain/plain.go", packages=["."],
+                               test="TestAdd_0004", dir="pyproj")]}
+    rc, out, err = run_spec(mod, ctx, no_mod)
+    if rc != 1 or not has(out, "FAIL p [S28]: no go.mod in pyproj"):
+        lines = [ln for ln in out.splitlines() if "S28" in ln]
+        return f"no go.mod: exit {rc}; stdout {lines}; stderr {first_line(err)!r}"
+    missing = {"plants": [{**py_plant("p", "S28", *ADD_BROKEN, want="is wrong"), "dir": "nosuchdir"}]}
+    rc, out, err = run_spec(mod, ctx, missing)
+    return expect(rc == 2 and "dir nosuchdir is not a directory" in err and "Traceback" not in err,
+                  f"not a directory: exit {rc}", out, err)
+
+
+def case_s29(mod: ModuleType, ctx: Context) -> str | None:
+    """dir names a nested module: the test runs there; CAUGHT."""
+    spec = {"plants": [plant("p", "S29", "return 2 * n", "return 3 * n", file="nested/n.go", packages=["./..."],
+                             test="TestTwice_0004", dir="nested")]}
+    rc, out, err = run_spec(mod, ctx, spec)
+    return expect(rc in (0, 1) and has(out, "CAUGHT p [S29]:", "[S29] Twice(2) = 6"), f"exit {rc}", out, err)
+
+
+def case_s65(mod: ModuleType, ctx: Context) -> str | None:
+    """A running sibling writes a panic: line that lands after the failed test's FAIL line, then exits: no real
+    panic, so the sibling did not finish, a failure that is not the row's (0004-MADR L, M1)."""
+    spec = {"plants": [mode_plant("S65", "sibpanic", "sibling", "TestMisA_0004")]}
+    rc, out, err = run_spec(mod, ctx, spec)
+    return expect(rc == 1 and has(out, "FAIL p [S65]: a failure is not the row's:",
+                                  "TestMisB_0004: TestMisB_0004 did not finish"), f"exit {rc}", out, err)
+
+
+def case_s66(mod: ModuleType, ctx: Context) -> str | None:
+    """A tag listing several rows holds the plant's row (the second): the row's, CAUGHT under require_tags."""
+    spec = {"require_tags": True,
+            "plants": [plant("p", "R6", "return 1", "return 2", test="TestMulti_0004", **TAGGED)]}
+    rc, out, err = run_spec(mod, ctx, spec)
+    return expect(rc in (0, 1) and has(out, "CAUGHT p [R6]:", "[R5,R6] level 2, want 1"), f"exit {rc}", out, err)
+
+
+def case_s67(mod: ModuleType, ctx: Context) -> str | None:
+    """A bare command name found in the plant's dir, not on PATH: the plant runs; CAUGHT (0004-MADR N3)."""
+    spec = {"plants": [{**py_plant("p", "S67", *ADD_BROKEN, want="add(2, 3) is wrong"), "command": ["run_tests"]}]}
+    rc, out, err = run_spec(mod, ctx, spec)
+    if rc not in (0, 1) or not has(out, "CAUGHT p [S67]:"):
+        return f"in dir: exit {rc}; stdout {first_line(out)!r}; stderr {first_line(err)!r}"
+    # never the tool's own working directory, even with "." on PATH (0004-MADR N6)
+    here = ctx.scratch("s67-cwd")
+    write_text(here / "run_here", f"#!/bin/sh\nexec '{sys.executable}' -B -m unittest -q test_calc\n")
+    os.chmod(here / "run_here", 0o755)
+    write_text(here / "run_here.cmd", f"@\"{sys.executable}\" -B -m unittest -q test_calc\r\n")
+    elsewhere = {"plants": [{**py_plant("p", "S67", *ADD_BROKEN, want="add(2, 3) is wrong"), "command": ["run_here"]}]}
+    saved_cwd, saved_path = os.getcwd(), os.environ.get("PATH", "")
+    os.chdir(here)
+    os.environ["PATH"] = saved_path + os.pathsep + "."
+    try:
+        rc, out, err = run_spec(mod, ctx, elsewhere)
+    finally:
+        os.chdir(saved_cwd)
+        os.environ["PATH"] = saved_path
+    return expect(rc == 2 and "baseline fails: run_here: cannot run run_here" in err,
+                  f"from the tool's working directory: exit {rc}", out, err)
+
+
+def case_s68(mod: ModuleType, ctx: Context) -> str | None:
+    """Two baseline keys, the first one's command writing a file: each baseline runs in its own clone, so the second
+    does not see it (0004-MADR N3)."""
+    writer = {**py_plant("a", "S68", "def wait():", "def wait():  # planted", want="no such text"),
+              "command": [sys.executable, "-B", "-c", "open('warm.txt', 'w').write('x')"]}
+    reader = py_plant("b", "S68", *ADD_BROKEN, want="add(2, 3) is wrong")
+    rc, out, err = run_spec(mod, ctx, {"plants": [writer, reader]})
+    return expect(rc == 1 and "baseline fails" not in err and has(out, "FAIL a [S68]: nothing failed")
+                  and has(out, "CAUGHT b [S68]:"), f"exit {rc}; stderr {first_line(err)!r}", out, err)
+
+
+def case_s63(mod: ModuleType, ctx: Context) -> str | None:
+    """--self-test --full --shard i/n: shard i runs the self-plants k with k % n == i - 1; together the shards run
+    every plant once; bad usage exits 2, after the shard line (0004-MADR J4, O1)."""
+    one, two = mod.shard_plants(5, (1, 2)), mod.shard_plants(5, (2, 2))
+    if one != [0, 2, 4] or two != [1, 3]:
+        return f"five plants in two shards gave {one} and {two}"
+    count = len(mod.SELF_PLANTS)
+    for n in range(1, 10):
+        ran = [k for i in range(1, n + 1) for k in mod.shard_plants(count, (i, n))]
+        if sorted(ran) != list(range(count)):
+            return f"{n} shards over {count} plants ran {len(ran)} plants, {len(set(ran))} of them distinct"
+    saved = os.environ.get(S49_CHILD)
+    os.environ[S49_CHILD] = "1"  # a refusal skipped stops at S49's marker, never running a whole self-test
+    try:
+        for argv in (["--self-test", "--full", "--shard", "0/2"], ["--self-test", "--full", "--shard", "3/2"],
+                     ["--self-test", "--shard", "1/2"], ["--self-test", "--full", "--shard", "x"]):
+            rc, out, err = run_main(mod, argv)
+            if rc != 2 or "--shard" not in err or not out.startswith(f"self-test: shard {argv[-1]}"):
+                return f"{' '.join(argv)}: exit {rc}; stdout {first_line(out)!r}; stderr {first_line(err)!r}"
+    finally:
+        if saved is None:
+            os.environ.pop(S49_CHILD, None)
+        else:
+            os.environ[S49_CHILD] = saved
     return None
 
 
@@ -2231,13 +2650,16 @@ CASES: dict[str, Callable[[ModuleType, Context], str | None]] = {
     "S16c": case_s16c, "S16d": case_s16d, "S17": case_s17, "S17b": case_s17b, "S22": case_s22, "S23": case_s23,
     "S25": case_s25, "S34": case_s34, "S54": case_s54, "S55": case_s55, "S56": case_s56, "S57": case_s57,
     "S58": case_s58, "S59": case_s59, "S60": case_s60, "S61": case_s61, "S64": case_s64,
+    "S65": case_s65, "S66": case_s66, "S26": case_s26, "S26b": case_s26b, "S27": case_s27, "S27b": case_s27b,
+    "S27c": case_s27c, "S27d": case_s27d, "S28": case_s28, "S29": case_s29, "S67": case_s67, "S68": case_s68,
+    "S63": case_s63,
 }
 
 # Rows whose condition exists on one family of systems only (0004-MADR C3): the case, or the self-plant, is run
 # there and reported as skipped elsewhere. "posix" is os.name "posix"; "windows" is os.name "nt".
 CASE_ONLY_ON = {"S36b": "windows", "S38": "posix", "S40": "posix", "S42": "posix", "S47": "posix",
                 "S51": "posix", "S53": "posix", "S55": "posix"}
-PLANT_ONLY_ON = {"S36": "posix", "S36b": "windows", "S38": "posix", "S40": "posix", "S42": "posix",
+PLANT_ONLY_ON = {"S44": "posix", "S36": "posix", "S36b": "windows", "S38": "posix", "S40": "posix", "S42": "posix",
                  "S47": "posix", "S51": "posix", "S52": "posix", "S53": "posix", "S55": "posix"}
 
 
@@ -2267,8 +2689,8 @@ SELF_PLANTS = [
     ("S5", "    except subprocess.CalledProcessError as exc:\n        raise ToolError(f\"cannot build " + "the base",
      "    except ZeroDivisionError as exc:\n        raise ToolError(f\"cannot build the base", ["S5b", "S19b"]),
     ("S5b", "    if top " + "!= repo:\n", "    if False:\n", ["S5"]),
-    ("S6", "        if base_rc " + "!= 0:\n", "        if False:\n", ["S6c", "S19b"]),
-    ("S6c", "        if key in " + "seen:\n", "        if False:\n", ["S6", "S20"]),
+    ("S6", "    if base_rc " + "!= 0:\n", "    if False:\n", ["S6c", "S19b"]),
+    ("S6c", "        if key " + "not in texts:\n", "        if True:\n", ["S6", "S20"]),
     ("S18", "        git([\"-c\", \"core.autocrlf=input\", \"add\", \"-A\"], cwd=" + "base)\n",
      "        git([\"-c\", \"core.autocrlf=input\", \"add\", \"-A\"], cwd=base)\n        git([\"add\", \"-A\"], cwd=repo)\n", ["S19"]),
     ("S19", "\"--cached\", \"--others\", " + "\"--exclude-standard\"", "\"--cached\", \"--exclude-standard\"",
@@ -2302,8 +2724,8 @@ SELF_PLANTS = [
     ("S41", "[\"-c\", \"core.autocrlf=false\", " + "\"clone\",", "[\"clone\",", ["S19", "S20"]),
     ("S42", "        if os.path.normcase(os.path.abspath(path)) " + "!= root:\n", "        if True:\n", ["S36", "S38"]),
     ("S43", "        if " + "forced:\n", "        if False:\n", ["S19", "S19b"]),
-    ("S44", "def kill_tree(proc: subprocess.Popen) -> " + "bool:\n",
-     "def kill_tree(proc: subprocess.Popen) -> bool:\n    proc.kill()\n    try:\n        proc.wait(timeout=KILL_WAIT)\n    except subprocess.TimeoutExpired:\n        return False\n    return True\n", ["S19b", "S48"]),
+    ("S44", "            proc = subprocess.Popen(argv, cwd=cwd, stdout=log, stderr=subprocess.STDOUT, " + "**group)\n",
+     "            proc = subprocess.Popen(argv, cwd=cwd, stdout=log, stderr=subprocess.STDOUT)\n", ["S19b", "S48"]),
     ("S45", "    if not args.self_test " + "and (args.full", "    if False and (args.full", ["S4"]),
     ("S46", "    return os.fsdecode(" + "raw).rstrip(\"\\r\\n\")\n",
      "    return raw.decode(\"cp1252\").rstrip(\"\\r\\n\")\n", ["S5", "S5b", "S24", "S50"]),
@@ -2323,7 +2745,8 @@ SELF_PLANTS = [
     ("S9", "        mine = " + "is_own(f.name)\n", "        mine = is_own(f.name) and not f.printed\n",
      ["S10", "S12", "S16"]),
     ("S10", "        if not " + "mine:\n", "        if not mine and not f.printed:\n", ["S9"]),
-    ("S11", "            if f.tag " + "!= plant.row:\n", "            if False:\n", ["S13", "S14"]),
+    ("S11", "            if plant.row not in " + "f.tag.split(\",\"):\n", "            if False:\n",
+     ["S13", "S14", "S66"]),
     ("S12", "        if " + "require_tags:\n", "        if require_tags and any(g.tag for g in failures):\n",
      ["S9", "S16b"]),
     ("S13", "    own = " + "plant.test\n", "    own = plant.test or ([plant.name] if plant.want is None else None)\n",
@@ -2364,10 +2787,39 @@ SELF_PLANTS = [
      ["S16d", "S56", "S60", "S64"]),
     ("S60", "and last.get((p, t)) in " + "(\"run\", \"cont\")]", "and last.get((p, t)) in (\"run\", \"cont\", \"pause\")]",
      ["S59", "S16d"]),
+    ("S61", "                if \"[recovered\" in " + "line:\n                    marked[",
+     "                if False:\n                    marked[", ["S60", "S64"]),
+    ("S61", "or line == " + "GOEXIT_LINE", "or False", ["S60", "S64"]),
+    ("S61", "(?:gp=\\S+ m=\\S+(?: mp=\\S+)? " + ")?", "", ["S60", "S64"]),
+    ("S61", "\\[running" + "[\\],]\")", "\\[running\\]\")", ["S60", "S64"]),
     ("S61", "        panicked = any(" + "real_panic(p, t)", "        panicked = False and any(real_panic(p, t)",
      ["S16", "S60", "S64"]),
-    ("S64", "        return at > fail_at.get((p, t), at) " + "and at > moved.get(p, -1)\n", "        return at >= 0\n",
-     ["S59", "S61"]),
+    ("S64", "        return at > fail_at.get((p, t), at) " + "and at > moved.get(p, -1) and testing_marks\n",
+     "        return at >= 0 and testing_marks\n", ["S59", "S61", "S65"]),
+    ("S65", "        testing_marks = " + "marked.get((p, t), False)", "        testing_marks = True or marked.get((p, t), False)",
+     ["S61", "S64"]),
+    ("S66", "            if plant.row not in " + "f.tag.split(\",\"):\n",
+     "            if plant.row not in f.tag.split(\",\")[:1]:\n", ["S11", "S13"]),
+    ("S26", "    return True, next((ln.strip() for ln in out.splitlines() " + "if plant.want in ln), first_line(out))",
+     "    return True, (first_line(out))", ["S27"]),
+    ("S26b", "    exe = " + "resolve_executable(argv[0], cwd)\n", "    exe = resolve_executable(argv[0], cwd) or argv[0]\n",
+     ["S27d", "S67"]),
+    ("S27", "    if plant.want " + "not in out:\n", "    if False:\n", ["S26"]),
+    ("S27b", "    if plant.command is not None and " + "plant.want in text:\n",
+     "    if False and plant.want in text:\n", ["S26", "S27"]),
+    ("S27c", "    hit = next((text for text " + "in plant.forbid if text in out), None)\n", "    hit = None\n",
+     ["S26"]),
+    ("S27d", "            rc: int | None = " + "proc.wait(timeout=timeout)\n", "            rc: int | None = proc.wait()\n",
+     ["S26"]),
+    ("S28", "    return plant.packages is not None " + "and not (base / plant.dir / \"go.mod\").is_file()\n",
+     "    return False\n", ["S29"]),
+    ("S29", "    rc, out, err = run_go(argv, clone " + "/ plant.dir, env)\n", "    rc, out, err = run_go(argv, clone, env)\n",
+     ["S28"]),
+    ("S67", "    for folder in [str(cwd), " + "*on_path]:", "    for folder in [*on_path]:", ["S26b"]),
+    ("S68", "            texts[key] = " + "baseline_in_clone(base, plant)\n", "            texts[key] = run_baseline(base, plant)\n",
+     ["S6c", "S27b"]),
+    ("S63", "    return [k for k in range(count) if k % n " + "== i - 1]", "    return [k for k in range(count) if k % n == 0]",
+     []),
 ]
 
 
@@ -2421,7 +2873,25 @@ def judge_plant(row: str, neighbours: list[str], planted: dict[str, str | None],
     return "; ".join(parts)
 
 
-def self_test(budget: float | None, full: bool = False) -> int:
+def shard_plants(count: int, shard: tuple[int, int] | None) -> list[int]:
+    """The self-plants a shard runs, by index into SELF_PLANTS: those k with k % n == i - 1; all of them without a
+    shard (0004-MADR J4, O1, S63)."""
+    if shard is None:
+        return list(range(count))
+    i, n = shard
+    return [k for k in range(count) if k % n == i - 1]
+
+
+def parse_shard(text: str) -> tuple[int, int] | None:
+    """--shard's value, i/n with 1 <= i <= n; None when it is not one."""
+    m = re.fullmatch(r"(\d+)/(\d+)", text)
+    if not m:
+        return None
+    i, n = int(m.group(1)), int(m.group(2))
+    return (i, n) if 1 <= i <= n else None
+
+
+def self_test(budget: float | None, full: bool = False, shard: tuple[int, int] | None = None) -> int:
     if os.environ.get(S49_CHILD):
         print("plant.py: --self-test does not run inside S49's child", file=sys.stderr)
         return 2
@@ -2454,7 +2924,10 @@ def self_test(budget: float | None, full: bool = False) -> int:
                 print(note, flush=True)
             source = Path(__file__).read_text(encoding="utf-8")
             mutants = ctx.scratch("mutants")
+            in_shard = set(shard_plants(len(SELF_PLANTS), shard))
             for i, (row, old, new, neighbours) in enumerate(SELF_PLANTS):
+                if i not in in_shard:
+                    continue
                 if not applies(PLANT_ONLY_ON, row):
                     print(f"skip self-plant {row}: {PLANT_ONLY_ON[row]} only", flush=True)
                     continue

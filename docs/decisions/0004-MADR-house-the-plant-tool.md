@@ -863,17 +863,17 @@ Every row id in every table of this record whose first column is `Row`: the orig
 | :--- | :--- | :--- |
 | P1a | S1, S2, S3, S3b, S4, S5, S5b, S6, S6c, S18, S19, S19b, S20, S21, S24, S35, S36, S36b, S37, S38, S39, S40, S41, S42, S43, S44, S45, S46, S47, S48, S49, S50, S51, S52, S53 | T1, T3 |
 | P1b | S7, S8, S9, S10, S11, S12, S13, S14, S15, S15b, S16, S16b, S16c, S16d, S17, S17b, S22, S23, S25, S34, S54, S55, S56, S57, S58, S59, S60, S61, S64 | — |
-| P2a | S65, S26, S26b, S27, S27b, S27c, S27d, S28, S29 | — |
+| P2a | S65, S66, S67, S68, S63, S26, S26b, S27, S27b, S27c, S27d, S28, S29 | — |
 | P2b | S6b, S19c, S30, S31, S31b, S32, S32b, S32c | S33 |
 | P2c | — | — |
 | P3a | C1, C2, C3, C3b, C4, C9, C10, C11, C12, C13, C14, C20, C21 | T2 |
 | P3b | C5, C6, C7, C7b, C8, C15, C16, C17, C17b, C18, C19, C19b | — |
-| P4 | S63 | W1, W2, W3, W4, F1 |
+| P4 | — | W1, W2, W3, W4, F1 |
 | out of scope | — | O1, O2, O3, O4, O5 |
 
 Counts: 35 + 22 + 8 + 8 = 73 `plant.py` case rows, 25 `check_claims.py` case rows, and 13 other rows, 111 in all. B2's `R_final` for `plant.py` becomes `73 × 74`; it is applied when P1b re-measures.
 
-*(2026-11-30, Amendment I: S56 to S61 were added to P1b and O5 to the out-of-scope row. The counts above become 79 `plant.py` case rows and 14 other rows, 118 in all, and `R_final` becomes `79 × 80`; see I5 and I7. Amendment J adds S62 to P1b and S63 to P4: 81 `plant.py` case rows, 120 in all, `R_final` `81 × 82`; see J5. Amendment K merges S62 into S64, which H1 lists in its place; the counts stand; see K3. Amendment L adds S65 (FU9) as P2a's first row: 82 `plant.py` case rows, 121 in all, `R_final` `82 × 83`.)*
+*(2026-11-30, Amendment I: S56 to S61 were added to P1b and O5 to the out-of-scope row. The counts above become 79 `plant.py` case rows and 14 other rows, 118 in all, and `R_final` becomes `79 × 80`; see I5 and I7. Amendment J adds S62 to P1b and S63 to P4: 81 `plant.py` case rows, 120 in all, `R_final` `81 × 82`; see J5. Amendment K merges S62 into S64, which H1 lists in its place; the counts stand; see K3. Amendment L adds S65 (FU9) as P2a's first row: 82 `plant.py` case rows, 121 in all, `R_final` `82 × 83`. Amendment M adds S66: 83 and 122, `R_final` `83 × 84`. Amendment N adds S67 and S68: 85 and 124, `R_final` `85 × 86`. Amendment O moves S63 from P4 to P2a; the counts stand.)*
 
 ### H2 — B9's ranges, corrected
 
@@ -1085,8 +1085,8 @@ The workaround for either is to name the tests in the plant's `test` list, or to
 
 * **The flag** is `--self-test --full --shard i/n`, with `1 ≤ i ≤ n`.
 * **Which plants a shard runs:** it runs the clean cases once, then each self-plant whose 0-based index `k` in `SELF_PLANTS` has `k % n == i - 1`, against every case. This is deterministic: the same table and `n` always give the same split.
-* **Bad usage:** `--shard` without `--full`, `i` outside `1..n`, or `n < 1` is exit 2. Every shard run, refused or not, prints `self-test: shard i/n` first.
-* **When it is built:** in P4, not P1b. CI is P4's, and the flag has no use before it. Row S63 is P4's.
+* **Bad usage:** `--shard` without `--full`, `i` outside `1..n`, or `n < 1` is exit 2. Every shard run, refused or not, prints `self-test: shard i/n` first. *(2026-12-01: except a refusal argparse makes before `main` reads `--shard`, such as `--shard` with no value or an unknown flag beside it.)*
+* **When it is built:** ~~in P4, not P1b~~ *(2026-12-01, O1: in P2a)*. CI is P4's, and the flag has no use before it. Row S63 is P4's.
 * **G-rows** reads all of an OS's shard outputs with repeated `--output`. The tool takes that already.
 
 | Row | Condition | Outcome | Test | Plant |
@@ -1229,3 +1229,171 @@ P1b is committed as built through pass 4. FU9 stays a known false `CAUGHT` until
 * The totals become 82 `plant.py` case rows and 121 in all.
 * `R_final` is `82 × 83 = 6,806`, applied when P2a re-measures.
 * J4's shard counts are recomputed then, by the same rule.
+
+## Amendment M — 2026-12-01: P2a's open cases, ruled
+
+P2a's re-ground at `9b49120` stopped on five open or vacuous cases (the PLAN's entry "P2a re-ground"). The owner ruled each on 2026-12-01 (AskUserQuestion), exact:
+
+1. **S65's rule:** "Require the [recovered marker plus a goroutine stack (Recommended)". Option text: "Fixes FU9 and non-Go child crashes; one narrower gap remains (a re-executed Go test child passing its output through), recorded as FU10."
+2. **Multi-row tags:** "A tag may list several rows (Recommended)". Option text: "New row S66: `[S1,S1s,S1b,W8]`; a failure belongs to the plant's row if its list contains it; case and plant."
+3. **S26b:** "Report it at the baseline (Recommended)". Option text: "`baseline fails: <command>: cannot run <name>: not found`, exit 2, no traceback; the per-plant line is dropped."
+4. **A `dir` that is not a directory:** "Refuse the plants file, exit 2 (Recommended)". Option text: "`dir <dir> is not a directory`, checked before anything runs; added to S28's case."
+5. **A `forbid` text already in the unplanted output:** "Refuse, exit 2 (Recommended)". Option text: "`forbid <text> already in the unplanted output of <command>`, mirroring S27b; added to its case."
+
+### M1 — The panic rule, completed (amends K2; S65)
+
+A failed test's `panic:` line ends the binary only when all of these hold:
+
+* it follows the test's last `--- FAIL:` line (K2);
+* no test starts or continues after it (J2);
+* the line carries `testing`'s re-panic marker `[recovered`;
+* a `goroutine N [running]:` line follows it in the same test's output.
+
+A real panic in a test always has the last two: `testing` recovers the panic, reports, and panics again, and the runtime prints the stack (I1 and K1 probes, and the P2a re-ground probe). FU9's line, which a running sibling wrote, has neither.
+
+* **FU10 (unsafe direction, a follow-up):** a re-executed Go test child that crashes, with its output passed through, prints the marker and a stack. If `go test -json` places that output after the failed test's last `--- FAIL:` line, it still passes as a real panic.
+
+**S64's inputs.** S64's printed lines now carry the marker and a `goroutine 1 [running]:` line, as a re-executed Go child's output would. Without them, the new rule alone would decide S64, and S64's plant (K2's `--- FAIL:` position) could not be seen. The row's condition and outcome do not change.
+
+### M2 — Rows
+
+| Row | Condition | Outcome | Test | Plant |
+| :--- | :--- | :--- | :--- | :--- |
+| S65 (decided) | as L's S65 | as L's S65 | case S65, fixture `sibpanic`: the K5 reproducer, the sibling writing at 2 s | the marker and stack requirement removed |
+| S66 | a failure's tag lists several rows, `[R5,R6]`: the rows separated by commas, no spaces, each a row id | the failure is the row's when the list holds the plant's row. A failure whose list does not hold it names another row (S11). | case S66: a `tagged` test failing with `[R5,R6]`, the plant's row `R6` (the second in the list): `CAUGHT` | only the first row of a list read |
+| S26b (amended) | a command plant's executable is not found | the baseline stops the run: exit 2, stderr `baseline fails: <command>: cannot run <name>: not found`, no traceback. The per-plant line is dropped. | case S26b | ~~`shutil.which` skipped, so `OSError` escapes~~ *(2026-12-01, N4: `shutil.which` skipped, so the not-found wording is lost)* |
+| S28 (amended) | as S28; also a plant's `dir`, of either kind, that is not a directory once the base and `setup` are ready | as S28; the other is exit 2, `dir <dir> is not a directory`, before any baseline or plant runs | case S28, two inputs | the `go.mod` check removed |
+| S27b (amended) | as S27b; also a plant's `forbid` text in its key's unplanted output, for either runner | as S27b; the other is exit 2, `forbid <text> already in the unplanted output of <command>` | case S27b, two inputs | the `want` check removed |
+
+"Before anything runs" (ruling 4) is read as before any baseline or plant runs. `setup` runs first, because it may create the directory (A3).
+
+### M3 — Counts
+
+* H1's P2a row gains S66: S65, S66, and S26 to S29 with S26b, S27b, S27c and S27d, ten case rows.
+* The totals are 83 `plant.py` case rows and 122 rows in all.
+* `R_final` is `83 × 84 = 6,972`. J4's shards are recomputed by the same rule when P2a re-measures.
+* FU10 joins the follow-ups.
+
+## Amendment N — 2026-12-01: P2a pass 2, the review's rulings
+
+P2a pass 1's review returned FIX REQUIRED (the PLAN's pass-1 execution record). The owner ruled on 2026-12-01 (AskUserQuestion), exact:
+
+1. "Widen the rule (Recommended)". Option text: "Marker on the panic line or its continuation lines; accept testing's Goexit message; wider goroutine-header pattern; GOTRACEBACK=none recorded as limit L4 (false FAIL). One case per shape."
+2. "Look in `dir` first, then PATH, on every OS (Recommended)". Option text: "Same rule everywhere; a case and plant." This amends A6.
+3. "Each baseline in its own clone (Recommended)". Option text: "Baselines see exactly what plants see; costs one clone per baseline key."
+
+### N1 — Evidence
+
+Probed on go1.27.4, this Mac, with `<scratch>/go-shared-plant/p2a/probe_panics.py`. Each shape is in S61's form: a parallel `TestOwn` fails with `[R1]` and then panics while its sibling `TestA` runs.
+
+| Shape | What the own test's output shows | P1b's reader | Pass 1's reader (M1) |
+| :--- | :--- | :--- | :--- |
+| a plain panic | `panic: … [recovered, repanicked]`, then `goroutine N [running]:` | `CAUGHT` | `CAUGHT` |
+| a message with a newline | `panic: first line`, then `\tsecond line [recovered, repanicked]`, then the stack | `CAUGHT` | `FAIL … TestA did not finish` |
+| `runtime.Goexit()` | `panic: test executed panic(nil) or runtime.Goexit` (no marker), then the stack | `CAUGHT` | `FAIL` |
+| `debug.SetTraceback("system")` | `goroutine N gp=0x… m=2 mp=0x… [running]:` | `CAUGHT` | `FAIL` |
+| `runtime.LockOSThread()` | `goroutine N [running, locked to thread]:` | `CAUGHT` | `FAIL` |
+| `GOTRACEBACK=none` in the environment | no stack (`debug.SetTraceback("none")` cannot lower the level, so only the environment does this) | — | `FAIL … TestA did not finish` (L4) |
+| FU9's reproducer | `panic: a child process crashed`, no marker and no stack | `CAUGHT` (false) | `FAIL`, as S65 decides |
+
+### N2 — The panic rule, widened (amends M1)
+
+A failed test's `panic:` line counts as `testing`'s marked panic when one of these holds:
+
+* it holds `[recovered`;
+* one of its continuation lines holds it (the lines that follow it in the same test's output and start with a tab);
+* it is `testing`'s own Goexit message, `panic: test executed panic(nil) or runtime.Goexit`.
+
+The stack header is `^goroutine \d+ (?:gp=\S+ m=\S+(?: mp=\S+)? )?\[running[\],]`. K2's and J2's conditions stand.
+
+* **L4 (a known limit, a false `FAIL`, the safe direction):** with `GOTRACEBACK=none` in the environment, a real panic prints no stack, so the tests still running are counted as "did not finish". The workaround is to run plants without `GOTRACEBACK=none`, or to name those tests in `test`.
+
+### N3 — Rows
+
+The four panic shapes each need a running sibling to matter at all. That is S61's condition, and S61's plant
+("the panic check dropped") would fail any case built on them, against A10. So they become inputs of S61's case,
+one input per shape, as the owner's ruling asks. Each branch of N2 also gets a self-plant of its own for row S61:
+the continuation lines, the Goexit message, the `gp= m=` header and the `, locked to thread` header. Each fails
+only S61's case, on its own input.
+
+| Row | Condition | Outcome | Test | Plant |
+| :--- | :--- | :--- | :--- | :--- |
+| S61 (amended) | as I7, and the same with the own test panicking with a newline in its message, calling `runtime.Goexit()`, calling `debug.SetTraceback("system")`, or calling `runtime.LockOSThread()` before it panics | as I7: the panic ends the binary; `CAUGHT` with the own test's line | case S61, five inputs: `run-panic` (as before) and fixture `realpanic`'s modes `newline`, `goexit`, `system` and `locked` | as before: the panic check dropped. It also has four plants, one per N2 branch, each removing that branch. |
+| S67 | a command plant names a bare executable that is in `dir` and not on `PATH` | found in `dir` first (with `PATHEXT` on Windows), then on each `PATH` directory, and never in the tool's working directory (amends A6); the plant runs | case S67: `pyproj/run_tests` (POSIX, executable) and `pyproj/run_tests.cmd` (Windows), with the command `["run_tests"]`: `CAUGHT` | `dir` not searched |
+| S68 | two command plants with different baseline keys; the first one's command writes a file in its `dir` | each baseline runs in its own clone of the base, so the second baseline does not see the file, just as the plants never see it | case S68: the first plant's command writes `warm.txt`, and `pyproj`'s `test_cold` fails when that file exists. The run has no `baseline fails`, the first plant prints `nothing failed`, and the second prints `CAUGHT` | the baselines run in the base itself |
+
+### N4 — The review's in-row findings
+
+* **`docs/architecture.md`.** It now states the panic rule as built:
+  * a line hides running siblings only with the marker and a stack;
+  * a line a running sibling wrote hides nothing (S65);
+  * the sentence on `dir` and `go.mod` is rewritten.
+* **S27d's case.** The test starts a child process, and both write their process ids to a file that the case names in the environment (`PLANT_S27D_PIDS`). After the run, neither process is alive, as S44 checks.
+* **S66.** Each item of a tag list is a row id: a letter, then letters, digits or `-`. This applies to a single-row tag too, so `[1,2]`, and now also `[1]`, is not a tag.
+* **M2's S26b plant text** reads: "`shutil.which` skipped, so the not-found wording is lost". The `OSError` is caught by the runner, and the case sees the operating system's wording.
+* **The `plant.py` docstring** names Amendments A to N, and its exit-2 list adds the new refusals.
+
+### N5 — Counts
+
+* H1's P2a row gains S67 and S68, for 12 case rows.
+* The totals are 85 `plant.py` case rows and 124 rows in all.
+* `R_final` is `85 × 86 = 7,310`.
+
+### N6 — 2026-12-01: pass 2's delta review
+
+The delta review of pass 2 returned FIX REQUIRED. It confirmed several things:
+
+* N2 can only turn a `FAIL` into `CAUGHT`;
+* the four extra S61 plants each fail only S61;
+* S68's clones are correct;
+* seven of pass 1's nine findings are resolved.
+
+Its findings:
+
+* **Three self-plants also failed a second case, against A10.** Each is fixed in-row:
+  * **S44's plant** (`kill_tree` reduced to `proc.kill()`) failed S27d, whose grandchild now survives it. S44's plant moves to `setup`'s process group: `run_setup` starts `setup` without a session of its own, so the group kill finds no group and `setup`'s grandchild survives. S44's case checks that grandchild. Bypassing `kill_tree` in `setup`'s timeout path was tried first and also failed S48, which replaces `kill_tree`. On Windows `taskkill /T` ends the tree whatever the group, so S44's plant is POSIX-only (`PLANT_ONLY_ON`). *(2026-12-01, the fix check: S48 does not test the tree there; it tests the fallback. On Windows the tree kill is shared by S44 and S27d through `kill_tree`, so no single-row plant exists. A scratch mutant without `/T`, run once on the Windows laptop, shows both cases failing; see the PLAN's pass-2 record. The owner is told of the gap.)*
+  * **S26b's plant** (`exe = argv[0]`) failed S67. It becomes `exe = resolve_executable(argv[0], cwd) or argv[0]`, so the lookup still runs and only the not-found wording is lost.
+  * **S26's plant** (the `CAUGHT` line from the first output line) failed S67's assertion of the line. S67's case now asserts only `CAUGHT p [S67]:`. The line is S26's to assert.
+* **S67's lookup, in-row.** A relative `PATH` entry, such as `.` or `bin`, was resolved against the tool's own working directory, against S67's "never in the tool's working directory". Only absolute `PATH` entries are searched now, and an unset `PATH` falls back to `os.defpath`. S67's case gains a second input: `.` on `PATH`, with the tool's working directory holding an executable named in the command but `dir` not holding it. That input expects the baseline's `cannot run <name>`, exit 2.
+* **FU10 is wider than recorded, out of the rows (unsafe direction).** It is not only a re-executed Go test binary. Any Go child process whose crash went through `recover` and a re-panic, such as a command-line tool a test builds and runs, prints the marker and a stack. If its stderr is passed through and lands after the failed test's last `--- FAIL:` line, it passes as a real panic. FU10 and `docs/architecture.md` say so now. It goes to the owner.
+* **Follow-ups, out of the rows:**
+  * **FU11:** on a command plant's timeout, `kill_tree` returning `False` (a tree that would not die) is reported as a plain timeout, not with the stuck process named, as `setup` does (S48).
+  * **FU12:** a baseline clone that cannot be removed is a stderr line, and the run goes on; `--keep` keeps no baseline clone. Neither is decided.
+  * **FU13:** `check_dirs` and `no_go_mod` look at the base, not at a clone, so a `setup` that creates an empty `dir` passes `check_dirs`. Git carries no empty directory, so the command then fails with `cannot run`.
+* **The PLAN's pass-2 entry** named the rows S71 and S72. They are S67 and S68.
+
+## Amendment O — 2026-12-01: the shards move to P2a
+
+P2a pass 2's single-job Windows `--full` would run about 3.5 hours (the PLAN's entry "the Windows `--full` run reported hung"). The owner ruled (AskUserQuestion, 2026-12-01), exact: **"Build P4's shards now; run them between other gates (Recommended)"**. Option text: "`--shard i/n` lands in P2a instead of P4 (already designed: 8 Windows shards of ~45 min); other streams' Windows gates run in between instead of waiting 3.5 h."
+
+### O1 — S63 and J4 move from P4 to P2a
+
+* Row S63 and J4's design move from P4 to P2a: the flag, the assignment `k % n == i - 1`, bad usage, and the `self-test: shard i/n` line.
+* H1 lists S63 under P2a and no case row under P4.
+* P4 keeps only the CI jobs, which use the flag.
+* S63's case also checks the real table. For every `n` from 1 to 9, the shards' plant sets are disjoint and their union is every index of `SELF_PLANTS`, so no plant runs twice or never. Every shard runs every case clean, so the case set of each shard is the whole set.
+* The refusals are checked with S49's child marker set, so a planted script that skipped the refusal would stop at once ("does not run inside S49's child"), not run a whole self-test.
+
+### O2 — Shard counts, recomputed (supersedes J4's table and its pass-4 note)
+
+* **Inputs:** J4's rule, at `R` = 77 cases (P2a's 76 and S63). Per case run, from P2a pass 2's runs:
+  * this Mac: 4,306 s / 6,000;
+  * the Linux machine: 2,281.5 s / 6,000;
+  * the Windows laptop: about 12,300 s, measured short of its end (the coordinator's estimate, consistent with the run's 10,756 s at S67). Its case runs are taken as 6,000 × 3,192 / 4,032, the Windows-to-POSIX ratio of P1b's final runs.
+
+| OS | `c_os` (s per case run) | `n` | Plants per shard (at most) | `R_shard` | Expected | `B_shard` | `timeout-minutes` |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| Windows | 2.589474 | 13 | 6 | 539 | 1,396 s | 2,792 s | 47 |
+| macOS | 0.717667 | 3 | 26 | 2,079 | 1,492 s | 2,985 s | 50 |
+| Linux | 0.380250 | 2 | 39 | 3,080 | 1,171 s | 2,343 s | 40 |
+
+* **Windows needs 13 shards, not 8.** The ruling's "8 Windows shards of ~45 min" came from pass 3's times. With P2a's command cases, 8 shards would each budget about 4,000 s, over J4's 3,000 s rule. The rule is kept and `n` follows it.
+* **P2a's runs use these counts.** On Windows, the 13 shards go one at a time: the next is queued only when the previous finishes, so other streams' tickets run in between.
+* **The cancelled run.** The coordinator records that the "hung" report on the Windows run was wrong: it was slow. The cancellation cost about 3 hours of runtime.
+
+*(2026-12-01, the shard review: the table above counts cases as plants. The table has 81 self-plants against
+77 cases, because S61 has five, so `R_shard = C × (1 + ceil(P / n))` with `C` = 77 and `P` = 81. Recounted:
+Windows `n` 14 (at most 6 plants a shard, `B_shard` 2,792 s, 47 minutes), macOS `n` 4 (21; 2,432 s; 41), Linux
+`n` 2 (41; 2,460 s; 41). These are the counts for CI. P2a's own runs were already under way with 13 on Windows and
+3 on macOS. Any `n` covers every plant once, so their coverage stands. Their budgets keep a margin of about 1.9
+over the expected time, by the review's reading.)*
