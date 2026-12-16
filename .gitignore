@@ -10,3 +10,4 @@ tmp/
 temp/
 .cache/
 .worktrees/
+.gobble/
