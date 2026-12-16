@@ -14,6 +14,8 @@ Nothing here runs until the owner accepts the MADR, rules DN1 to DN3, and approv
 
 **Amended 2026-11-29 (Amendment A, record pass 2).** The owner ruled DN1 to DN3 and the review's open findings (MADR Amendment A). This plan's Goal, Scope, phases P1 and P2, Verification and Docs rows are superseded where Amendment A, at the end, says so; they are kept as written. The Rules stand, amended by A's "Rules, amended".
 
+~~**Amendment P (2026-12-16) is proposed.**~~ **Amendment P (2026-12-16) is approved, 2026-12-16.** It amends P3a, and DN4 (ruled 2026-12-16) puts P3a before P2b: the run order becomes P1a, P1b, P2a, P3a, P2b, P2c, P3b, P4; see Amendment P, at the end. Until the owner approves it, the phases above stand as written, in the order written.
+
 ## Goal
 
 `scripts/plant.py` runs a consumer's plants on scratch clones and judges each one by the MADR's D7, and `--self-test` covers every decided row of the MADR's state table, S1 to S33, each with a plant of the tool itself. *(2026-11-29, Amendment A: superseded by A's Goal.)*
@@ -1553,3 +1555,69 @@ The coordinator's correction, recorded: the "hung" call on pass 2's Windows `--f
 * the `plant.py` docstring: the usage line and `--full --shard`.
 
 **Pass count:** P2a pass 3 of 3, finished.
+
+## Amendment P — 2026-12-16: the claims checker first (approved)
+
+*(2026-12-16: Amendment P approved by the owner, quoted exactly with its label: **"Accept; build P3a next (Recommended)"**. P3a builds next, before P2b, a fresh builder.)*
+
+The MADR's Amendment P records the owner's ruling "Build the checker first" (2026-12-16) as row C22, and adds rows C23 to C40 and O6 to O8. This amendment changes P3a and where it runs. Whatever it
+does not name stands. ~~**Status: proposed.**~~ **Status: approved, 2026-12-16.** Nothing here runs until the owner accepts MADR Amendment P and approves this amendment; the two open decisions were ruled on 2026-12-16 and no row is open. Records only: no script is written by it.
+
+### Where P3a runs
+
+DN4, ruled 2026-12-16, the owner's label exact: **"P3a next, before P2b (Recommended)"** (MADR row C40). The run order is P1a, P1b, P2a (done), then **P3a, P2b, P2c, P3b, P4**. Phase numbers do not change; only the order does, and P2b and P2c wait one phase. `race` and `host` plants stay hand-run on the Linux machine meanwhile, as gobble already runs them. P3a's T2 measurement on three hosts queues ahead of P2b's.
+
+The MADR's H1 map lists its phase rows in that order (done in the same edit as the ruling), so `tools/check_rows.py --phase P3a` checks P1a, P1b, P2a and P3a and asks for none of P2b's cases, which are not built. P2b's own steps and gates are unchanged except that its G-rows run is `--phase P2b`, which now includes P3a's rows.
+
+### P3a, amended by Amendment P
+
+Rows:
+
+* **Cases (30):** C1, C2, C3, C3b, C4, C9 to C14, C20, C21, and C23 to C39 (C35 by DN5; C36 to C38 the review's missing cases; C39 the retire rule).
+* **Other rows:** T2, C22 and C40.
+
+Steps. Amendment A's and B's P3a steps stand, with these changes:
+
+* **Re-ground first** (a new step, before step 1). Each result goes to `<scratch>/go-shared-0004-p3a/`, with its exit code captured before anything reads it.
+   1. Every `path:line` MADR Amendment P cites is re-read by a script at the phase's base: the line at its cited revision, then at the base, reported as held, moved or gone. That covers gobble-cli's
+      0076 MADR and PLAN (cited at `3e16518`), the draft (`<scratch>/g0076/tools-draft/check_claims.py`), and this repository's files. A moved line is a dated note in the execution record. A gone
+      line, or a draft whose SHA-256 no longer begins `b07819b0618769e9`, is a stop.
+   2. 0076's evidence index is re-counted at gobble's HEAD with the same script: rows, Marks, Revision forms, anchor kinds and placeholders (MADR AP3: 356 rows; 249 `read`, 72 `fetched`, 35 `run`;
+      seven placeholders). A changed count is a dated note. A Mark, Revision form, anchor kind or placeholder AP3 does not list is a stop, because no row decides it.
+   3. `git cat-file -e HEAD:scripts/check_claims.py` exits 128.
+* **Step 2's fixture** gains the inputs of C23 to C34: a revision the fixture does not hold, and a file absent at a held one; a moved and a deleted anchor; the five malformed rows of C25; the three
+   refused Locations of C26; `argv.py` under a directory named `a b\c` (POSIX); `sleep.py`; a record holding a Latin-1 byte, and a file holding a `0xff` byte; a file with a form feed and a LINE
+   SEPARATOR inside one line, and its CRLF copy; rows shaped as 0076's G29 and W1; a fetched copy in C34's layout. C35 to C39 add: a two-commit fixture repository with an anchor moved and one deleted in the second commit, for `--rev`; the five Locations of C36 (`a.txt`, `a.txt:`, `a.txt:0`, `a.txt:x`, `a.txt:9-3`); `emit.py`, which writes the bytes `ff 6f 6b 0a`; a directory path, a gitlink path and a working-tree directory (C38); a record with a retired table (C39).
+* **Step 3** writes 30 cases and 30 self-plants, each self-plant with its declared neighbours (MADR Amendment C, section C2). `--self-test` exits 1 on each new case.
+* **Step 4** also builds the revision probe (C23), the found-at search (C24), the row and cell checks (C25), the Location refusal (C26), the run path (C27 to C29), the missing-checkout line (C30), the
+   decoding (C31), the line split (C32), the cell reading (C33) and the fetched layout (C34); and `--rev` for index rows (C35), the line-part check (C36), the lenient `run` decode (C37), the file-type check (C38) and the index table's exact-header detection (C39).
+* **Step 6, the parity run,** is amended. Go-shared's checker and the draft may differ only where an Amendment P row decides an outcome other than the draft's: C24's suffix, C25's rows,
+  C27's substitution, C31's exit 2 and C32's lines. Each such difference is named in the execution record; any other difference is a stop.
+* **Step 6b (new; row C22).** Make a scratch clone of gobble-cli at its HEAD, outside every tree. Run MADR AP7's g10 command there, with every repository passed by `--repo`, since a scratch clone has
+  no siblings, and every placeholder given.
+  * Record the exit code, the first line and each `FAIL` line, each `FAIL` placed as moved or gone by C24's text.
+  * Then C22's plant: in that clone, move G1's Location by one line and rename K38's anchor. The run must exit 1, and its `FAIL` lines must be the unplanted run's plus exactly two, G1 and K38.
+  * gobble-cli's `git status --porcelain` is unchanged by both runs.
+  * **Then g10b (C35, DN5), the same command with `--rev gobble-cli=HEAD`.** Record its exit code and each `FAIL` line, each placed as moved (`found at [M]`) or gone (`found nowhere` or `not at`). It is expected to exit 1 on the 2026-12-16 scan's moved and gone rows. Writing the refreshes and retirements into gobble's 0076 is gobble's phase, not this one's: this step only reports them, and C39's rule is what that phase follows. gobble-cli's tree is unchanged by this run too.
+* **Step 7's docs** stand: the `check_claims.py` subsection in `docs/architecture.md` (now with AP7's invocation and C25's three Marks) and the `AGENTS.md` pre-add sentence.
+
+Gates:
+
+* G-st, with N = 30 cases + 30 self-plants, plus 1 when `--budget` is given.
+* G-cp (C13, as before).
+* Step 6's parity run and step 6b's three runs (g10a, C22's planted run, g10b).
+* G-rows, `--phase P3a` (new to P3a, since Amendment P adds rows to the phase map). C40's plant: a scratch copy of the MADR with H1's P2b row before P3a's, on which the same command exits 1 with `FAIL <row>: no case` for P2b's rows.
+* G-rec, G-lint, G-disc, G-red and G-rev.
+* T2's measurement on three hosts (B2), with `R_final = 42 × 43`: the whole tool's 42 cases (P3a's 30 and P3b's 12) each run clean and under 42 self-plants. P3a's own matrix is `30 × 31`; the MADR's Consequences compare that figure, T2 uses the first.
+
+**Exit.** No blocker. Every row of the phase is tested: each case row's case and its own self-plant, C22 by step 6b and its plant, and C40 by G-rows and its plant. Every plant is caught, each failing its own case and holding its
+declared neighbours. The gates are recorded with host and exit code. The docs rows are returned. The coordinator stages; the owner commits with `git commit --no-edit`.
+
+### Rollout, amended
+
+The consumer table's "gobble's claims checks: P3a" stands. Once P3a is committed and pushed, gobble's 0076 P7 runs g10 against that commit (C22). The text gobble's own records need is MADR AP9; this
+repository writes nothing in gobble-cli.
+
+### What this amendment does not do
+
+It builds nothing and runs no gate. It does not touch P2b, P2c, P3b or P4, except to move them after P3a under DN4. It writes nothing to any consuming repository.

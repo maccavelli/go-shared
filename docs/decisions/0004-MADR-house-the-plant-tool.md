@@ -12,6 +12,9 @@ informed: maintainers of gobble-cli, magic-cli-remote, go-llmprovider-sdk and ac
 
 **Amended 2026-11-29 (Amendment A, record pass 2).** The owner's rulings on the missing-cases review and on DN1 to DN3 are in Amendment A, at the end. Where it says so, it supersedes a decision, a row or a consumer's change text below; the original text is kept as written, with a dated note at each superseded place.
 
+~~**Amendment P (2026-12-16) is proposed, not accepted.**~~ **Amendment P (2026-12-16) is accepted, 2026-12-16.** It records the owner's ruling "Build the checker first" on gobble-cli's gate g10, and the claims checker's contract for that gate. The owner ruled its two
+open decisions on 2026-12-16 (DN4, DN5; AP8), and the review's missing cases are decided rows (C35 to C40), so it holds no open row. It stays proposed until the owner accepts it: until then Amendments A to O govern, and nothing in it is built.
+
 ## Context and Problem Statement
 
 The owner's program rule for every phase of every record is that "every plant is one production change on a scratch clone via the repo's `tools/plant.py`, caught only by its own row's test failing; quote the failing line". Three repositories carry, or are about to carry, their own program for that rule, and a fourth (magic-cli-remote, its 0251 record) was about to port one. On 2026-11-29 the owner asked: "why isn't the plants tooling implemented in the go-shared repo which exists to house shared go tooling?" The owner then ruled, with the label **"House it in go-shared now; consumers use that (Recommended)"**, whose option text reads:
@@ -382,6 +385,8 @@ The missing-cases review of this record returned 2 blocking, 8 important and 4 m
   * A record holding both is exit 2 unless `--format` says which. A record named on the command line holding neither is `FAIL <record>: no evidence rows`. *(2026-11-29, Amendment B: the index format is detected by its six-column header row, not by the heading, since the SDK's marker records also carry an "Evidence index" heading; B5, C3b.)*
 * **Repositories, the same for both formats.** `--repo NAME=DIR` first. Then `self` is the top of the work tree that holds the record. Then a directory `NAME` with a `.git` under each `--search` directory, by default the parent of the record's top-level and that parent's parent. Files at a revision are read with `git show REV:PATH`, never from the working tree, except a `working tree` row.
 * **`run` rows** run only `git` or `python3` (`python3` becomes `sys.executable`), from `shlex.split` of the cell after `--placeholder` substitution, never through a shell. The working directory is the record's top-level, with a 120-second timeout. The anchors are `exit=N`, `(empty)`, `^prefix` and plain text, as in gobble's draft.
+  *(2026-12-16, Amendment P, proposed: the cell is split first and each placeholder replaced inside each argument, C27; a placeholder left unreplaced is a `FAIL`, C28; the timeout is a `FAIL` line,
+  C29. The index format's Mark values, `read`, `fetched` and `run`, are C25's.)*
 * **Modes.**
   * `--changed` checks the records under `docs/decisions/` and `docs/reports/` that `git status --porcelain --untracked-files=all` lists in `--root` (default `.`). It passes over a record holding neither format, with a line saying so, unless `--rev` is given (the SDK's 0095-MADR FU20).
   * `--json` prints one object: `ok`, `fixes`, and per record `record`, `format`, `error`, `passed`, `total` and `rows`.
@@ -548,6 +553,7 @@ Each script's self-test keeps A10's full matrix, every case run against every se
 * The per-run cost on a host is `c = W / R`, taking the slowest of the three runs. The budget is `B = 2 × c_max × R_final` seconds, where `c_max` is the slowest host's cost and `R_final = 53 × 54`: 53 cases, each run clean and under 53 self-plants.
 * `B` is recorded in the PLAN's execution record and stated in row T1.
 * **In P3a, for `check_claims.py`**, the same procedure gives `B_claims`, with `R_final = 25 × 26` (row T2).
+  *(2026-12-16, Amendment P, proposed: 37 cases, so `37 × 38`; `38 × 39` if DN5 makes C35 a case. Superseded the same day by AP5's Counts: DN5 ruled C35 a case and C36 to C39 are added, so 42 cases and `42 × 43`.)*
 * **Every later phase re-measures** on this Mac (and in P2b and P4 on all three hosts). A run above its budget is a stop; the owner sets a new budget. Sampling the matrix is not an option.
 * **CI time limits.** Each self-test step in the workflow gets `timeout-minutes: ceil(B / 60)` for its script (`plant.py`: `B`; `check_claims.py`: `B_claims`; each of the three older scripts: 5). The job gets `timeout-minutes` equal to the sum of its steps' limits plus 10. W3's check asserts that every step has its limit and that the limits are those numbers. The two new scripts' steps also pass `--budget B` and `--budget B_claims` (T1, T2), so a slow run fails with its time named rather than at the step's limit.
 
@@ -864,16 +870,21 @@ Every row id in every table of this record whose first column is `Row`: the orig
 | P1a | S1, S2, S3, S3b, S4, S5, S5b, S6, S6c, S18, S19, S19b, S20, S21, S24, S35, S36, S36b, S37, S38, S39, S40, S41, S42, S43, S44, S45, S46, S47, S48, S49, S50, S51, S52, S53 | T1, T3 |
 | P1b | S7, S8, S9, S10, S11, S12, S13, S14, S15, S15b, S16, S16b, S16c, S16d, S17, S17b, S22, S23, S25, S34, S54, S55, S56, S57, S58, S59, S60, S61, S64 | — |
 | P2a | S65, S66, S67, S68, S63, S26, S26b, S27, S27b, S27c, S27d, S28, S29 | — |
+| P3a | C1, C2, C3, C3b, C4, C9, C10, C11, C12, C13, C14, C20, C21, C23, C24, C25, C26, C27, C28, C29, C30, C31, C32, C33, C34, C35, C36, C37, C38, C39 | T2, C22, C40 |
 | P2b | S6b, S19c, S30, S31, S31b, S32, S32b, S32c | S33 |
 | P2c | — | — |
-| P3a | C1, C2, C3, C3b, C4, C9, C10, C11, C12, C13, C14, C20, C21 | T2 |
 | P3b | C5, C6, C7, C7b, C8, C15, C16, C17, C17b, C18, C19, C19b | — |
 | P4 | — | W1, W2, W3, W4, F1 |
-| out of scope | — | O1, O2, O3, O4, O5 |
+| out of scope | — | O1, O2, O3, O4, O5, O6, O7, O8 |
 
 Counts: 35 + 22 + 8 + 8 = 73 `plant.py` case rows, 25 `check_claims.py` case rows, and 13 other rows, 111 in all. B2's `R_final` for `plant.py` becomes `73 × 74`; it is applied when P1b re-measures.
 
 *(2026-11-30, Amendment I: S56 to S61 were added to P1b and O5 to the out-of-scope row. The counts above become 79 `plant.py` case rows and 14 other rows, 118 in all, and `R_final` becomes `79 × 80`; see I5 and I7. Amendment J adds S62 to P1b and S63 to P4: 81 `plant.py` case rows, 120 in all, `R_final` `81 × 82`; see J5. Amendment K merges S62 into S64, which H1 lists in its place; the counts stand; see K3. Amendment L adds S65 (FU9) as P2a's first row: 82 `plant.py` case rows, 121 in all, `R_final` `82 × 83`. Amendment M adds S66: 83 and 122, `R_final` `83 × 84`. Amendment N adds S67 and S68: 85 and 124, `R_final` `85 × 86`. Amendment O moves S63 from P4 to P2a; the counts stand.)*
+
+*(2026-12-16, Amendment P, proposed: P3a's case rows gain C23 to C34 and its other rows C22 and C35; the out-of-scope row gains O6 to O8. That is 37 `check_claims.py` case rows and 141 rows in all;
+Amendment P's AP5 has the count.)*
+
+*(2026-12-16, Amendment P, DN4 ruled "P3a next, before P2b (Recommended)": the P3a row now stands before P2b's, so the run order is P1a, P1b, P2a, P3a, P2b, P2c, P3b, P4 and `check_rows.py --phase P3a` asks for no case of P2b. The same edit makes C35 a case (DN5) and adds C36 to C39 as P3a's cases and C40 as its other row: 42 `check_claims.py` case rows, 146 rows in all, `R_final` `42 × 43`; AP5's Counts has the arithmetic.)*
 
 ### H2 — B9's ranges, corrected
 
@@ -1397,3 +1408,216 @@ Windows `n` 14 (at most 6 plants a shard, `B_shard` 2,792 s, 47 minutes), macOS 
 `n` 2 (41; 2,460 s; 41). These are the counts for CI. P2a's own runs were already under way with 13 on Windows and
 3 on macOS. Any `n` covers every plant once, so their coverage stands. Their budgets keep a margin of about 1.9
 over the expected time, by the review's reading.)*
+
+## Amendment P — 2026-12-16: the claims checker first, for gobble-cli's g10 (accepted)
+
+*(2026-12-16: Amendment P accepted by the owner, AskUserQuestion, relayed by the coordinator. The question: "go-shared 0004 Amendment P (the claims checker, `check_claims.py`, for gobble's g10): rows C22 to C40, none open, with your DN4 and DN5 rulings in. The PLAN runs P3a next, before P2b. 0076 P7 also needs a gobble records-and-scripts commit after P3a: the evidence helpers, `reground.py`, and the fetched pages kept outside git. Accept and build?" The answer, quoted exactly with its label: **"Accept; build P3a next (Recommended)"**.)*
+
+~~**Status: proposed.**~~ **Status: accepted, 2026-12-16.** ~~Row C35 is open, and DN4 and DN5 are open decisions.~~ *(2026-12-16, delta check: DN4 and DN5 were ruled the same day, rows C40 and C35, with C39 the retire rule; no row is open.)* Until the owner accepts this amendment and rules them, Amendments A to O govern and nothing here is built. Its sections are
+numbered AP1 to AP9, to keep them apart from the PLAN's phases.
+
+### AP1 — The owner's ruling, and its row
+
+The owner ruled on gobble-cli's gate g10 on 2026-12-16 (AskUserQuestion, relayed by the coordinator). The exact label: **"Build the checker first"**. The relay sums the option up as "a go-shared
+record and `check_claims.py`, then 0076 P7 runs g10". ~~The option's full text was not in the brief this amendment was written from; the coordinator adds it here before acceptance.~~ *Added by the coordinator, 2026-12-16:* the question put to the owner: "Gate g10 (`python3 scripts/check_claims.py` over the 0076 PLAN) has been named in every 0076 phase since P1. The script does not exist in gobble or go-shared, and P1's promised amendment pointing to go-shared's record was never written (PLAN:1224-1226 still say 'open, pending go-shared'). How should the records handle g10?" The chosen option's full text: "A go-shared record and a check_claims.py, then P7 runs g10. Adds a record, a build and a review before P7." The two options not chosen: "Record it never ran; drop it (Recommended)" and "Build it later, run it back". The question's premise that no go-shared record existed was wrong: this record's A9 and rows C1-C21 had designed the checker since 2026-11-29, so the ruling is carried out by this amendment, not by a new record.
+
+| Row | Condition | Outcome | Test | Plant |
+| :--- | :--- | :--- | :--- | :--- |
+| C22 | the ruling, 2026-12-16, "Build the checker first": gobble-cli's 0076 P7, or any later 0076 phase, reaches its gate g10 | g10 runs go-shared's `scripts/check_claims.py` from the sibling checkout, at or after the commit that implements P3a, with AP7's arguments, as two commands (DN5: g10a pinned, g10b `--rev gobble-cli=HEAD`). The phase's execution record quotes the run's first line, `check_claims.py: go-shared <rev>`, with no `dirty`. 0076 P7 runs no gate before that commit exists. | not a case: the PLAN's P3a step 6b, AP7's command on a scratch clone of gobble-cli at its HEAD, its exit code and `FAIL` lines recorded, each `FAIL` placed as a moved or a gone anchor by C24's text; and P3a's parity step 6 | in that clone, a copy of 0076's PLAN with G1's Location moved by one line and K38's anchor renamed, the plant gobble's P0 used (gobble-cli `docs/decisions/0076-PLAN-minion-sub-agents-on-any-model-over-in-process-acp.md:6197` at `3e16518`): exit 1, and the planted run's `FAIL` lines are the unplanted run's plus exactly two, G1 and K38 |
+
+*(2026-12-16, review minor.)* C22's own plants are those two changes, G1's Location and K38's anchor, made together in one copy; the pass condition is the two added `FAIL` lines. ~~gobble-cli's 0076 R468 carries its own plant, one row, in gobble's record. It is a different plant: it is not C22's, and neither stands for the other.~~ *(2026-12-16, delta check:)* gobble-cli's 0076 R468 has since been aligned to the same two changes, G1 and K38 (its review fix); the two records name one plant, each from its own side.
+
+### AP2 — Why this is an amendment to this record, not a new pair
+
+* This record already decides the claims checker. The owner ruled DN1 "One checker for both formats" (A1). A9 designs the checker, rows C1 to C21 and B7's C3b, C7b, C17b and C19b decide it, and T2
+  times its self-test. Phases P3a and P3b build it (B9, H1). A14 gives gobble its change text, g10 included.
+* Neither phase is built. HEAD `e4deec5` ends at P2a (the PLAN's "P2a pass 3 execution record"), and `git cat-file -e HEAD:scripts/check_claims.py` exits 128 (2026-12-16).
+* gobble's records call that record pending: 0076-PLAN `:1225-1226` and `:5381` ("open, pending go-shared's record") and 0076-MADR R288 (`:1850`), at gobble-cli `3e16518`. Both this record's Amendment
+  A and gobble's Amendment 13 are dated 2026-11-29. gobble's records were never amended to cite A9, so "pending" is stale, not true.
+* A new pair would decide the same checker a second time, against A9. `python3 scripts/check_records.py --next` prints `0005`; this amendment takes no number.
+
+### AP3 — What a claim is, in gobble's records
+
+All of this is read from gobble-cli's `docs/decisions/0076-PLAN-minion-sub-agents-on-any-model-over-in-process-acp.md` at `3e16518`, abbreviated "0076-PLAN" here.
+
+* **The gate.** g10 is `python3 scripts/check_claims.py docs/decisions/0076-PLAN-minion-sub-agents-on-any-model-over-in-process-acp.md`, run on this macOS machine (0076-PLAN `:187`). Every phase also
+  starts with it ("Re-ground first", `:129-131`).
+* **What it checks.** Verification (`:5556-5558`): "The evidence index below is checked by `check_claims.py` …, each row's anchor on its pinned line, each spec copy's SHA-256, each run's output". The
+  tool's test (`:1225`): "two false rows in a temporary copy, each a `FAIL` line, and exit 1". That is row C14.
+* **A claim is one row of the table under the heading "Evidence index"** (`:5790-5792`), whose header is `| Id | Claim | Location | Anchor | Revision | Mark |`. Nothing else in 0076's records is a
+  claim for g10. Its row map, test names and tables are checked by other scratch tools: `check_rows.py`, `check_plan_rows.py`, `check_refs.py` and `table_shape.py` (`:6198`).
+* **The index at `3e16518`.** It holds 356 rows in one table, with no marker line, no malformed row and no duplicate id. Its ids are G (173), K (39), W (64), E (35), D (20), M (11), V (8) and L (6).
+  Each row is one of three Marks:
+
+| Mark | Rows | Location | Revision | The claim holds when |
+| :--- | :--- | :--- | :--- | :--- |
+| `read` | 249 | `path:N` | `` <name> `<rev>` `` in 246 rows: gobble-cli `c447458` (170), acp-go-sdk2 `v1.38.0` (39), dotfiles `a50536d` (20), magic-cli-remote `5ace3995` (11), go-llmprovider-sdk `v1.35.0` (6); `gobble-cli working tree` in 3 rows (G171 to G173) | line N of the file, read at that revision, holds the Anchor |
+| `fetched` | 72 | `<URL>:N` | `` fetched <date>, sha256 `<16 hex>` `` | the fetched copy's SHA-256 begins with those 16 digits, and its line N holds the Anchor |
+| `run` | 35 | a command: `git` (30) or `python3 -I` (5), with placeholders `<gobble>` (15 rows), `<scratch>` (5), `<dotfiles>` (3), `<acp-go-sdk2>` (2), `<go-llmprovider-sdk>` (2), `<gomodcache>` (2) and `<magic-cli-remote>` (1) | a host and a date (`this Mac, 2026-11-29`): a note, never read | the Anchor holds of the run: `exit=N` (6 rows), `(empty)` (2), `^prefix` (2) or text in the output (25) |
+
+* **A claim holds at its pinned revision, not at HEAD.** The 170 gobble rows are pinned at `c447458`, the tag `v0.12.0` and P0's base. g10 as written therefore passes on them for as long as that
+  commit exists, whatever HEAD's lines hold. Drift at HEAD is "Re-ground first"'s to find, and from P4a on it was found by hand (0076-PLAN `:6533`, `:1906-1907`). C35 and DN5 hold this question.
+* **The shapes match A9's index format**: its three Revision kinds and `run`, its four anchor kinds and its two commands. A9 leaves undecided the Mark values `read` and `fetched` (C25), the fetched
+  copies' layout (C34), and the inputs AP6 lists.
+* **gobble's draft still exists.** It is `<scratch>/g0076/tools-draft/check_claims.py`, under the user's cache directory on this macOS machine, read 2026-12-16; its SHA-256 begins `b07819b0618769e9`,
+  as this record's front matter says. So P3a's parity step 6 can run. The 21 fetched pages 0076 cites are in that session's scratch directory too, in the layout C34 decides.
+
+### AP4 — Decisions
+
+Each is a row in AP5. Where the draft does otherwise, its line is cited (`check_claims.py:N` in the draft).
+
+* **Marks and Revisions (C25).** A Mark is `read`, `fetched` or `run`. A `read` row's Revision is `` <name> `<rev>` `` or `<name> working tree`, and a `fetched` row's is `` fetched <YYYY-MM-DD>,
+  sha256 `<16 hex>` ``. A `run` row's Revision is a note. An empty Id, Location or Anchor cell makes the row malformed. The draft skips a row with an empty Id as if it were the header (`:117`).
+* **A split table (C25).** A six-cell row after a blank line that ends the index, before the next heading, is reported, not dropped.
+* **Locations (C26).** A Location path that is absolute, holds a `..` component, or holds `\` is refused before anything is read, as `plant.py` refuses such paths (D3).
+* **Missing files and revisions (C23).** `git cat-file -e <rev>^{commit}` runs first, so an unknown revision and a missing file give two different lines.
+* **Where an anchor went (C24).** C9's line also names the lines at the same revision that hold the anchor, as C6 does for the marker format. That separates a moved line from a gone anchor, which is
+  what gobble's re-grounds record (0076-PLAN `:6177-6181`).
+* **Run rows (C27 to C29; amends A9).** The cell is split with `shlex.split` first, and each placeholder is then replaced inside each argument. On POSIX, `shlex.split` drops a `\` and splits at a
+  space, so A9's order, substitution before the split, breaks every Windows path. That includes each self-test fixture path on A11's `windows-2025` runner. The draft has that order (`:151-153`). A
+  `<name>` token left after substitution fails the row unrun. A run past its limit is a `FAIL`, and its process tree is killed as `plant.py`'s `kill_tree` does; the draft passes no timeout (`:158`).
+* **Encodings (C31).** A record that is not UTF-8 is exit 2, A9's "unreadable record"; the draft prints `FAIL` and exits 1 (`:232-235`). A file a row reads is decoded with replacement.
+* **Lines (C32).** A file is split on `\n` only, with one trailing `\r` dropped, so line N is git's line N. The draft uses `str.splitlines()` (`:139`), which also splits at a form feed, the file,
+  group and record separators, NEXT LINE, LINE SEPARATOR (U+2028) and PARAGRAPH SEPARATOR (U+2029).
+* **Cells (C33)** and **fetched copies (C34)** keep the draft's reading (`:84-95`, `:130-135`). The 0076 rows G29, G172 and W1 depend on it, and the 21 fetched pages are already laid out that way.
+
+### AP5 — Rows
+
+Each row's test is a self-test case of the same id unless it says otherwise. Each plant is that row's own `SELF_PLANTS` entry (A10), with its declared neighbours (Amendment C's section C2, not row
+C2). C22 is AP1's.
+
+| Row | Condition | Outcome | Test | Plant |
+| :--- | :--- | :--- | :--- | :--- |
+| C23 | an index `read` row whose file is absent at its revision or in the working tree; one whose revision the checkout does not hold | `FAIL <record>: <id> (line N): <path> not at <name> <rev>` (or `… not in <name>'s working tree`); `FAIL …: revision <rev> not in <name>`; the next row is checked; exit 1 | case C23, two inputs | the revision probe removed, so an unknown revision reads as a missing file |
+| C24 | an index `read` or `fetched` row whose anchor is not on its line or range | C9's line ends `; found at [M, …]`, every line at the same revision that holds the anchor, or `; found nowhere in <path>` | case C24: the anchor one line down gives `found at [3]`; the anchor deleted gives `found nowhere in a.txt` | the search removed, so every miss reads `found nowhere` |
+| C25 | an index row with an empty Id, Location or Anchor; a Mark other than `read`, `fetched` or `run`; a `read` or `fetched` row whose Revision is not its Mark's form; a six-cell row after a blank line that splits the table, before the next heading | `FAIL …: malformed row: <which cell, and why>` for each, and `FAIL <record>: line N: row outside the table` for the split-off row; the next row is checked; exit 1 | case C25, five inputs | the empty-Id row skipped, as the draft skips it |
+| C26 | an index Location whose path is absolute (`/a.txt:1`, `C:/a.txt:1`), holds a `..` component, or holds `\` | `FAIL …: malformed location <cell>: <why>`; no file or git object is read | case C26, three inputs | the `\` check removed, so `dir\a.txt:1` reaches git and reads as C23's missing file |
+| C27 | a `run` row whose placeholder value holds a space or a `\`, such as a Windows path | the cell is split first, then each `<name>` is replaced inside each argument; the value stays one argument, byte for byte | case C27: `python3 <fix>/argv.py <dir>`, where `<dir>` is a directory named `a b\c` on POSIX and the runner's temporary path on Windows, and `argv.py` prints its argument count; anchor `1 arg` | A9's order: the substitution made before the split |
+| C28 | a `run` cell that still holds a `<name>` token (letters, digits, `-` or `_` in angle brackets) after substitution | `FAIL …: placeholder <name> not given (--placeholder <name>=PATH)`; the command does not run | case C28: `git -C <nobody> status` | the check removed, so git runs and the line is git's error |
+| C29 | a `run` row's command outlives the run limit: A9's 120 s, which the case lowers to 2 s through the self-test's seam | `FAIL …: timed out after <N> s`; the command's process tree is killed; the next row is checked | case C29: `python3 <fix>/sleep.py`, which records its process id and sleeps 30 s, then a passing row; the recorded process is gone afterwards | the limit not passed to the run |
+| C30 | an index `read` row naming a repository that no `--repo` gives and B6's search does not find | `FAIL …: no checkout of <name> (pass --repo <name>=DIR)`; the next row is checked | case C30 | a row whose repository is missing counted as a pass |
+| C31 | the record is not UTF-8; a file a row reads (at a revision, in a working tree or a fetched copy) is not UTF-8 | the record: exit 2, stderr `check_claims.py: <record>: not UTF-8 at byte <offset>`, no row checked; a read file is decoded with replacement, so an ASCII anchor on its line passes, with no traceback | case C31, two inputs: a record holding a Latin-1 byte; a fixture file with a `0xff` byte on line 1 and the anchor on line 2 | the record read with `errors="replace"`, so it exits 0 or 1, not 2 |
+| C32 | a file holding a form feed or a LINE SEPARATOR (U+2028) inside a line; a CRLF file, as a Windows checkout's working tree is | lines split on `\n` only, one trailing `\r` dropped: line N is git's line N, and the CRLF file reads as its LF form | case C32: a form feed and a LINE SEPARATOR inside line 2, the anchor on line 3; the same file with CRLF endings, as a working-tree row | `str.splitlines()`, so the anchor reads as line 5 |
+| C33 | an Anchor cell holding an escaped pipe (a backslash, then a pipe); an Anchor in a double-backtick span that holds a backtick | the escaped pipe is a literal pipe; the outer backticks, and one padding space each side, are dropped; both rows pass on files holding that text | case C33: rows shaped as 0076's G29 and W1 | the unescape of the pipe removed |
+| C34 | a `fetched` row whose copy is `<fetched>/<slug>/<slug>.md`, the slug being the URL's path with `/` as `__` and no `.md`; the copy's SHA-256 begins with the row's 16 hex digits; its line N holds the anchor | the row passes | case C34: a row shaped as 0076's W1 | the slug keeps `/`, so the copy is not found |
+| C35 | an index `read` row checked with `--rev NAME=REV`, REV not its pinned revision, as "Re-ground first" needs at a phase's base *(2026-12-16, DN5 ruled "--rev for index rows (Recommended)")* | `--rev NAME=REV` applies to the index format: each `read` row whose repository is NAME is read at REV, not at its pinned revision. `fetched`, `run` and working-tree rows are not affected. A row whose anchor is on its line at REV passes. A moved line is `FAIL <record>: <id> (line N): anchor not on <path>:<range> at <name> REV; found at [M, …]` (C24's text, the revision named), and a gone anchor or file is C24's `found nowhere in <path>` or C23's `not at <name> REV`. The run exits 1 when any row fails. It is a second command beside g10, not g10 (AP7). | case C35: a fixture repository with two commits, rows pinned at the first, the anchor of one row moved down a line and that of another deleted in the second. Without `--rev`, exit 0. With `--rev self=HEAD`: exit 1, one `found at [<new line>]` line, one `found nowhere` line, and the unmoved row passes. A `run` row and a `fetched` row in the same record pass in both runs. | `--rev` ignored for index rows, so the second run exits 0 |
+| C36 | an index Location whose line part is absent (`a.txt`, `a.txt:`), 0 (`a.txt:0`), non-numeric (`a.txt:x`) or a reversed range (`a.txt:9-3`) | `FAIL <record>: <id> (line N): malformed location <cell>: <why>`; nothing is read for that row; the next row is checked; exit 1. C8 is the marker format's, C25 covers empty cells and C26 the path part. | case C36, five inputs | the line-part check removed, so `a.txt:` raises `IndexError` or passes |
+| C37 | a `run` row whose output (stdout and stderr) is not UTF-8 | the output is decoded with replacement and the anchor is matched against it, so an ASCII anchor passes; no traceback. C31 covers files that rows read. | case C37: `python3 <fix>/emit.py`, which writes the bytes `ff 6f 6b 0a`; anchor `ok` | a strict decode, giving a traceback |
+| C38 | an index `read` row whose path at its revision is a tree or a gitlink (`git cat-file -t` prints `tree` or `commit`), or, for a working-tree row, a directory | `FAIL <record>: <id> (line N): <path> is not a file at <name> <rev>` (`… in <name>'s working tree`); nothing is read; the next row is checked; exit 1. C23 covers only an absent path. | case C38: a directory path at a held revision, a gitlink path, and a directory in a working tree | the type check removed, so the tree's listing is read as a file, or a traceback |
+| C39 | the retire rule for index rows gone at HEAD (DN5): a record holds an `Evidence index` table and, under any heading, a second table whose header is not the index header, with the columns Id, Claim, Location, Anchor, Retired and Reason | only a table whose header is exactly the six-column index header is read (B5), so retired rows are never checked. A row gone at REV that is still in the index fails `--rev` runs by C35. The record's owner moves each such row out of the index into the retired table with the date and reason, keeps its Id (never reused), and leaves moved rows to be refreshed in place. | case C39: a fixture record with a gone row in the retired table and none in the index: `--rev self=HEAD` exits 0; the same record with that row back in the index exits 1 | detection widened to any six-cell table, so the retired rows are read and fail |
+| C40 | DN4's ruling, 2026-12-16, "P3a next, before P2b (Recommended)": the phase order | the run order is P1a, P1b, P2a, P3a, P2b, P2c, P3b, P4; H1 lists the phases in that order | not a case: G-rows, `tools/check_rows.py --phase P3a` over this MADR, which asks for P1a, P1b, P2a and P3a's cases and for none of P2b's | a scratch copy of the MADR with H1's P2b row before P3a's: the same command prints `FAIL <row>: no case` for P2b's rows, exit 1 |
+| O6 | a test name claimed to exist, outside an evidence-index row | out of scope: in 0076 a claim is an index row (AP3), and its row-map tests are checked by its own tools (0076-PLAN `:6198`). Inside the index, a test is a `read` row whose anchor is the test's `func` line. | none | none |
+| O7 | a "built at commit" claim | out of scope as a kind of its own: a `run` row states it, `git -C <gobble> merge-base --is-ancestor <commit> HEAD` with `exit=0`, as 0076's E5, E29 and E34 do | none | none |
+| O8 | a `run` row whose command needs a helper outside every repository: 0076's E14, E21, E22, E26 and E28 (`<scratch>/fallback_text.py`, `bytes_of.py`, `lines.py`, `<scratch>/empty-hooks`) | out of scope for this tool: it runs the command when `--placeholder '<scratch>=…'` names the directory, and C28 fails the row when not. Whether those helpers are committed is gobble's question (AP9). | none | none |
+
+**Counts.** H1's P3a row gains the case rows C23 to C34 and the other row C22. Its out-of-scope row gains O6 to O8, so H1 mapped 141 rows. *(2026-12-16, rulings and review: DN5 makes C35 a case, C36 to C39 are cases, and C40 is an other row, so H1 maps 146 rows.)* `check_claims.py` now has 42 case rows: P3a's 30 (the 25 above and C35 to C39) and P3b's 12. B2's `R_final` for T2 is the whole tool's matrix, `42 × 43` (it was `37 × 38`). The Consequences' comparison is P3a's own matrix, `30 × 31` against `13 × 14` (A12's P3a): the two numbers measure different things, and T2 uses the first.
+
+### AP6 — The inputs, each to its row
+
+| Input | Row | Status |
+| :--- | :--- | :--- |
+| a record path that does not exist, or is not a file | C2 | decided (A12) |
+| a record with no index rows | C4 | decided (A12) |
+| a moved line | C9, C24 | decided; C24 is new |
+| a missing symbol: the anchor gone from the file | C9, C24 | decided; C24 is new |
+| a missing file; an unknown revision | C23 | new |
+| a repository with no checkout | C30 (index), C7 (marker) | new; C7 decided |
+| a row with no claim: an empty Id, Location or Anchor | C25 | new |
+| a malformed table: a row of other than six cells, a duplicate id | C13 | decided (A12) |
+| a malformed table: an unknown Mark or Revision form, a table split by a blank line | C25 | new |
+| a record that is not UTF-8; a cited file that is not UTF-8 | C31 | new |
+| Windows: a path in a placeholder value | C27 | new |
+| Windows: `\` or a drive letter in a Location | C26 | new |
+| Windows: a CRLF working tree; a line separator inside a line | C32 | new |
+| a fetched copy: wrong digest, missing, no `--fetched` | C11 | decided (A12) |
+| a fetched copy: where it is looked for | C34 | new |
+| a `run` row: each anchor, a disallowed command, a `;` | C12 | decided (A12) |
+| a `run` row: an unmapped placeholder; a hang | C28, C29 | new |
+| two false rows: two `FAIL` lines and exit 1, 0076's "(tool)" row | C14 | decided (A12) |
+| an escaped pipe; a double-backtick anchor | C33 | new |
+| a missing test, outside the index | O6 | out of scope |
+| a "built at commit" claim | O7 | out of scope |
+| a helper outside every repository | O8 | out of scope |
+| a pinned row's line drifting at HEAD | C35 | decided (DN5, 2026-12-16) |
+| an index Location with no line part, 0, a non-number or a reversed range | C36 | new |
+| a `run` row whose output is not UTF-8 | C37 | new |
+| an index path that is a tree, a gitlink or a directory | C38 | new |
+| an index row gone at HEAD | C35, C39 | decided (DN5); the retire rule is C39 |
+| the phase order | C40 | decided (DN4, 2026-12-16) |
+| Python older than 3.12; no `git` | C1, C21 | decided (A12) |
+
+### AP7 — How gobble-cli's g10 runs it
+
+gobble runs go-shared's plant tool today from the sibling checkout, by hand, with no Makefile target. 0076's H4 says "g11 uses go-shared's `scripts/plant.py` from its sibling checkout" (0076-PLAN
+`:3129`). Its execution records name the commit each run used, for example "go-shared's `plant.py` at `e4deec5`, `run-heavy` on this Mac, from the working tree" (`:6980`). That is D11's contract,
+`GO_SHARED ?= ../go-shared`. g10 follows it. *(2026-12-16, DN5 ruled: g10 is two commands, g10a below, pinned, and g10b, the same command with `--rev gobble-cli=HEAD` added, which re-reads the 170 gobble-cli index rows at HEAD. g10b fails by design wherever a line moved or an anchor is gone (C35), so a phase runs it first to find what to refresh in place and what to retire (C39), and it exits 0 only once that is done. g10a is C22's pass condition at every phase; g10b is run at each phase's base, "Re-ground first".)* From gobble-cli's root:
+
+```text
+# g10a
+python3 ../go-shared/scripts/check_claims.py docs/decisions/0076-PLAN-minion-sub-agents-on-any-model-over-in-process-acp.md \
+  --format index --repo gobble-cli=. --repo dotfiles=<dotfiles> --fetched <fetched> \
+  --placeholder '<gobble>=.' --placeholder '<acp-go-sdk2>=<acp-go-sdk2>' \
+  --placeholder '<go-llmprovider-sdk>=<go-llmprovider-sdk>' --placeholder '<magic-cli-remote>=<magic-cli-remote>' \
+  --placeholder '<dotfiles>=<dotfiles>' --placeholder '<scratch>=<scratch>' --placeholder '<gomodcache>=<gomodcache>'
+
+# g10b: the same arguments, and one more
+  --rev gobble-cli=HEAD
+```
+
+* Each right-hand `<name>` is that checkout's or directory's path on the host, given by the person running the gate and never written in a record.
+* `--repo gobble-cli=.` makes a scratch clone check itself, not the live checkout beside it (B6's stale-sibling warning). `--format index` keeps a marker line pasted into the PLAN from changing what
+  is checked (B5).
+* On this macOS machine, B6's search from gobble's checkout finds go-llmprovider-sdk and magic-cli-remote beside it and acp-go-sdk2 one level up. dotfiles is in neither, so g10 names it. A scratch
+  clone has no siblings, so there every repository is passed with `--repo`.
+* Without the `--fetched` and `--placeholder` arguments, the run fails by design: C11 for the fetched rows, C28 for the run rows, C30 for dotfiles.
+* The first output line, `check_claims.py: go-shared <rev>`, is quoted in the phase's execution record (A9, D11).
+* A14's `check-claims RECORD=…` Makefile target is gobble's option, not this record's requirement.
+
+### AP8 — Decisions, ruled 2026-12-16
+
+The owner ruled both open decisions on 2026-12-16 (AskUserQuestion, relayed by the coordinator). The original options are kept as written under each; the ruling governs, and each is a decided row in AP5.
+
+* **DN4 — Where P3a runs among this record's phases. Ruled: "P3a next, before P2b (Recommended)"; row C40.** The ruling puts the checker before gobble's 0076 P7; the question was where it goes relative to P2b and P2c.
+  1. **P3a next, before P2b (Recommended; chosen).** g10 needs only the index format, which P3a builds. P3b (the marker format, `--changed`, `--fixes`, `--plants`) serves the SDK's retirement, and gobble
+     needs none of it. Cost: P2b and P2c wait one phase. Meanwhile, `race` and `host` plants stay hand-run on the Linux machine, as gobble already runs them (0076-PLAN `:7070`). P3a's T2 measurement
+     on three hosts queues ahead of P2b's. H1's phase rows are put in the new run order, so `check_rows.py --phase P3a` does not ask for P2b's cases (done, H1's note of 2026-12-16).
+  2. **P3a and then P3b, both before P2b.** The checker lands whole, with its guide. Cost: P3b's 12 cases and its SDK parity run sit in front of P2b, and gobble needs none of them. Tool-run `race`
+     plants wait one phase more. H1 is reordered as under option 1.
+  3. **The order as written: P2b, P2c, then P3a.** Cost: g10 waits two phases (P2a alone took three passes). 0076 P7 either waits or runs g10 by hand again, against the ruling's "first".
+* **DN5 — Row C35: index rows at another revision. Ruled: "--rev for index rows (Recommended)"; rows C35 and C39.**
+  1. **`--rev NAME=REV` applies to index `read` rows too (Recommended; chosen).** Rows of that repository are read at REV, not at their pinned revision. With C24's text, `--rev gobble-cli=HEAD` lists each
+     moved line with its new line, and each gone anchor, which is what "Re-ground first" records. C35 becomes a P3a case; C15, the marker half, stays in P3b. Cost: one case and one plant in P3a, and, for
+     rows that cannot be refreshed because they are gone at HEAD, the retire rule (C39). A
+     `--rev` run fails by design wherever a line moved, so it runs as a second command beside g10, not as g10 (AP7's g10b). gobble refreshes its 170 rows pinned at `c447458` once, at P7's base.
+  2. **Index rows only at their pinned revisions, as A9 is written.** C35 becomes out of scope. Cost: g10 passes on those 170 rows for as long as `c447458` exists, whatever HEAD holds. Drift at HEAD
+     stays found by hand or by a scratch script, as it has been since 0076's P4a.
+  3. **A `--reground BASE` mode** that maps every pinned line to HEAD and reports held, moved, gone or ambiguous. A scratch script of 2026-12-16 does this, and found 25 held, 52 moved and 10 gone
+     among 87 of 0076's citations. Cost: a new mode with four verdicts, its own rows, cases and plants, and a second output format; larger than option 1, and its ambiguous verdict needs a rule of its
+     own.
+
+**The retire rule (C39), for rows gone at HEAD.** The 2026-12-16 scan found 10 of 87 citations gone. A gone row cannot be refreshed, so it would fail every `--rev` run for good. What the checker reports: C35's `found nowhere in <path>` or C23's `not at <name> REV`, exit 1. What the owner of the record under check does, at the phase whose base the run is made: moves the row out of the Evidence index into a table headed Id, Claim, Location, Anchor, Retired, Reason, under a heading of the record's choosing, with the date and why it is gone; keeps its Id and never reuses it; and amends any sentence in the record that cites the row as live evidence. The checker reads only a table whose header is the index header (B5), so the retired table is never checked and g10b can exit 0. Rows that moved are refreshed in place, not retired.
+
+### AP9 — What gobble-cli's 0076 needs once P3a lands
+
+This is text for gobble's own records; this repository writes nothing there. Lines are at gobble-cli `3e16518`.
+
+1. **R288** (0076-MADR `:1850`; 0076-PLAN `:1226`, `:5381`): a dated note. "go-shared's record" is go-shared `docs/decisions/0004-MADR-house-the-plant-tool.md`: Amendment A, with A9 (the checker) and
+   A14 (gobble's change text), both 2026-11-29, and this Amendment P. It was written, not pending. The plant tool is built (`02b9b00`, `9b49120`, `e4deec5`) and gobble has used it since P4a.
+2. **P1's promised amendment** (0076-PLAN `:1184`, `:1224-1226`). R96's test is go-shared's `plant.py --self-test`, its cases S7, S8, S9, S11 and S13, at or after `9b49120` (P1b). The "(tool)" row's
+   test is go-shared's `check_claims.py --self-test`, case C14, at or after P3a's commit. R288's test is AP7's g10 run with C22's plant. P1 then closes.
+3. **g10** (0076-PLAN `:187`): AP7's command replaces `python3 scripts/check_claims.py …`; its host stays this macOS machine.
+4. **"Re-ground first"** (0076-PLAN `:129-131`): as DN5 rules (option 1, 2026-12-16). It is g10a plus g10b (AP7), the rows that moved are refreshed in place, and the rows gone at HEAD are retired by C39's rule.
+5. **Gate lines.** The "g10 not applicable (no `scripts/check_claims.py`)" lines from P5c on stay as history. P7's Gates line names g10 with go-shared's checker, and P7's execution record quotes its
+   first line.
+6. **Rows that need scratch helpers** (O8: E14, E21, E22, E26, E28; and E22 and E28's `<gomodcache>`). Either commit their helpers under gobble's `scripts/`, with a dated note per row, or restate each
+   as a `read` row. Also name where the 21 fetched pages are kept, for `--fetched`. *(2026-12-16: the owner ruled this for gobble's 0076, "Commit helpers, keep pages (Recommended)": the helpers are committed under gobble's `scripts/` and the fetched pages are kept in a named durable place; gobble's records carry the row.)*
+7. **Docs left open in P1** (0076-PLAN `:1229`): `AGENTS.md`, `docs/guides/developing.md` and `docs/architecture.md`'s `scripts/` row point at go-shared's two scripts.
+
+### Consequences of Amendment P
+
+* Good, because g10 has a checker built for it, with every input gobble's index holds decided and tested: 17 new cases (C23 to C39), each with its own plant, and `--rev` finds drift at HEAD that a pinned run cannot.
+* Good, because Windows paths and line separators are decided before the three-OS CI (A11) meets them, not after a red run.
+* Neutral, because the contract is the draft's wherever the draft is sound; each difference in AP4 comes from a defect the draft shows or an input it leaves undecided.
+* Bad, because P3a grows from 13 to 30 cases (DN5 option 1 and C36 to C39 included), and its `--full` matrix grows with the square: 30 × 31 case runs against 13 × 14, about 5.1 times as many. T2's budget is the whole tool's, `42 × 43` (AP5's Counts).
+* Bad, because a `--rev` run fails by design, so a phase runs two commands and edits its record's index before g10b passes (C39).
+* Bad, under DN4 (ruled option 1), because `race` plants stay hand-run on the Linux machine for one more phase.
