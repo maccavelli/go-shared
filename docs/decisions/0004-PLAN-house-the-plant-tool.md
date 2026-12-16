@@ -1574,6 +1574,7 @@ The MADR's H1 map lists its phase rows in that order (done in the same edit as t
 Rows:
 
 * **Cases (30):** C1, C2, C3, C3b, C4, C9 to C14, C20, C21, and C23 to C39 (C35 by DN5; C36 to C38 the review's missing cases; C39 the retire rule).
+  *(2026-12-16, MADR Amendment Q: **Cases (35)**, adding C41 to C45; see "P3a deviation entry (2026-12-16): pass 2" below.)*
 * **Other rows:** T2, C22 and C40.
 
 Steps. Amendment A's and B's P3a steps stand, with these changes:
@@ -1603,12 +1604,12 @@ Steps. Amendment A's and B's P3a steps stand, with these changes:
 
 Gates:
 
-* G-st, with N = 30 cases + 30 self-plants, plus 1 when `--budget` is given.
+* G-st, with N = 30 cases + 30 self-plants, plus 1 when `--budget` is given. *(2026-12-16, Amendment Q: N = 35 + 35.)*
 * G-cp (C13, as before).
 * Step 6's parity run and step 6b's three runs (g10a, C22's planted run, g10b).
 * G-rows, `--phase P3a` (new to P3a, since Amendment P adds rows to the phase map). C40's plant: a scratch copy of the MADR with H1's P2b row before P3a's, on which the same command exits 1 with `FAIL <row>: no case` for P2b's rows.
 * G-rec, G-lint, G-disc, G-red and G-rev.
-* T2's measurement on three hosts (B2), with `R_final = 42 × 43`: the whole tool's 42 cases (P3a's 30 and P3b's 12) each run clean and under 42 self-plants. P3a's own matrix is `30 × 31`; the MADR's Consequences compare that figure, T2 uses the first.
+* T2's measurement on three hosts (B2), with `R_final = 42 × 43`: the whole tool's 42 cases (P3a's 30 and P3b's 12) each run clean and under 42 self-plants. P3a's own matrix is `30 × 31`; the MADR's Consequences compare that figure, T2 uses the first. *(2026-12-16, Amendment Q: `R_final = 47 × 48` = 2,256, the 47 cases being P3a's 35 and P3b's 12; P3a's own matrix `35 × 36`.)*
 
 **Exit.** No blocker. Every row of the phase is tested: each case row's case and its own self-plant, C22 by step 6b and its plant, and C40 by G-rows and its plant. Every plant is caught, each failing its own case and holding its
 declared neighbours. The gates are recorded with host and exit code. The docs rows are returned. The coordinator stages; the owner commits with `git commit --no-edit`.
@@ -1621,3 +1622,384 @@ repository writes nothing in gobble-cli.
 ### What this amendment does not do
 
 It builds nothing and runs no gate. It does not touch P2b, P2c, P3b or P4, except to move them after P3a under DN4. It writes nothing to any consuming repository.
+
+### P3a pass 1 execution record (2026-12-16)
+
+**P3a's steps as amended, and its exit, quoted verbatim.**
+
+Amendment A, "P3a — The claims checker's frame and the index format":
+
+> Rows C1 to C4, C9 to C14, C20, C21 (12 rows).
+>
+> 1. Re-ground; confirm no `scripts/check_claims.py` here (`git cat-file -e HEAD:scripts/check_claims.py` exits 128).
+> 2. Write the skeleton (MADR A9), the format detection, repository resolution, and the self-test frame with A10's rule. The fixture is a git repository holding a file at two commits, a fetched copy, and records in each format. The marker record is used only by C3's detection case in this phase.
+> 3. Write the 12 cases and self-plants; `--self-test` exits 1 on each.
+> 4. Build: detection (C3, C4); index rows at a revision, in the working tree, fetched and run (C9 to C12); malformed and duplicate rows (C13); reporting every failure (C14); the revision line (C20); the interpreter and `git` checks (C1, C21); unreadable records (C2).
+> 5. G-cp: let a duplicate id pass. Expect `FAIL case C13`.
+> 6. Parity, read-only: on a scratch clone of gobble-cli with its working tree laid over it, run go-shared's checker and the draft (`tools-draft/check_claims.py`) on `docs/decisions/0076-PLAN-minion-sub-agents-on-any-model-over-in-process-acp.md`. Use the same `--repo`, `--fetched` and `--placeholder` arguments, the other repositories' checkouts read-only. The two runs must give the same set of failing ids and the same exit code. A difference is a stop.
+> 7. Docs: `docs/architecture.md` gains the tree line and the `check_claims.py` subsection; `AGENTS.md` gains "Before every commit that touches `scripts/check_claims.py`, run `python3 scripts/check_claims.py --self-test` (needs `git`; offline; 0004-MADR A9)."
+>
+> Gates: G-st (N = 12 + 12), G-cp, step 6's two runs, G-rec, G-lint (6), G-disc, G-red, G-rev.
+
+Amendment B, "P3a, amended":
+
+> * It adds C3b, with an SDK-shaped fixture: a marker, an "Evidence index" heading and a four-column table. Detection reads the header row (MADR B5).
+> * It adds T2. The P1a measurement procedure runs here for `check_claims.py`, giving `B_claims = 2 × c_max × 25 × 26`.
+> * Gates: G-st (N = 13 + 13), G-cp (C13), the parity run, G-rec, G-lint (6), G-disc, G-red, G-rev.
+
+Amendment P, "P3a, amended by Amendment P" (its steps, gates and exit):
+
+> Rows:
+>
+> * **Cases (30):** C1, C2, C3, C3b, C4, C9 to C14, C20, C21, and C23 to C39 (C35 by DN5; C36 to C38 the review's missing cases; C39 the retire rule).
+> * **Other rows:** T2, C22 and C40.
+>
+> Steps. Amendment A's and B's P3a steps stand, with these changes:
+>
+> * **Re-ground first** (a new step, before step 1). Each result goes to `<scratch>/go-shared-0004-p3a/`, with its exit code captured before anything reads it.
+>    1. Every `path:line` MADR Amendment P cites is re-read by a script at the phase's base: the line at its cited revision, then at the base, reported as held, moved or gone. That covers gobble-cli's
+>       0076 MADR and PLAN (cited at `3e16518`), the draft (`<scratch>/g0076/tools-draft/check_claims.py`), and this repository's files. A moved line is a dated note in the execution record. A gone
+>       line, or a draft whose SHA-256 no longer begins `b07819b0618769e9`, is a stop.
+>    2. 0076's evidence index is re-counted at gobble's HEAD with the same script: rows, Marks, Revision forms, anchor kinds and placeholders (MADR AP3: 356 rows; 249 `read`, 72 `fetched`, 35 `run`;
+>       seven placeholders). A changed count is a dated note. A Mark, Revision form, anchor kind or placeholder AP3 does not list is a stop, because no row decides it.
+>    3. `git cat-file -e HEAD:scripts/check_claims.py` exits 128.
+> * **Step 2's fixture** gains the inputs of C23 to C34: a revision the fixture does not hold, and a file absent at a held one; a moved and a deleted anchor; the five malformed rows of C25; the three
+>    refused Locations of C26; `argv.py` under a directory named `a b\c` (POSIX); `sleep.py`; a record holding a Latin-1 byte, and a file holding a `0xff` byte; a file with a form feed and a LINE
+>    SEPARATOR inside one line, and its CRLF copy; rows shaped as 0076's G29 and W1; a fetched copy in C34's layout. C35 to C39 add: a two-commit fixture repository with an anchor moved and one deleted in the second commit, for `--rev`; the five Locations of C36 (`a.txt`, `a.txt:`, `a.txt:0`, `a.txt:x`, `a.txt:9-3`); `emit.py`, which writes the bytes `ff 6f 6b 0a`; a directory path, a gitlink path and a working-tree directory (C38); a record with a retired table (C39).
+> * **Step 3** writes 30 cases and 30 self-plants, each self-plant with its declared neighbours (MADR Amendment C, section C2). `--self-test` exits 1 on each new case.
+> * **Step 4** also builds the revision probe (C23), the found-at search (C24), the row and cell checks (C25), the Location refusal (C26), the run path (C27 to C29), the missing-checkout line (C30), the
+>    decoding (C31), the line split (C32), the cell reading (C33) and the fetched layout (C34); and `--rev` for index rows (C35), the line-part check (C36), the lenient `run` decode (C37), the file-type check (C38) and the index table's exact-header detection (C39).
+> * **Step 6, the parity run,** is amended. Go-shared's checker and the draft may differ only where an Amendment P row decides an outcome other than the draft's: C24's suffix, C25's rows,
+>   C27's substitution, C31's exit 2 and C32's lines. Each such difference is named in the execution record; any other difference is a stop.
+> * **Step 6b (new; row C22).** Make a scratch clone of gobble-cli at its HEAD, outside every tree. Run MADR AP7's g10 command there, with every repository passed by `--repo`, since a scratch clone has
+>   no siblings, and every placeholder given.
+>   * Record the exit code, the first line and each `FAIL` line, each `FAIL` placed as moved or gone by C24's text.
+>   * Then C22's plant: in that clone, move G1's Location by one line and rename K38's anchor. The run must exit 1, and its `FAIL` lines must be the unplanted run's plus exactly two, G1 and K38.
+>   * gobble-cli's `git status --porcelain` is unchanged by both runs.
+>   * **Then g10b (C35, DN5), the same command with `--rev gobble-cli=HEAD`.** Record its exit code and each `FAIL` line, each placed as moved (`found at [M]`) or gone (`found nowhere` or `not at`). It is expected to exit 1 on the 2026-12-16 scan's moved and gone rows. Writing the refreshes and retirements into gobble's 0076 is gobble's phase, not this one's: this step only reports them, and C39's rule is what that phase follows. gobble-cli's tree is unchanged by this run too.
+> * **Step 7's docs** stand: the `check_claims.py` subsection in `docs/architecture.md` (now with AP7's invocation and C25's three Marks) and the `AGENTS.md` pre-add sentence.
+>
+> Gates:
+>
+> * G-st, with N = 30 cases + 30 self-plants, plus 1 when `--budget` is given.
+> * G-cp (C13, as before).
+> * Step 6's parity run and step 6b's three runs (g10a, C22's planted run, g10b).
+> * G-rows, `--phase P3a` (new to P3a, since Amendment P adds rows to the phase map). C40's plant: a scratch copy of the MADR with H1's P2b row before P3a's, on which the same command exits 1 with `FAIL <row>: no case` for P2b's rows.
+> * G-rec, G-lint, G-disc, G-red and G-rev.
+> * T2's measurement on three hosts (B2), with `R_final = 42 × 43`: the whole tool's 42 cases (P3a's 30 and P3b's 12) each run clean and under 42 self-plants. P3a's own matrix is `30 × 31`; the MADR's Consequences compare that figure, T2 uses the first.
+>
+> **Exit.** No blocker. Every row of the phase is tested: each case row's case and its own self-plant, C22 by step 6b and its plant, and C40 by G-rows and its plant. Every plant is caught, each failing its own case and holding its
+> declared neighbours. The gates are recorded with host and exit code. The docs rows are returned. The coordinator stages; the owner commits with `git commit --no-edit`.
+
+**Approval.** The owner, 2026-12-16 (AskUserQuestion, relayed by the coordinator), exact: **"Accept; build P3a next (Recommended)"**: MADR Amendment P accepted, this plan's Amendment P approved, DN4 putting P3a before P2b. P3a only, pass 1, a fresh builder. Every output named below is under `<scratch>/gs-p3a/`, this session's scratch directory, each with its exit code captured before anything read it.
+
+**Re-ground** (`reground.py`, at go-shared `6a3c188` and gobble-cli `ab46c97`; `reground.txt`, exit 0):
+
+* Amendment P's 0076 cites, read at `3e16518` and found at gobble-cli `ab46c97`: none gone. Every line moved by gobble's later commits, for example PLAN `:187` (g10) to `:200`, `:129-131` ("Re-ground first") to `:142-144`, `:5790-5792` (the index heading) to `:6093-6095`, `:6197` (C22's plant row) to `:6500`, `:6198` to `:6501`, `:6533` to `:6840`, `:6177-6181` to `:6480-6484`, `:3129` to `:3149`, `:6980` to `:7299`, `:7070` to `:7390`, `:1184` to `:1198`, `:1229` to `:1243`, `:1906-1907` to `:1920-1921`, `:5556-5558` to `:5833-5835`; MADR `:1850` (R288) to `:1861`.
+* Four cites are the same table rows with a dated note added in place by gobble's MADR Amendment 42 (2026-12-16): PLAN `:1224`, `:1225` and `:1226` (R96, the "(tool)" row, R288) at `:1238-1240`, and `:5381` (R288's row-map line) at `:5645`. An exact-text match first reported them gone; the script was widened to accept a row whose old text is its prefix, or equals it once a `*(2026-12-…)*` note is removed, and then reported them held. No cited line is gone.
+* The draft at `<old-scratch>/g0076/tools-draft/check_claims.py` still hashes to `b07819b0618769e9…`, so its cites (`:84-95`, `:117`, `:130-135`, `:139`, `:151-153`, `:158`, `:232-235`) hold.
+* 0076's index at gobble-cli `ab46c97`: one table (line 6095), 356 rows, none malformed, no duplicate id; ids G 173, K 39, W 64, E 35, D 20, M 11, V 8, L 6; Marks `read` 249, `fetched` 72, `run` 35; Revisions ``<name> `<rev>` `` 246 (gobble-cli `c447458` 170, acp-go-sdk2 `v1.38.0` 39, dotfiles `a50536d` 20, magic-cli-remote `5ace3995` 11, go-llmprovider-sdk `v1.35.0` 6), `gobble-cli working tree` 3, fetched 72, run notes 35; run anchors text 25, `exit=N` 6, `(empty)` 2, `^prefix` 2; commands `git` 30, `python3 -I` 5; placeholders `<gobble>` 15, `<scratch>` 5, `<dotfiles>` 3, `<acp-go-sdk2>` 2, `<go-llmprovider-sdk>` 2, `<gomodcache>` 2, `<magic-cli-remote>` 1. Every count is AP3's; no Mark, Revision form, anchor kind or placeholder AP3 does not list.
+* `git cat-file -e HEAD:scripts/check_claims.py` exited 128 (`catfile.txt`).
+
+**What P3a built.** `scripts/check_claims.py` (new, standard library, floor 3.12), and its `--self-test`:
+
+* The frame (A9): the command line (`RECORD...`, `--format`, `--repo`, `--rev`, `--search`, `--fetched`, `--placeholder`, `--heading`, `--self-test`, `--full`, `--budget`); the interpreter check (C1); the revision line (C20); a record that is not a file, cannot be read or is not UTF-8, exit 2 (C2, C31); format detection by the tables, a record holding both exit 2 without `--format` (C3, C3b); `FAIL <record>: no evidence rows` (C4); every failing row reported and the check going on (C14); repositories in B6's order (`--repo`, `self`, the record's top-level's parent and grandparent, or `--search`), `no checkout of <name> (pass --repo <name>=DIR)` (C30).
+* The index format: only tables under the exact six-column header (B5, C39); malformed rows, a wrong cell count, a duplicate id and a row split off by a blank line (C13, C25); Locations refused when absolute, holding `..` or `\`, or with a missing, zero, non-numeric or reversed line part (C26, C36); `read` rows at a revision, with `--rev NAME=REV` applying to them (C9, C35), a commit probe, `git ls-tree` for the path's type and `git cat-file blob` (C23, C38), and in a working tree (C10); the found-at search (C24); `fetched` rows, their digest and their `<slug>/<slug>.md` layout (C11, C34); `run` rows split first, then substituted per argument, a placeholder left a `FAIL`, `git` and `python3` only, a 120 s limit with the process tree killed, output decoded leniently (C12, C27, C28, C29, C37); files decoded with replacement and split on `\n` only (C31, C32); the draft's cell reading (C33).
+* The marker format's passing path, which C3 and C3b need ("its rows checked; exit 0"): the marker line, the SDK's row shape and the text on line N at the marker's revision. Its failure lines exist but have no case until P3b (C5 to C8).
+* Not built, as P3b's: `--changed`, `--json`, `--fixes`, `--plants`, and the evidence-index guide.
+
+**Red first.** The cases and the 30 `SELF_PLANTS` entries were written first, against a skeleton whose checker did nothing (`red1.txt`): exit 1, `60 checks, 2 passed, 58 failed`. 29 of the 30 cases failed; every self-plant but C21's failed `anchor found 0 times`. C21's case held on the skeleton because the code it tests, the self-test's `git` check, is the self-test frame itself; its plant was seen to fail it there: `ok self-plant C21: case C21 reports it (exit 3; want 2 and the PATH line …)`.
+
+**Green, and the full matrix** (this Mac, Python 3.14.10):
+
+* `build1.txt`, the first build, local mode: every case `ok`; exit 1 on one line, `FAIL self-plant C24: also fails C35`.
+* `full1.txt`, `--self-test --full`: exit 1, `FAIL self-plant C14: also fails C29, C35; undeclared neighbour(s) C29, C35` and `FAIL self-plant C24: also fails C35`. Both plants were swapped (the deviation entry below).
+* `full2.txt`, `--self-test --full` after the swaps: exit 0, `took 197.6 s`, `930 case runs`, `60 checks, 60 passed, 0 failed`: 30 cases, each run clean and under each of the 30 self-plants (30 × 31).
+
+**Each self-plant's verdict** (`full2.txt`; every plant ran against all 30 cases; temporary paths shown as `<tmp>`):
+
+* `ok self-plant C1: case C1 reports it (check_python gave None and None); 29 other case(s) hold`
+* `ok self-plant C2: case C2 reports it (no-such-record.md: exit 2; want 2 and '<record>: not a file' on stderr); 29 other case(s) hold`
+* `ok self-plant C3: case C3 reports it (no --format: exit 0; want 2 naming both formats); 29 other case(s) hold`
+* `ok self-plant C3b: case C3b reports it (exit 2; want 0 and 2 of 2 pass, read as the marker format); 29 other case(s) hold`
+* `ok self-plant C4: case C4 reports it (exit 0; want 1 and no evidence rows); 29 other case(s) hold`
+* `ok self-plant C9: case C9 reports it (exit None; want 1 with one FAIL line per record holding ['anchor not on a.txt:1 at self 91c33a4774c4a81b7590c8cfe5de41dc4de2ebc6', 'line 9 past the en…); 29 other case(s) hold`
+* `ok self-plant C10: case C10 reports it (the working tree's line: exit 1; want 0); 29 other case(s) hold`
+* `ok self-plant C11: case C11 reports it (exit 1; want 1 with one FAIL line per record holding ['sha256', 'no fetched copy of https://example.com/gone.md']); 29 other case(s) hold`
+* `ok self-plant C12: case C12 reports it (exit 0; want 1, X6 alone failing as not allowed, 5 of 6 pass); 29 other case(s) hold`
+* `ok self-plant C13: case C13 reports it (exit 1; want 1 with one FAIL line per record holding ['malformed row: 5 cells, want 6', 'duplicate id']); 29 other case(s) hold`
+* `ok self-plant C14: case C14 reports it (exit 1; want 1, T1 and T2 failing, 1 of 3 pass); 29 other case(s) hold`
+* `ok self-plant C20: case C20 reports it (first lines [(2, ''), (2, '')], want [(2, 'check_claims.py: go-shared unversioned'), (2, 'check_claims.py: go-shared 5d0436e')]); 29 other case(s) hold`
+* `ok self-plant C21: case C21 reports it (exit 3; want 2 and the PATH line); 29 other case(s) hold`
+* `ok self-plant C23: case C23 reports it (exit 1; want 1 with one FAIL line per record holding ['absent.txt not at self 91c33a4774c4a81b7590c8cfe5de41dc4de2ebc6', 'revision 0123456789abcdef012…); 29 other case(s) hold`
+* `ok self-plant C24: case C24 reports it (exit 1; want 1 with one FAIL line per record holding ['; found at [3]', '; found nowhere in a.txt', '; found at [1, 3]']); 29 other case(s) hold`
+* `ok self-plant C25: case C25 reports it (exit 1; want 1 with one FAIL line per record holding ['(no id) (line 7): malformed row: the Id cell is empty', 'malformed row: the Location cell is em…); 29 other case(s) hold`
+* `ok self-plant C26: case C26 reports it (exit 1; want 1 with one FAIL line per record holding ['malformed location '/a.txt:1': the path is absolute', 'malformed location 'C:/a.txt:1': the pat…); 29 other case(s) hold`
+* `ok self-plant C27: case C27 reports it (exit 1, argv ['<tmp>/0134-c27/a', 'bc']; want 0 and ['<tmp>/0134-c27/a b\\c']); 29 other case(s) hold`
+* `ok self-plant C28: case C28 reports it (exit 1; want 1 with one FAIL line per record holding ['placeholder <nobody> not given (--placeholder <nobody>=PATH)']); 29 other case(s) hold`
+* `ok self-plant C29: case C29 reports it (exit 0; want 1, S1 timed out, 1 of 2 pass); 29 other case(s) hold`
+* `ok self-plant C30: case C30 reports it (exit 0; want 1 with one FAIL line per record holding ['no checkout of no-such-repo-c30 (pass --repo no-such-repo-c30=DIR)']); 29 other case(s) hold`
+* `ok self-plant C31: case C31 reports it (a Latin-1 record: exit 1; want 2 and 'check_claims.py: <tmp>/fix/records/c31-latin1.md: not UTF-8 at byte 10'); 29 other case(s) hold`
+* `ok self-plant C32: case C32 reports it (exit 1; want 0, 2 of 2 pass); 29 other case(s) hold`
+* `ok self-plant C33: case C33 reports it (exit 1; want 0, 3 of 3 pass); 29 other case(s) hold`
+* `ok self-plant C34: case C34 reports it (exit 1; want 0, 1 of 1 pass); 29 other case(s) hold`
+* `ok self-plant C35: case C35 reports it (exit 0; want 1 with one FAIL line per record holding ['R1 (line 7): anchor not on r.txt:2 at self HEAD; found at [3]', 'R2 (line 7): anchor not on r.t…); 29 other case(s) hold`
+* `ok self-plant C36: case C36 reports it (exit None; want 1 with one FAIL line per record holding ['malformed location 'a.txt': no line part', 'malformed location 'a.txt:': no line number', 'm…); 29 other case(s) hold`
+* `ok self-plant C37: case C37 reports it (exit None; want 0, 1 of 1 pass); 29 other case(s) hold`
+* `ok self-plant C38: case C38 reports it (exit 1; want 1 with one FAIL line per record holding ['dir is not a file at self 91c33a4774c4a81b7590c8cfe5de41dc4de2ebc6', 'sub is not a file at self…); 29 other case(s) hold`
+* `ok self-plant C39: case C39 reports it (the row retired: exit 1; want 0); 29 other case(s) hold`
+
+**Gates.**
+
+| Gate | Command | Host | Result |
+| :--- | :--- | :--- | :--- |
+| G-st | `python3 scripts/check_claims.py --self-test` | this Mac, Python 3.14.10 | exit 0, `took 48.8 s`, `112 case runs`, `60 checks, 60 passed, 0 failed` (`gst-314.txt`) |
+| G-st | `python3.12 scripts/check_claims.py --self-test` | this Mac, Homebrew Python 3.12.15 | exit 0, `took 48.7 s`, `112 case runs`, `60 checks, 60 passed, 0 failed` (`gst-312.txt`) |
+| G-st with `--budget` | `python3 scripts/check_claims.py --self-test --budget 2193` | this Mac | exit 0, `took 48.6 s`, `61 checks, 61 passed, 0 failed` (the budget is one more check; `gst-budget.txt`) |
+| G-cp (C13) | `plant.py --repo <scratch clone of go-shared with the phase's files> gcp-plants.json`: one `command` plant, `if problem is None and ident in seen:` made `if False:` in `scripts/check_claims.py`, `command` `python3 scripts/check_claims.py --self-test`, `want` `FAIL case C13` | this Mac, scratch | exit 0, `CAUGHT duplicate-id-passes [C13]: FAIL case C13: exit 1; want 1 with one FAIL line per record holding ['malformed row: 5 cells, want 6', 'duplicate id']; …`, `plants: 1 run, 1 caught, 0 not caught`; plant.py's unplanted baseline of the same command passed first; the clone's status unchanged (`gcp.txt`) |
+| G-rows | `python3 tools/check_rows.py --madr docs/decisions/0004-MADR-house-the-plant-tool.md --phase P3a --output <plant.py's P2a pass 3 local output> --output full2.txt` | this Mac | exit 0, `check_rows: 146 rows in the tables, 146 in the map, 107 case rows up to P3a checked, 0 failed` (`grows.txt`). `plant.py` is byte-identical to P2a pass 3's final copy (SHA-256 `f7502a9d…` both), so that run's output stands for its 77 rows |
+| G-rows' plant | the same command on a scratch copy of the MADR with a row `C99` added to B7's table | this Mac, scratch | exit 1, one line, `FAIL C99: in a table, not in the phase map` (`grows-own-plant.txt`) |
+| C40's plant | the same command on a scratch copy of the MADR with H1's P2b row before P3a's | this Mac, scratch | exit 1, `FAIL <row>: no case` and `no self-plant` for each of P2b's eight case rows (S6b, S19c, S30, S31, S31b, S32, S32b, S32c), `115 case rows up to P3a checked, 16 failed` (`grows-c40-plant.txt`) |
+| G-rec | `python3 scripts/check_records.py --check-all` | this Mac | exit 0, no output (`gates/gate-rec.txt`); its plant, a broken relative link appended to a scratch clone's `docs/README.md`: exit 1, `broken relative link: docs/README.md:38: no-such-file.md` |
+| G-lint | `npx --yes markdownlint-cli2@0.23.2` | this Mac | exit 0, `Linting: 5 files`, `0 issues` (5, not Amendment A's 6: the plants guide is P2c's, which now runs after P3a); its plant, a 213-character line with spaces past column 200 in a scratch clone's `docs/architecture.md`: exit 1, `MD013/line-length Line length [Expected: 200; Actual: 213]`. A first plant of 210 `x` characters passed, because MD013 allows a long line with no space past the limit; the plant was given spaces |
+| G-disc | `python3 scripts/check_disclosure.py --repo <scratch clone with the phase's files, the new one intent-to-add>` | this Mac, scratch | exit 0, `disclosure: 29 files scanned, 0 finding(s), 0 unreadable`; its plant, a home path appended to the clone's `scripts/check_claims.py`: exit 1, `scripts/check_claims.py:1412: macOS home path` |
+| G-red | `python3 ~/.global-git-hooks/github-disclosure.py redact`, no `--apply`, in that clone | this Mac, scratch | `redact: would edit 0 file(s)`; its plant, this host's own home path in the copy (the deny list names the local account, so a made-up account first gave 0): `would edit 1 file(s)` |
+| G-rev | `code-reviewer` on the diff | — | not run by the builder: the coordinator's step |
+
+**T2, `B_claims`** (B2's procedure, Amendment C's `--full`; `measure.py`, `t2/`): `check_claims.py --self-test --full`, three runs on each host, one host's runs at a time; every run exit 0 with `60 checks, 60 passed, 0 failed` and `930 case runs`.
+
+| Host | Runs (`took`) | `R` | slowest `c = W / R` |
+| :--- | :--- | :--- | :--- |
+| this Mac (Python 3.14.10, local) | 194.2, 194.4, 194.3 s | 930 | 0.209032 s |
+| the Linux machine (`run-on-host --need linux --no-wsl`; landed on the Linux machine, not WSL) | 123.6, 125.7, 125.1 s | 930 | 0.135161 s |
+| the Windows laptop (`run-on-host --need windows`, `python`) | 564.6, 564.0, 564.2 s | 930 | 0.607097 s |
+
+`c_max` is the Windows laptop's, 564.6 s / 930 = 0.607097 s. `B_claims = 2 × c_max × 42 × 43 = 2 × 0.607097 × 1,806 = 2,192.8 s`, taken as **2,193 s** (T2's budget; P4's CI step limit would be `ceil(2,193 / 60) = 37` minutes). Every run on every host was green, so the 30 cases and plants hold on Windows too (C27's Windows input, C29's `taskkill`, C21's empty `PATH`). T2's plant: `--self-test --budget 0.01`, exit 1, `FAIL self-test: took 48.9 s, budget 0.01 s`, `61 checks, 60 passed, 1 failed` (`t2-plant.txt`).
+
+**Step 6, the parity run, and step 6b, g10** (`run_g10.py`, `g10/`). A scratch `git clone --shared` of gobble-cli at `ab46c97`, outside every tree; gobble-cli's working tree was clean but for one modified file of another stream's, so the clone is its working tree. Every repository passed by `--repo` (gobble-cli `.`, and the live checkouts of dotfiles, acp-go-sdk2, go-llmprovider-sdk and magic-cli-remote, read-only) and every placeholder given: `<gobble>=.`, each repository's checkout, `<gomodcache>` the Go module cache, `<scratch>` and `--fetched` the directories of the earlier session that wrote 0076's evidence (`<old-scratch>/minionplan` for the O8 helpers, `<old-scratch>/minionplan-fetch` for the 21 fetched pages, AP3's layout). Those inputs exist on this Mac and were read in place, unchanged; none was written for this run. The tool's first line in every run was `check_claims.py: go-shared 6a3c188-dirty`: this phase is not committed yet, so C22's "no `dirty`" applies to gobble's P7 run against P3a's commit, not to this one.
+
+* **g10a** (AP7's command): exit 1, `347 of 356 pass`, nine `FAIL` lines. Seven are `run` rows whose output drifted at the other repositories' current heads, each the anchor against the output: E1 (`'v1.38.0-2-gf263ee7' not in the output ('v1.38.0-5-g629b869')`), E3 (`'v1.35.1' … ('v1.35.2-8-g3f75581')`), E4 (`'v1.35.1' … ('v1.35.2')`), E11 (`exit 0, output 'acpext/v0.7.0'; want none`), E13 (`'5ace3995' … ('9e26d284')`), E17 (`'a50536d' … ('520473c')`), E35 (`'3817 bytes, OK' not in the output`; the output names a file of `<dotfiles>` at 3978 bytes). Two are working-tree rows, each a moved line by C24's text: G172 `anchor not on docs/architecture.md:203 in gobble-cli's working tree; found at [217]`, G173 `anchor not on README.md:458 in gobble-cli's working tree; found at [493]`. No gone anchor. Every `read` row pinned at a revision and every `fetched` row passed, and so did the five O8 rows with the earlier session's helpers.
+* **Parity** (step 6, the draft on the same clone with the same `--repo`, `--fetched` and `--placeholder` arguments): exit 1, the same nine failing ids, `claims: 356 checked, 347 passed, 9 failed`. Same set, same exit code. The texts differ only where Amendment P decides: G172's and G173's lines carry C24's suffix where the draft prints `line N is '…'`.
+* **C22's plant**: in the clone's copy of the PLAN, G1's Location `acpserver/agent.go:763` made `:764` and K38's anchor `Error *Error` made `Failure *Error`. Exit 1, `345 of 356 pass`; the failing ids are the unplanted run's nine plus exactly G1 and K38 (planted minus unplanted `['G1', 'K38']`, unplanted minus planted `[]`): `G1 (line 6097): anchor not on acpserver/agent.go:764 at gobble-cli c447458; found at [763]` (moved) and `K38 (line 6304): anchor not on types_gen.go:17710 at acp-go-sdk2 v1.38.0; found nowhere in types_gen.go` (gone). The clone's PLAN was restored with `git checkout` in the clone.
+* **g10b** (`--rev gobble-cli=HEAD` added): exit 1, `259 of 356 pass`, 97 `FAIL` lines: the same seven `run` rows; 76 moved, `found at [M]` (74 gobble-cli rows read at `HEAD`, and G172 and G173); 14 gone, `found nowhere in <path>`: G3, G5, G6, G21, G25, G29, G30 (`acpserver/agent.go`), G36 (`acpserver/prompt.go`), G39 (`acpserver/commands.go`), G44 (`acpserver/rules.go`), G102, G103, G119 (`go.mod`) and G124 (`docs/architecture.md`); none `not at`. Refreshing the 76 and retiring the 14 by C39's rule is gobble's 0076 phase, not this one's.
+* **AP7's by-design run, without `--fetched`, `<scratch>` and `<gomodcache>`** (`g10a-no-inputs.txt`, added to show how missing inputs read): exit 1, `270 of 356 pass`: the nine above, the 72 fetched rows (V1 to V8, W1 to W64) as `a fetched row needs --fetched DIR` (C11), and the five O8 rows (E14, E21, E22, E26, E28) as `placeholder <scratch> not given (--placeholder <scratch>=PATH)` (C28).
+* gobble-cli's `git status --porcelain` was the same before and after every run (one modified 0087 PLAN of another stream's, untouched).
+
+**Docs rows:**
+
+* `docs/architecture.md:26` — fixed: the tree line `scripts/check_claims.py`.
+* `docs/architecture.md:194` (to `:245`), the new `scripts/check_claims.py` subsection — fixed: AP7's invocation, `--rev`, both formats, C25's three Marks, the rows a malformed row covers, repository resolution and B6's stale-sibling warning, the output and exits, `--self-test`, and the P3b modes named as not yet built.
+* `AGENTS.md:114` — fixed: "Before every commit that touches `scripts/check_claims.py`, run `python3 scripts/check_claims.py --self-test` (needs `git`; offline; 0004-MADR A9)."
+* `docs/README.md:25` — fixed: the 0004 PLAN row's status names P3a pass 1 built.
+* `README.md` and `docs/README.md` "I want to…": "check a record's evidence index" — open: P3b's row (Amendment A's Docs rows), with its guide.
+* docs: searched `README.md`, `AGENTS.md`, `docs/README.md`, `docs/architecture.md`.
+
+### P3a deviation entries (2026-12-16), pass 1
+
+* **Two self-plants swapped under MADR A10.** The full matrix (`full1.txt`) showed two rows' plants, as their Plant cells name them, failing a second case:
+  * C14's "the loop stops at the first failure" also failed C29 (its outcome "the next row is checked" is the same property) and C35. It became "only a record's first failing row is printed": the `FAIL` line under `if failed == 1:`. C14's two false rows then give one line, and C29's and C35's cases hold.
+  * C24's "the search removed, so every miss reads found nowhere" also failed C35, whose outcome holds C24's `found at [3]`. It became "only the first line holding the anchor is listed" (`[:1]`), and C24's case gained a third input, `a.txt:2` with the anchor `line`, whose outcome is `found at [1, 3]`; the row's outcome names every such line.
+  * After the swaps `full2.txt` passed with every plant failing its own case alone. A10 records a swap here; the MADR's Plant cells for C14 and C24 are not edited, and the script's `SELF_PLANTS` comment names both.
+* **How the cases are laid out, so that one plant fails one case.** Each case whose row names several failing inputs runs them as several records in one command, each record holding one failing row (C9, C11, C13, C23, C24, C25, C26, C36, C38), so C14's plant is not met by them. C35's rows are in two records of the same two-commit repository, checked in one command: the moved row with the unmoved row, the run row and the fetched row; the gone row with a second unmoved row. C39's row "back in the index" is pinned at `HEAD`, so it fails at its own revision and C35's plant (`--rev` ignored) does not hide it. C29's and C37's commands name their helpers relative to the record's top-level, not by placeholder, so C27's plant (substitution before the split) does not break them on Windows. C11's and C35's fetched pages have one-segment URLs, so C34's plant (`/` kept in the slug) does not reach them; C34's own page is W1's URL.
+* **C9's text read through C35's.** C9 (A12) says `FAIL …: anchor not on line …`; C35 (Amendment P) fixes the line as `anchor not on <path>:<range> at <name> REV; found at [M, …]`. The tool prints C35's form for every miss at a revision, and `anchor not on <path>:<range> in <name>'s working tree` or `<URL>:<N> in its fetched copy` for the other two kinds, each with C24's suffix. The record may want C9's cell to say so; it is not edited here.
+* **The brief's premise on g10's inputs.** The brief said the 72 fetched pages and the five O8 helpers did not exist yet. Both are on this Mac in the earlier session's scratch directory that AP3 names, so step 6b ran with them, read-only; the run without them is reported beside it, as AP7 says it fails.
+
+**Pass count:** P3a pass 1 of at most 2. Built; awaiting the coordinator's code review (G-rev), staging, and the owner's commit.
+
+### P3a deviation entry (2026-12-16): pass 2, the code review's finding pulled in
+
+**Found.** The coordinator's code review of pass 1 (G-rev) found reads that can leave their roots, which no row covers: a working-tree row follows a symlink outside the repository; a
+fetched page's URL path `..` reads outside `--fetched`; a repository name `..` resolves to the search directory's parent. Also, git calls have no timeout, and `--placeholder` does not
+check its `<name>` form. A minor doc error (`docs/architecture.md`'s `(empty)` and `^text`) and an open note on C9's text came with it. The review's evidence is MADR AQ1.
+
+**The ruling.** The owner, 2026-12-16 (AskUserQuestion, relayed by the coordinator), the label exact: **"Pull in: P3a pass 2 (Recommended)"**. The option's text, exact: "A dated 0004
+amendment adds rows for all three (paths kept inside their root after resolving, repo names `.`/`..` refused, git-call timeouts, placeholder form), each with a case and plant; a fresh
+builder does pass 2 with the reviewer's doc fix; then a delta review."
+
+**What changes.** MADR Amendment Q adds rows C41 to C45 to P3a, each a case with its own self-plant. P3a's cases become 35 (G-st N = 35 + 35), H1 maps 151 rows, and T2's
+`R_final` becomes `47 × 48`, so `B_claims` is re-measured on the three hosts (B2). P3a's steps, gates and exit are otherwise unchanged; pass 2 adds no file to the phase: it changes
+`scripts/check_claims.py`, `docs/architecture.md`, `docs/README.md` and the two records. This is P3a's last pass: a third is a deviation.
+
+### P3a pass 2 execution record (2026-12-16)
+
+**P3a's steps, gates and exit as they stand, quoted verbatim.** Amendment A's and B's are quoted in the pass 1 record above and are unchanged. Amendment P, "P3a, amended by Amendment P", with its dated notes of Amendment Q:
+
+> Rows:
+>
+> * **Cases (30):** C1, C2, C3, C3b, C4, C9 to C14, C20, C21, and C23 to C39 (C35 by DN5; C36 to C38 the review's missing cases; C39 the retire rule).
+>   *(2026-12-16, MADR Amendment Q: **Cases (35)**, adding C41 to C45; see "P3a deviation entry (2026-12-16): pass 2" below.)*
+> * **Other rows:** T2, C22 and C40.
+>
+> Steps. Amendment A's and B's P3a steps stand, with these changes:
+>
+> * **Re-ground first** (a new step, before step 1). Each result goes to `<scratch>/go-shared-0004-p3a/`, with its exit code captured before anything reads it.
+>    1. Every `path:line` MADR Amendment P cites is re-read by a script at the phase's base: the line at its cited revision, then at the base, reported as held, moved or gone. That covers gobble-cli's
+>       0076 MADR and PLAN (cited at `3e16518`), the draft (`<scratch>/g0076/tools-draft/check_claims.py`), and this repository's files. A moved line is a dated note in the execution record. A gone
+>       line, or a draft whose SHA-256 no longer begins `b07819b0618769e9`, is a stop.
+>    2. 0076's evidence index is re-counted at gobble's HEAD with the same script: rows, Marks, Revision forms, anchor kinds and placeholders (MADR AP3: 356 rows; 249 `read`, 72 `fetched`, 35 `run`;
+>       seven placeholders). A changed count is a dated note. A Mark, Revision form, anchor kind or placeholder AP3 does not list is a stop, because no row decides it.
+>    3. `git cat-file -e HEAD:scripts/check_claims.py` exits 128.
+> * **Step 2's fixture** gains the inputs of C23 to C34: a revision the fixture does not hold, and a file absent at a held one; a moved and a deleted anchor; the five malformed rows of C25; the three
+>    refused Locations of C26; `argv.py` under a directory named `a b\c` (POSIX); `sleep.py`; a record holding a Latin-1 byte, and a file holding a `0xff` byte; a file with a form feed and a LINE
+>    SEPARATOR inside one line, and its CRLF copy; rows shaped as 0076's G29 and W1; a fetched copy in C34's layout. C35 to C39 add: a two-commit fixture repository with an anchor moved and one deleted in the second commit, for `--rev`; the five Locations of C36 (`a.txt`, `a.txt:`, `a.txt:0`, `a.txt:x`, `a.txt:9-3`); `emit.py`, which writes the bytes `ff 6f 6b 0a`; a directory path, a gitlink path and a working-tree directory (C38); a record with a retired table (C39).
+> * **Step 3** writes 30 cases and 30 self-plants, each self-plant with its declared neighbours (MADR Amendment C, section C2). `--self-test` exits 1 on each new case.
+> * **Step 4** also builds the revision probe (C23), the found-at search (C24), the row and cell checks (C25), the Location refusal (C26), the run path (C27 to C29), the missing-checkout line (C30), the
+>    decoding (C31), the line split (C32), the cell reading (C33) and the fetched layout (C34); and `--rev` for index rows (C35), the line-part check (C36), the lenient `run` decode (C37), the file-type check (C38) and the index table's exact-header detection (C39).
+> * **Step 6, the parity run,** is amended. Go-shared's checker and the draft may differ only where an Amendment P row decides an outcome other than the draft's: C24's suffix, C25's rows,
+>   C27's substitution, C31's exit 2 and C32's lines. Each such difference is named in the execution record; any other difference is a stop.
+> * **Step 6b (new; row C22).** Make a scratch clone of gobble-cli at its HEAD, outside every tree. Run MADR AP7's g10 command there, with every repository passed by `--repo`, since a scratch clone has
+>   no siblings, and every placeholder given.
+>   * Record the exit code, the first line and each `FAIL` line, each `FAIL` placed as moved or gone by C24's text.
+>   * Then C22's plant: in that clone, move G1's Location by one line and rename K38's anchor. The run must exit 1, and its `FAIL` lines must be the unplanted run's plus exactly two, G1 and K38.
+>   * gobble-cli's `git status --porcelain` is unchanged by both runs.
+>   * **Then g10b (C35, DN5), the same command with `--rev gobble-cli=HEAD`.** Record its exit code and each `FAIL` line, each placed as moved (`found at [M]`) or gone (`found nowhere` or `not at`). It is expected to exit 1 on the 2026-12-16 scan's moved and gone rows. Writing the refreshes and retirements into gobble's 0076 is gobble's phase, not this one's: this step only reports them, and C39's rule is what that phase follows. gobble-cli's tree is unchanged by this run too.
+> * **Step 7's docs** stand: the `check_claims.py` subsection in `docs/architecture.md` (now with AP7's invocation and C25's three Marks) and the `AGENTS.md` pre-add sentence.
+>
+> Gates:
+>
+> * G-st, with N = 30 cases + 30 self-plants, plus 1 when `--budget` is given. *(2026-12-16, Amendment Q: N = 35 + 35.)*
+> * G-cp (C13, as before).
+> * Step 6's parity run and step 6b's three runs (g10a, C22's planted run, g10b).
+> * G-rows, `--phase P3a` (new to P3a, since Amendment P adds rows to the phase map). C40's plant: a scratch copy of the MADR with H1's P2b row before P3a's, on which the same command exits 1 with `FAIL <row>: no case` for P2b's rows.
+> * G-rec, G-lint, G-disc, G-red and G-rev.
+> * T2's measurement on three hosts (B2), with `R_final = 42 × 43`: the whole tool's 42 cases (P3a's 30 and P3b's 12) each run clean and under 42 self-plants. P3a's own matrix is `30 × 31`; the MADR's Consequences compare that figure, T2 uses the first. *(2026-12-16, Amendment Q: `R_final = 47 × 48` = 2,256, the 47 cases being P3a's 35 and P3b's 12; P3a's own matrix `35 × 36`.)*
+>
+> **Exit.** No blocker. Every row of the phase is tested: each case row's case and its own self-plant, C22 by step 6b and its plant, and C40 by G-rows and its plant. Every plant is caught, each failing its own case and holding its
+> declared neighbours. The gates are recorded with host and exit code. The docs rows are returned. The coordinator stages; the owner commits with `git commit --no-edit`.
+
+**Approval.** The owner, 2026-12-16 (AskUserQuestion, relayed by the coordinator), exact: **"Pull in: P3a pass 2 (Recommended)"** (the deviation entry above). P3a pass 2, a fresh builder,
+pass 1's work kept and built on. Every output named below is under `<scratch>/gs-p3a2/`, this session's scratch directory, each with its exit code captured before anything read it.
+The base is go-shared `6a3c188` with pass 1's changes uncommitted; `.gitignore`'s change is another stream's and was not touched.
+
+**What pass 2 changed.**
+
+* `scripts/check_claims.py`:
+  * `inside(root, rel)`, the one path rule (AQ2): `(root / rel).resolve()` must be `is_relative_to(root.resolve())`; a path that cannot be resolved is refused. A working-tree read
+    checks it first (C41); `fetched_path` refuses a slug that is `.` or `..`, holds `\` or starts with a drive letter, and then checks the copy's path with it (C42).
+  * `repo_name_problem(name)`: a name that is empty, `.`, `..`, or not one path component is refused before `--repo`, `self` or the search, for index and marker rows (C43).
+  * `run_bounded`, one runner for `run` rows and git (a process group of its own, output in temporary files, the tree killed at the limit); `git_call` and `GitTimeout`: every git
+    call (`Git.run`, `toplevel`, `revision`) is limited to `GIT_TIMEOUT` = 120 s; `Git` remembers a checkout whose call timed out and runs no more git there; `guarded` turns the
+    timeout into the row's `FAIL` reason; a timed-out top-level fails the rows reading `self`, and a timed-out revision line reads `unknown (…)` (C44). The seams `GIT` and
+    `GIT_TIMEOUT` are module values, as `RUN_TIMEOUT` is.
+  * `main` refuses a `--placeholder` NAME that is not `<name>`, exit 2 (C45).
+  * The docstring names the five rows. Cases C41 to C45, the helpers `dir_link` (a symlink on POSIX, a junction made with `mklink /J` on Windows) and `hang.py` (C44's stand-in),
+    and five `SELF_PLANTS` entries. C29's plant anchor moved with the code it plants (the limit is now passed to `run_bounded`); its Plant cell, "the limit not passed to the run",
+    is unchanged.
+* `docs/architecture.md`: the review's minor fix (`(empty)` is exit 0 and nothing on standard output; `^text` needs a non-empty line of standard output and every one to start with
+  it; other text is matched against standard output and standard error together), and the four new refusals and the git limit.
+* `docs/README.md`: the 0004 rows' status. The MADR: Amendment Q (AQ1 to AQ5), H1's P3a row, dated notes at C9, AP4's Locations, AP5's Counts and B2. This PLAN: the notes on
+  P3a's rows, G-st and T2 above, the deviation entry, and this record. `AGENTS.md`: unchanged by pass 2 (pass 1's sentence stands).
+
+**Red first** (`red.txt`). The five cases and five self-plants were written first, against pass 1's production code: exit 1, `70 checks, 60 passed, 10 failed`. Every one of pass
+1's 30 cases and plants held. The five new cases failed, each on pass 1's behaviour: C41 `exit 0` (the file outside read through `linkdir` and `link.txt`, both rows passing);
+C42 exit 1 with only J1 (`a\b`) and J2 (`C:__x`) failing as `no fetched copy`, J0 (`..`) and J3 (`out.md` through a link) read from outside `--fetched` and passing; C43 `exit 0`
+(`..` and `.` resolving to the fixture's checkout); C44 `exit 0` (no stand-in, no limit); C45 `--placeholder gobble=.: exit 0`. Each new self-plant failed `anchor found 0 times`.
+
+**Green, and the full matrix** (this Mac, Python 3.14.10):
+
+* `build1.txt`, local mode: every case `ok`; exit 1 on one line, `FAIL self-plant C45: anchor found 0 times` (the anchor ended in a newline where the line carries a comment); the
+  anchor was shortened. `build2.txt`: exit 0, `70 checks, 70 passed, 0 failed`.
+* `full1.txt`, `--self-test --full` under `run-heavy`: exit 1, `took 508.6 s`, three lines: `FAIL self-plant C10: also fails C41`, `FAIL self-plant C14: also fails C44`,
+  `FAIL self-plant C20: also fails C44`. Each was a case laid out so that another row's plant reached it (the deviation entry below); no plant was swapped.
+* `build3.txt`, local, after the re-layout: exit 0, `took 75.4 s`, `133 case runs`, `70 checks, 70 passed, 0 failed`. Then T2's nine `--full` runs below, every one exit 0 with
+  `1260 case runs` and `70 checks, 70 passed, 0 failed`: 35 cases, each run clean and under each of the 35 self-plants (35 × 36). The script's SHA-256 was the same before and after
+  them (`c8585f79…`, `t2/sha-at-start.txt`).
+
+**The new self-plants' verdicts** (`t2/t2-mac-1.txt`, `--full`; temporary paths shown as `<tmp>`; each ran against all 35 cases):
+
+* `ok self-plant C41: case C41 reports it (exit 0; want 1 with one FAIL line per record holding ["E1 (line 7): linkdir/secret.txt resolves outside self's working tree", "E2 (line 7): link.txt resolves outside self's working tree"]; …); 34 other case(s) hold`
+* ``ok self-plant C42: case C42 reports it (exit 1; …; FAIL lines [… J0 …: its slug `..` is . or .., … J1 …: its slug `a\\b` holds a \\, … J2 …: its slug starts with a drive letter]; …); 34 other case(s) hold``: the lexical refusals held, and J3 (`out.md` through the link) passed, read from outside.
+* `ok self-plant C43: case C43 reports it (exit 0; want 1 with one FAIL line per record holding ["N2 (line 7): repository name '..' refused", "N3 (line 7): repository name '.' refused"]; …); 34 other case(s) hold`
+* `ok self-plant C44: case C44 reports it (a hung git cat-file: exit 1; want 1, H1 timed out, H2 not run, H3 passing; …; FAIL lines ['… H1 (line 7): revision 8501ceb… not in self', '… H2 (line 7): revision 8501ceb… not in self']; …); 34 other case(s) hold`: unbounded, the stand-in ran its 10 s and exited 1, read as an unknown revision.
+* `ok self-plant C45: case C45 reports it (--placeholder gobble=.: exit 0; want 2 and the usage line, no row checked; …); 34 other case(s) hold`
+* The plants of the rows whose cases were re-laid: `ok self-plant C10: … 'W3 (line 8): line 1 past the end of inlink/inner.txt (0 lines)' …; 34 other case(s) hold`;
+  `ok self-plant C14: …; 34 other case(s) hold`; `ok self-plant C20: …; 34 other case(s) hold`; and C29's, with its moved anchor, `ok self-plant C29: case C29 reports it (exit 0;
+  want 1, S1 timed out, 1 of 2 pass; …); 34 other case(s) hold`.
+
+**Gates.**
+
+| Gate | Command | Host | Result |
+| :--- | :--- | :--- | :--- |
+| G-st | `python3 scripts/check_claims.py --self-test` | this Mac, Python 3.14.10 | exit 0, `took 75.4 s`, `133 case runs`, `70 checks, 70 passed, 0 failed` (`build3.txt`) |
+| G-st | `python3.12 scripts/check_claims.py --self-test` | this Mac, Python 3.12.15 | exit 0, `took 76.4 s`, `133 case runs`, `70 checks, 70 passed, 0 failed` (`gst-312.txt`) |
+| G-st with `--budget` | `python3 scripts/check_claims.py --self-test --budget 3826` | this Mac | exit 0, `took 76.4 s`, `71 checks, 71 passed, 0 failed` (`gst-budget.txt`) |
+| G-cp (C13) | `plant.py --repo <scratch clone of go-shared with the phase's files> gcp-plants.json`, pass 1's plants file unchanged (`if problem is None and ident in seen:` made `if False:`, `want` `FAIL case C13`) | this Mac, scratch | exit 0, `CAUGHT duplicate-id-passes [C13]: FAIL case C13: …`, `plants: 1 run, 1 caught, 0 not caught`; the clone's status unchanged (`gcp/gcp.txt`) |
+| G-rows | `python3 tools/check_rows.py --madr docs/decisions/0004-MADR-house-the-plant-tool.md --phase P3a --output <plant.py's P2a pass 3 local output> --output t2/t2-mac-1.txt` | this Mac | exit 0, `check_rows: 151 rows in the tables, 151 in the map, 112 case rows up to P3a checked, 0 failed` (`grows/grows.txt`). `plant.py` is byte-identical to P2a pass 3's (SHA-256 `f7502a9d…`), so that run's output stands for its 77 rows |
+| G-rows' plant | the same command on a scratch copy of the MADR with a row `C99` added to B7's table | this Mac, scratch | exit 1, `FAIL C99: in a table, not in the phase map`, `152 rows in the tables, 151 in the map` (`grows/grows-own-plant.txt`) |
+| C40's plant | the same command on a scratch copy of the MADR with H1's P2b row before P3a's | this Mac, scratch | exit 1, 16 `FAIL` lines (`no case` and `no self-plant` for P2b's eight case rows), `120 case rows up to P3a checked, 16 failed` (`grows/grows-c40-plant.txt`) |
+| G-rec | `python3 scripts/check_records.py --check-all` | this Mac | exit 0, no output (`gates/gate-rec.txt`); its plant, a broken relative link appended to a scratch clone's `docs/README.md`: exit 1, `broken relative link: docs/README.md:38: no-such-file.md` |
+| G-lint | `npx --yes markdownlint-cli2@0.23.2` | this Mac | exit 0, `Linting: 5 files`, `0 issues`; its plant, a 213-character line with spaces past column 200 in a scratch clone's `docs/architecture.md`: exit 1, `MD013/line-length Line length [Expected: 200; Actual: 213]` |
+| G-disc | `python3 scripts/check_disclosure.py --repo <scratch clone with the phase's files, the new one intent-to-add>` | this Mac, scratch | exit 0, `disclosure: 29 files scanned, 0 finding(s), 0 unreadable`; its plant, a home path appended to the clone's `scripts/check_claims.py`: exit 1, one finding, `macOS home path` |
+| G-red | `python3 ~/.global-git-hooks/github-disclosure.py redact`, no `--apply`, in that clone | this Mac, scratch | `redact: would edit 0 file(s)`; its plant, this host's own home path in the copy: `would edit 1 file(s)` |
+| G-rev | the coordinator's delta review | — | not run by the builder: the coordinator's step |
+
+G-rec, G-lint, G-disc and G-red were run again over the final files after this record was written (`gates-final/`); the results are as above.
+
+**T2, `B_claims`** (B2's procedure; `measure.py`, `t2/`): `check_claims.py --self-test --full`, three runs on each host, one host's runs at a time, this Mac's under `run-heavy`;
+every run exit 0 with `70 checks, 70 passed, 0 failed` and `1260 case runs`.
+
+| Host | Runs (`took`) | `R` | slowest `c = W / R` |
+| :--- | :--- | :--- | :--- |
+| this Mac (Python 3.14.10, `run-heavy`) | 587.2, 582.5, 589.6 s | 1,260 | 0.467937 s |
+| the Linux machine (`run-on-host --need linux --no-wsl`; landed on the Linux machine, not WSL) | 453.3, 453.9, 457.3 s | 1,260 | 0.362937 s |
+| the Windows laptop (`run-on-host --need windows`, `python`) | 1,062.2, 1,068.2, 1,068.3 s | 1,260 | 0.847857 s |
+
+`c_max` is the Windows laptop's, 1,068.3 s / 1,260 = 0.847857 s. `B_claims = 2 × c_max × 47 × 48 = 2 × 0.847857 × 2,256 = 3,825.5 s`, taken as **3,826 s** (pass 1's was 2,193 s;
+P4's CI step limit would be `ceil(3,826 / 60) = 64` minutes). The cost per case run rose on every host (this Mac 0.209 to 0.468 s): C44's case waits on fixed limits, about 9 s
+a run by pass 1's cost per case run, and runs 36 times in a `--full` run. Every run on every host was green, so the 35 cases and plants hold on Windows too, C41's and C42's
+junctions included. T2's plant: `--self-test --budget 0.01`, exit 1, `FAIL self-test: took 75.7 s, budget 0.01 s`, `71 checks, 70 passed, 1 failed` (`t2-plant.txt`).
+
+**C44's bound** (`git_timing.py`, `git-timing.txt`): pass 1's script, g10a and g10b on the scratch clone below, every git call timed: 173 calls each, the slowest 0.029 s (g10a)
+and 0.025 s (g10b). MADR AQ2 gives the value chosen from that, 120 s.
+
+**Step 6, the parity run, and step 6b, g10, again** (`run_g10.py`, `g10/`), as pass 1 ran them: a fresh scratch `git clone --shared` of gobble-cli at `ab46c97`, outside every tree;
+the same `--repo`, `--fetched` and `--placeholder` arguments, the same inputs read in place. The first line in every run was `check_claims.py: go-shared 6a3c188-dirty`.
+
+* Each output file is byte-identical to pass 1's: `g10a.txt` (exit 1, `347 of 356 pass`, the same nine `FAIL` lines), `draft.txt` (parity: the same nine failing ids, same exit
+  code), `g10a-planted.txt` (C22's plant: exit 1, planted minus unplanted `['G1', 'K38']`, unplanted minus planted `[]`), `g10b.txt` (exit 1, `259 of 356 pass`, 97 `FAIL`
+  lines), and `g10a-no-inputs.txt`. No new row refuses any of 0076's 356 rows: none reads through a link that leaves its root, names a repository `.` or `..`, has a slug that is
+  `.`/`..` or holds `\` or a drive letter, and no git call timed out; AP7's placeholders are all of the `<name>` form.
+* gobble-cli's `git status --porcelain` was the same before and after every run (another stream's two modified 0087 records and one untracked file, untouched).
+
+**Docs rows:**
+
+* `docs/architecture.md:216-237` — fixed: the `read` and `fetched` bullets name the refusals (C41 to C43), the `run` bullet the placeholder form (C45) and the corrected
+  `(empty)`, `^text` and text anchors (the review's minor), and a paragraph the git limit (C44).
+* `docs/README.md:24-25` — fixed: the 0004 rows name Amendment Q and P3a pass 2.
+* `AGENTS.md:114` — unchanged: its pre-add sentence covers the new cases.
+* `README.md` and `docs/README.md` "I want to…": "check a record's evidence index" — open, as pass 1 left it: P3b's row, with its guide.
+* docs: searched `README.md`, `AGENTS.md`, `docs/README.md`, `docs/architecture.md`.
+
+### P3a deviation entries (2026-12-16), pass 2
+
+* **Three cases re-laid out under MADR A10, no plant swapped.** `full1.txt` showed three plants failing a new case as well as their own; in each, the new case held an input that
+  another row's plant reached, so the input was moved, not the plant:
+  * C10's plant (read at `HEAD`) failed C41's passing input, a link that stays inside (`inlink/inner.txt`, not at `HEAD`). The input moved to C10's own good record, as row W3:
+    a working-tree read through a link inside is C10's condition, and C41's case keeps only the two links that leave. MADR AQ3's C41 Test cell says so.
+  * C14's plant (only a record's first failing row printed) failed C44, whose record held two failing rows. C44's hung `cat-file` now runs two records of one checkout in one
+    command, the timed-out row and the passing `run` row in the first and the not-run row in the second.
+  * C20's plant (no first line) failed C44's check of the first line. C44 now reads the revision line's function directly for its `unknown (…)` text.
+* **C29's plant anchor followed its code.** The limit moved from `proc.wait(timeout=RUN_TIMEOUT)` to the call `run_bounded(argv, cwd, RUN_TIMEOUT)`; the plant passes `None` there.
+  Its row's Plant cell, "the limit not passed to the run", is unchanged, and the plant failed C29 alone in every `--full` run.
+* **C44's stand-in, not a hung git.** No offline input makes a real git call hang on all three systems (a FIFO is POSIX-only; a stub `git` on `PATH` is not found by Windows'
+  process creation unless it is an `.exe`). The case therefore replaces `GIT`, the argument list that starts git, with `hang.py`, which hangs on one subcommand and runs the real
+  git for the rest. What is tested is the runner, the limit, the tree kill and the reporting, as C29 tests them for `run` rows.
+* **The repository-name rule is read on the name** (MADR AQ2, C43): a sibling checkout that is itself a symlink to elsewhere is still found, as B6 found it; the ruling's text names
+  `.`/`..`.
+* **The marker format gains C43's check.** The name check is shared, so a marker row naming `..` is refused too; its case is C43's (index rows), and the marker format's own
+  failure lines stay P3b's.
+
+**Pass count:** P3a pass 2 of at most 2. Built; awaiting the coordinator's delta review (G-rev), staging, and the owner's commit.
+
+### P3a deviation entry (2026-12-16): pass 3 (a third pass, deviation, owner ruling quoted)
+
+* **Finding (delta review of pass 2).** A timeout in the `toplevel` git call was not remembered: every `Record` ran `rev-parse --show-toplevel` itself, and only `Git.run` filled `hung`,
+  so each record in a checkout where `git rev-parse` hangs waited another 120 s. MADR AQ2 says "After one timeout in a checkout, git is not run there again".
+* **Owner ruling, 2026-12-16:** "Pass 3: fix, then commit (Recommended)" (the option: a narrow third pass remembers `toplevel` timeouts per directory, a test, a plant, red first).
+* **Fix.** `Record.__init__` keeps a `toplevel` timeout in `Git.hung`, keyed by the record's resolved directory; a later record there takes no git call and fails with
+  `not run: git rev-parse timed out after … earlier in this checkout`. Files: `scripts/check_claims.py` only, plus this entry.
+* **Test, red first.** C44's `rev-parse` step now reads two records of one directory in one run, with `hang.py` counting its hangs in `hang.count` (no wall-clock assertion): the second
+  record's row must be the not-run line and git must have run at most twice (the revision line, which C20's plant drops, and one record). On pass 2's code: `FAIL case C44: a hung git rev-parse: exit 1, run 3 times`.
+* **Plant.** No new plant row: C44's plant (the limit not passed) is unchanged and still fails C44 alone; the count stays 70. The memo was removed on a scratch copy and C44 failed alone.
+
+**Pass count:** P3a pass 3 (deviation). Built; awaiting the coordinator's review, staging, and the owner's commit.

@@ -23,6 +23,7 @@ scripts/check_records.py  record numbering and link check
 scripts/check_libs.py     library-compatibility check, run against a consuming repository
 scripts/check_disclosure.py home-path disclosure check, run against a consuming repository
 scripts/plant.py          runs a record's plants on scratch clones of a consuming repository
+scripts/check_claims.py   checks a record's evidence rows against the revisions, pages and commands they cite
 tools/check_rows.py       this repository's own check of the 0004 record's rows against a self-test's output
 docs/
   README.md               ToC and the "I want to…" matrix
@@ -189,6 +190,68 @@ Exit 0 is every plant caught. Exit 1 is one not caught, or `setup` timed out. Ex
 a bad `--repo`, git that cannot be run or fails, a failing `setup`, a red baseline, a base that cannot be removed, or
 Python older than 3.12. Why it is built this way:
 [0004-MADR-house-the-plant-tool.md](decisions/0004-MADR-house-the-plant-tool.md).
+
+### `scripts/check_claims.py`
+
+Checks a record's evidence rows: each claimed line still holds its anchor at the revision it names, each fetched
+page still has its digest and its line, each command still prints what it claims. From the consuming repository's
+root, as gobble-cli's gate g10 runs it (MADR 0004, AP7; each right-hand `<name>` is a path on the host, never
+written in a record):
+
+```bash
+python3 ../go-shared/scripts/check_claims.py docs/decisions/<record>.md --format index \
+  --repo gobble-cli=. --repo dotfiles=<dotfiles> --fetched <fetched> \
+  --placeholder '<gobble>=.' --placeholder '<scratch>=<scratch>'
+```
+
+The same command with `--rev gobble-cli=HEAD` added re-reads that repository's rows at `HEAD` instead of their
+pinned revision, so it lists each moved line with its new line and each gone anchor; it fails wherever one moved.
+
+It reads two formats, detected per record by their tables, not their headings; a record holding both needs
+`--format`. The index format is every table whose header row is exactly
+`| Id | Claim | Location | Anchor | Revision | Mark |`, under any heading (`--heading TEXT` reads only the tables
+under a heading of that text). A table under any other header, such as one of retired rows, is never read. Each
+row's Mark is one of three:
+
+- `read`: Location `path:N` or `path:N-M`, relative, with no `..` and no backslash; Revision ``<name> `<rev>` ``,
+  read with git at that revision, or `<name> working tree`. One line of the range must hold the Anchor. A miss
+  names every line at the same revision that holds it, `found at [M, …]`, or says `found nowhere in <path>`; an
+  unknown revision, an absent path and a directory or gitlink each have a line of their own. `<name>` is one
+  directory name, never `.` or `..`. A working-tree path that resolves outside the checkout through a symlink or a
+  junction is refused, not read.
+- `fetched`: Location `<URL>:N`; Revision ``fetched <YYYY-MM-DD>, sha256 `<16 hex>` ``. The copy is
+  `<slug>/<slug>.md` under `--fetched`, the slug being the URL's path with `/` as `__` and no `.md`; its SHA-256
+  must begin with those digits and its line N must hold the Anchor. A slug that is `.` or `..`, holds a backslash
+  or starts with a drive letter, or a copy that resolves outside `--fetched`, is refused.
+- `run`: Location a command, `git` or `python3` only. It is split as a shell splits words, then each `--placeholder
+  <name>=VALUE` is replaced inside each argument, so a value holding spaces or backslashes stays one argument; it is
+  never run through a shell. A `--placeholder` name not of the form `<name>` (letters, digits, `-` or `_` in angle
+  brackets) is bad usage, exit 2. A `<name>` left over fails the row unrun. It runs in the record's top-level and
+  is killed, with its process tree, after 120 s. The Anchor `exit=N` checks the exit status; `(empty)` exit 0 and
+  nothing but white space on standard output; `^text` that standard output has a non-empty line and that every
+  non-empty line starts with text; any other text must be in the output, standard output and standard error
+  together.
+
+Every git call the checker makes is limited to 120 s and killed with its process tree after it: the row fails
+naming the git subcommand, and git is not run again in that checkout, so its later rows fail at once.
+
+A row with a cell missing, an unknown Mark, a Revision not of its Mark's form, other than six cells, or a duplicate
+Id is reported, and so is a six-cell row that a blank line split off the table. Lines are split on `\n` alone, one
+trailing `\r` dropped, so line N is git's line N; a file that is not UTF-8 is read with replacement. In a cell, `\|`
+is a literal pipe, and a double-backtick span may hold a backtick. The marker format is go-llmprovider-sdk's: a
+`<!-- claims: NAME=REV -->` line and rows ``| E12 | claim | `path:N` | `text` |``.
+
+Repositories are found in this order: `--repo NAME=DIR`; `self`, the top-level of the work tree holding the record;
+then a directory `NAME` holding `.git` under each `--search` directory, by default the parent of the record's
+top-level and its parent. A sibling found that way may be behind its remote; pass `--repo` then.
+
+The first output line is `check_claims.py: go-shared <rev>`, or `unversioned`. Each failing row prints `FAIL
+<record>: <id> (line N): <why>` and the check goes on; each record ends with `claims: <record>: P of T pass`. Exit
+0 is every row passing; 1 is a failing or malformed row, or a record with no evidence rows; 2 is a record that is
+not a file, cannot be read or is not UTF-8, a record holding both formats without `--format`, bad usage, or Python
+older than 3.12. `--self-test` needs `git` and runs offline, one case per row with a plant of the script for each,
+as `plant.py`'s does; without `git` on `PATH` it exits 2. The modes `--changed`, `--json`, `--fixes` and `--plants`
+arrive in the 0004 PLAN's phase P3b.
 
 ## What is not here
 

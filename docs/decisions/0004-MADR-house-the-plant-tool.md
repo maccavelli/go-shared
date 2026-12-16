@@ -15,6 +15,8 @@ informed: maintainers of gobble-cli, magic-cli-remote, go-llmprovider-sdk and ac
 ~~**Amendment P (2026-12-16) is proposed, not accepted.**~~ **Amendment P (2026-12-16) is accepted, 2026-12-16.** It records the owner's ruling "Build the checker first" on gobble-cli's gate g10, and the claims checker's contract for that gate. The owner ruled its two
 open decisions on 2026-12-16 (DN4, DN5; AP8), and the review's missing cases are decided rows (C35 to C40), so it holds no open row. It stays proposed until the owner accepts it: until then Amendments A to O govern, and nothing in it is built.
 
+**Amendment Q (2026-12-16) is accepted by the owner's ruling "Pull in: P3a pass 2 (Recommended)".** It adds rows C41 to C45 to P3a, from the code review of P3a pass 1: reads kept inside their roots after resolving, repository names `.` and `..` refused, git calls bounded, and the `--placeholder` form. See Amendment Q, at the end.
+
 ## Context and Problem Statement
 
 The owner's program rule for every phase of every record is that "every plant is one production change on a scratch clone via the repo's `tools/plant.py`, caught only by its own row's test failing; quote the failing line". Three repositories carry, or are about to carry, their own program for that rule, and a fourth (magic-cli-remote, its 0251 record) was about to port one. On 2026-11-29 the owner asked: "why isn't the plants tooling implemented in the go-shared repo which exists to house shared go tooling?" The owner then ruled, with the label **"House it in go-shared now; consumers use that (Recommended)"**, whose option text reads:
@@ -449,7 +451,7 @@ Each row's test is a self-test case of the same id unless it says otherwise. Eac
 | C6 | a marker row whose text moved | `FAIL …: line N is '…'; text found at [M]`; exit 1 | case C6 | the text compared with the whole file, not line N |
 | C7 | a marker row naming a repository with no checkout, or a name with no revision | `FAIL …: no checkout of <name>` / `no revision for <name>`; exit 1 | case C7 | a missing repository counted as a pass |
 | C8 | a malformed marker item, or a location that is not `path:N` | `FAIL …`; exit 1 | case C8 | the shape check removed |
-| C9 | an index row at a git revision: anchor on a line of the range; anchor absent; range past the end | pass; `FAIL …: anchor not on line …`; `FAIL …: line <N> past the end` | case C9 | the range check removed |
+| C9 | an index row at a git revision: anchor on a line of the range; anchor absent; range past the end | pass; `FAIL …: anchor not on line …`; `FAIL …: line <N> past the end` *(2026-12-16, Amendment Q, AQ2: the line printed is C35's form, `anchor not on <path>:<range> at <name> <rev>` with C24's suffix, and case C9 checks that form)* | case C9 | the range check removed |
 | C10 | an index `working tree` row | read from the working tree; pass and fail as C9 | case C10 | read at `HEAD` instead |
 | C11 | an index fetched row: digest differs; no `--fetched`; the copy missing | each `FAIL` with its reason | case C11 | the digest not compared |
 | C12 | a `run` row: each anchor kind; a command other than `git` or `python3`; a `;` in the cell | each decided as A9; `FAIL …: command not allowed`; the `;` is an argument, not a shell separator | case C12 | the allowed-command check removed |
@@ -554,6 +556,7 @@ Each script's self-test keeps A10's full matrix, every case run against every se
 * `B` is recorded in the PLAN's execution record and stated in row T1.
 * **In P3a, for `check_claims.py`**, the same procedure gives `B_claims`, with `R_final = 25 × 26` (row T2).
   *(2026-12-16, Amendment P, proposed: 37 cases, so `37 × 38`; `38 × 39` if DN5 makes C35 a case. Superseded the same day by AP5's Counts: DN5 ruled C35 a case and C36 to C39 are added, so 42 cases and `42 × 43`.)*
+  *(2026-12-16, Amendment Q: C41 to C45 are added, so 47 cases and `47 × 48`; AQ5.)*
 * **Every later phase re-measures** on this Mac (and in P2b and P4 on all three hosts). A run above its budget is a stop; the owner sets a new budget. Sampling the matrix is not an option.
 * **CI time limits.** Each self-test step in the workflow gets `timeout-minutes: ceil(B / 60)` for its script (`plant.py`: `B`; `check_claims.py`: `B_claims`; each of the three older scripts: 5). The job gets `timeout-minutes` equal to the sum of its steps' limits plus 10. W3's check asserts that every step has its limit and that the limits are those numbers. The two new scripts' steps also pass `--budget B` and `--budget B_claims` (T1, T2), so a slow run fails with its time named rather than at the step's limit.
 
@@ -870,7 +873,7 @@ Every row id in every table of this record whose first column is `Row`: the orig
 | P1a | S1, S2, S3, S3b, S4, S5, S5b, S6, S6c, S18, S19, S19b, S20, S21, S24, S35, S36, S36b, S37, S38, S39, S40, S41, S42, S43, S44, S45, S46, S47, S48, S49, S50, S51, S52, S53 | T1, T3 |
 | P1b | S7, S8, S9, S10, S11, S12, S13, S14, S15, S15b, S16, S16b, S16c, S16d, S17, S17b, S22, S23, S25, S34, S54, S55, S56, S57, S58, S59, S60, S61, S64 | — |
 | P2a | S65, S66, S67, S68, S63, S26, S26b, S27, S27b, S27c, S27d, S28, S29 | — |
-| P3a | C1, C2, C3, C3b, C4, C9, C10, C11, C12, C13, C14, C20, C21, C23, C24, C25, C26, C27, C28, C29, C30, C31, C32, C33, C34, C35, C36, C37, C38, C39 | T2, C22, C40 |
+| P3a | C1, C2, C3, C3b, C4, C9, C10, C11, C12, C13, C14, C20, C21, C23, C24, C25, C26, C27, C28, C29, C30, C31, C32, C33, C34, C35, C36, C37, C38, C39, C41, C42, C43, C44, C45 | T2, C22, C40 |
 | P2b | S6b, S19c, S30, S31, S31b, S32, S32b, S32c | S33 |
 | P2c | — | — |
 | P3b | C5, C6, C7, C7b, C8, C15, C16, C17, C17b, C18, C19, C19b | — |
@@ -885,6 +888,8 @@ Counts: 35 + 22 + 8 + 8 = 73 `plant.py` case rows, 25 `check_claims.py` case row
 Amendment P's AP5 has the count.)*
 
 *(2026-12-16, Amendment P, DN4 ruled "P3a next, before P2b (Recommended)": the P3a row now stands before P2b's, so the run order is P1a, P1b, P2a, P3a, P2b, P2c, P3b, P4 and `check_rows.py --phase P3a` asks for no case of P2b. The same edit makes C35 a case (DN5) and adds C36 to C39 as P3a's cases and C40 as its other row: 42 `check_claims.py` case rows, 146 rows in all, `R_final` `42 × 43`; AP5's Counts has the arithmetic.)*
+
+*(2026-12-16, Amendment Q, the owner's ruling "Pull in: P3a pass 2 (Recommended)": P3a's case rows gain C41 to C45: 47 `check_claims.py` case rows, 151 rows in all, `R_final` `47 × 48`; AQ5.)*
 
 ### H2 — B9's ranges, corrected
 
@@ -1469,7 +1474,7 @@ Each is a row in AP5. Where the draft does otherwise, its line is cited (`check_
 * **Marks and Revisions (C25).** A Mark is `read`, `fetched` or `run`. A `read` row's Revision is `` <name> `<rev>` `` or `<name> working tree`, and a `fetched` row's is `` fetched <YYYY-MM-DD>,
   sha256 `<16 hex>` ``. A `run` row's Revision is a note. An empty Id, Location or Anchor cell makes the row malformed. The draft skips a row with an empty Id as if it were the header (`:117`).
 * **A split table (C25).** A six-cell row after a blank line that ends the index, before the next heading, is reported, not dropped.
-* **Locations (C26).** A Location path that is absolute, holds a `..` component, or holds `\` is refused before anything is read, as `plant.py` refuses such paths (D3).
+* **Locations (C26).** A Location path that is absolute, holds a `..` component, or holds `\` is refused before anything is read, as `plant.py` refuses such paths (D3). *(2026-12-16, Amendment Q: this now holds whole; with C41 and C42 a path read from a tree is also refused after resolving, as `plant.py`'s S40 refuses one, AQ2.)*
 * **Missing files and revisions (C23).** `git cat-file -e <rev>^{commit}` runs first, so an unknown revision and a missing file give two different lines.
 * **Where an anchor went (C24).** C9's line also names the lines at the same revision that hold the anchor, as C6 does for the marker format. That separates a moved line from a gone anchor, which is
   what gobble's re-grounds record (0076-PLAN `:6177-6181`).
@@ -1509,6 +1514,8 @@ C2). C22 is AP1's.
 | O6 | a test name claimed to exist, outside an evidence-index row | out of scope: in 0076 a claim is an index row (AP3), and its row-map tests are checked by its own tools (0076-PLAN `:6198`). Inside the index, a test is a `read` row whose anchor is the test's `func` line. | none | none |
 | O7 | a "built at commit" claim | out of scope as a kind of its own: a `run` row states it, `git -C <gobble> merge-base --is-ancestor <commit> HEAD` with `exit=0`, as 0076's E5, E29 and E34 do | none | none |
 | O8 | a `run` row whose command needs a helper outside every repository: 0076's E14, E21, E22, E26 and E28 (`<scratch>/fallback_text.py`, `bytes_of.py`, `lines.py`, `<scratch>/empty-hooks`) | out of scope for this tool: it runs the command when `--placeholder '<scratch>=…'` names the directory, and C28 fails the row when not. Whether those helpers are committed is gobble's question (AP9). | none | none |
+
+*(2026-12-16, Amendment Q: rows C41 to C45 are added to P3a; the counts below are updated by AQ5.)*
 
 **Counts.** H1's P3a row gains the case rows C23 to C34 and the other row C22. Its out-of-scope row gains O6 to O8, so H1 mapped 141 rows. *(2026-12-16, rulings and review: DN5 makes C35 a case, C36 to C39 are cases, and C40 is an other row, so H1 maps 146 rows.)* `check_claims.py` now has 42 case rows: P3a's 30 (the 25 above and C35 to C39) and P3b's 12. B2's `R_final` for T2 is the whole tool's matrix, `42 × 43` (it was `37 × 38`). The Consequences' comparison is P3a's own matrix, `30 × 31` against `13 × 14` (A12's P3a): the two numbers measure different things, and T2 uses the first.
 
@@ -1621,3 +1628,102 @@ This is text for gobble's own records; this repository writes nothing there. Lin
 * Bad, because P3a grows from 13 to 30 cases (DN5 option 1 and C36 to C39 included), and its `--full` matrix grows with the square: 30 × 31 case runs against 13 × 14, about 5.1 times as many. T2's budget is the whole tool's, `42 × 43` (AP5's Counts).
 * Bad, because a `--rev` run fails by design, so a phase runs two commands and edits its record's index before g10b passes (C39).
 * Bad, under DN4 (ruled option 1), because `race` plants stay hand-run on the Linux machine for one more phase.
+
+## Amendment Q — 2026-12-16: P3a pass 2, reads kept inside their roots, and git calls bounded (accepted)
+
+**Accepted by the ruling below, 2026-12-16.** The owner chose this amendment's content as the option's text, so it is decided as written. Its sections are numbered AQ1 to AQ5. Where it
+amends a row of Amendment A or P, the row is kept as written, with a dated note in place.
+
+### AQ1 — The owner's ruling, and what it rules on
+
+The coordinator's code review of P3a pass 1 (`scripts/check_claims.py`, uncommitted, at HEAD `6a3c188`) found reads that can leave their roots, which no row covers. The owner ruled on
+2026-12-16 (AskUserQuestion, relayed by the coordinator), the label exact: **"Pull in: P3a pass 2 (Recommended)"**. The question put: reads can escape their roots, which no row
+covers: a working-tree row follows a symlink outside the repository (`link -> ../secret.txt` passed); a fetched-page URL path with `..` reads outside the `--fetched` directory; a
+repository name of `..` resolves to the parent; also git calls have no timeout (a partial clone can hang g10) and `--placeholder` does not check its `<name>` form. The option chosen,
+exact: "A dated 0004 amendment adds rows for all three (paths kept inside their root after resolving, repo names `.`/`..` refused, git-call timeouts, placeholder form), each with a
+case and plant; a fresh builder does pass 2 with the reviewer's doc fix; then a delta review."
+
+The review's evidence, in pass 1's script (lines as the review cites them):
+
+* `:511-517`: a working-tree row reads `repo / rel` and follows every symlink in it.
+* `:314-320`: a fetched copy's slug, `path.replace("/", "__")`, is not checked for `..`, `\` or a drive letter.
+* `:88`, `:491-494`: a repository name matches `[\w.-]+`, so `.` and `..` are accepted, and `Record.repo` builds `base / name`.
+* `:433-435` and `toplevel` and `revision`: git runs with no timeout.
+* `:181-188`, `:323-326`: a `--placeholder` NAME is not checked for the `<name>` form; `substitute` replaces its text wherever it appears in a command.
+* Minor, `docs/architecture.md:226-227`: `(empty)` is described as "exit 0 with no output" and `^text` as "every output line"; the script checks standard output only, and only its
+  non-empty lines (`:383`, `:393`; its docstring `:31-32` is right). Fixed in the doc in P3a pass 2; no row, since the script is right.
+* Open, C9: its Outcome reads `anchor not on line …`, while the tool prints C35's form. AQ2's last item.
+
+The reviewer's recommendation, followed by AQ2: one path rule, resolved after symlinks and tested with `is_relative_to` against its root, as `plant.py`'s `inside()` already does for its
+clone (D2, S40).
+
+### AQ2 — Decisions
+
+* **One path rule (C41, C42).** A read from a directory tree resolves `root / rel` with every symlink, and on Windows every junction, and reads it only when the result
+  `is_relative_to` the resolved root. A path that cannot be resolved is refused. This is `plant.py`'s rule (D2, S40), applied to the two trees this tool reads by path: a checkout's
+  working tree and `--fetched`. A link that stays inside its root is followed as before. Reads at a revision go through `git cat-file`, which never follows a link, so they need no rule.
+* **Working-tree rows (C41).** `FAIL <record>: <id> (line N): <path> resolves outside <name>'s working tree`; nothing is read. The check comes first, so a dangling link that points
+  outside is refused too, and C23's and C38's lines are unchanged for paths inside.
+* **Fetched copies (C42).** Before the copy is read, the slug is refused when it is `.` or `..`, holds `\`, or starts with a drive letter, on every system alike, as C26 refuses
+  Locations; then the copy's path `<slug>/<slug>.md` must resolve inside `--fetched`. A slug holding `..` beside other text, such as `a__..`, is one directory name and is not refused.
+  The line is `FAIL …: fetched copy of <URL> refused: <why>`.
+* **Repository names (C43).** A Revision's (or a marker row's) repository name must be one directory name: not empty, not `.` or `..`, and holding no path separator.
+  `FAIL …: repository name '<name>' refused: a repository is one directory name, not . or ..`, checked before `--repo`, `self` and B6's search. "Resolves outside the search base" is
+  read on the name, not through links: a sibling that is itself a symlink to a checkout elsewhere is still found, as B6 has always found checkouts.
+* **Git calls (C44).** Every git call the tool makes (the commit probe, `ls-tree`, `cat-file`, the top-level and the revision line) runs through one runner, in a process group of its
+  own, with its output in temporary files, limited to `GIT_TIMEOUT` seconds and killed with its process tree, as `run` rows are (C29). The row's line is
+  `FAIL …: git <subcommand> timed out after <N> s`. After one timeout in a checkout, git is not run there again: that checkout's later rows fail at once with
+  `not run: git <subcommand> timed out after <N> s earlier in this checkout`, so a hung partial clone costs one limit, not one per row. A timeout finding the record's top-level fails
+  the rows that read `self` (`…, finding the record's top-level`), and one finding this script's revision makes the first line `check_claims.py: go-shared unknown (<why>)`.
+  * **The limit's value, by T2's logic.** T2 (B2) sets a budget at twice the slowest measured cost. Measured on this Mac with pass 1's script, g10a and g10b on a scratch clone of
+    gobble-cli each made 173 git calls, the slowest 0.029 s and 0.025 s; the Windows laptop's T2 cost per case run is 2.9 times this Mac's (0.607097 / 0.209032 s, P3a pass 1), so
+    about 0.08 s there. Twice that, 0.17 s, would fail a cold cache or a loaded host, and it cannot size the hang the review names: a partial clone fetching a missing object is network
+    time that no local run measures. The limit is therefore A9's 120 s, the record's existing limit for one `git` process in a `run` row, over 700 times T2's figure on the slowest host.
+    `GIT_TIMEOUT = 120`; case C44 lowers it to 2 s through the self-test's seam, as C29 lowers `RUN_TIMEOUT`.
+* **Placeholder names (C45).** Each `--placeholder` NAME must be `<name>`, letters, digits, `-` or `_` in angle brackets (C28's form). Any other NAME is bad usage, exit 2, stderr
+  `check_claims.py: --placeholder wants <name>=VALUE, not '<NAME>': …`, and no row is checked. A bare `gobble=.` would otherwise replace the text `gobble` inside `gobble-cli`.
+* **C26's "as `plant.py` refuses such paths" now holds.** With C41 and C42, a path this tool reads by path is refused lexically (C26, C42) and after resolving (C41, C42), as `plant.py`
+  refuses an edit's file lexically (D3) and after resolving (S40).
+* **C9's text (the review's open item).** C9's Outcome, `anchor not on line …`, was written before C24 and C35 fixed the line. The tool prints C35's form,
+  `anchor not on <path>:<range> at <name> <rev>`, with C24's suffix, and `… in <name>'s working tree` or `<URL>:<N> in its fetched copy` for the other two kinds (P3a pass 1's deviation
+  entry). C9's case checks that form. A dated note at C9 says so; its cell is otherwise kept.
+
+### AQ3 — Rows
+
+Each row's test is a self-test case of the same id, and each plant is that row's own `SELF_PLANTS` entry, with its declared neighbours.
+
+| Row | Condition | Outcome | Test | Plant |
+| :--- | :--- | :--- | :--- | :--- |
+| C41 | an index working-tree row whose path, resolved through symlinks (and junctions on Windows), leaves its repository: a directory link to a directory outside it; on POSIX also a file symlink `link.txt -> ../outside/secret.txt` | `FAIL <record>: <id> (line N): <path> resolves outside <name>'s working tree`; nothing is read; the next row is checked; exit 1. A link that stays inside is read as before. | case C41: `linkdir/secret.txt:1` through a directory link to a directory outside the fixture (a symlink on POSIX, a junction on Windows, which needs no privilege), and on POSIX `link.txt:1`, each its own record and `FAIL` line. A link that stays inside is case C10's input: its good record gains `inlink/inner.txt:1`, through a link to the fixture's own `dir`, which passes (in C41's case it would fail under C10's plant, which reads at `HEAD`) | the containment check removed, so the file outside is read and its anchor passes |
+| C42 | an index `fetched` row whose copy's path leaves `--fetched`: a slug that is `.` or `..` (URL path `..`), holds `\`, or starts with a drive letter (`C:/x.md`), or a copy that resolves outside through a link | ``FAIL …: fetched copy of <URL> refused: its slug `..` is . or ..`` (or `… holds a \`, `… starts with a drive letter`, `its path resolves outside --fetched`); nothing is read; the next row is checked; exit 1 | case C42, four inputs, each its own record: `https://example.com/..`, `https://example.com/a\b.md`, `https://example.com/C:/x.md`, and `https://example.com/out.md` whose slug directory is a link to a directory outside; the pages that `..` and `out.md` would reach outside `--fetched` are laid out with the right digest, so a missed refusal of either passes | the resolved-path check removed, so `out.md`'s copy outside is read and passes |
+| C43 | an index (or marker) row whose repository name is `.`, `..`, empty, or holds a path separator, so that `<search dir>/<name>` would leave the search directory | `FAIL …: repository name '<name>' refused: a repository is one directory name, not . or ..`; no checkout is looked for; the next row is checked; exit 1 | case C43: rows naming `..` and `.`, run with `--search <fixture>/records --search <fixture>`, where each join is the fixture's own checkout, so an unrefused row passes | the name check removed, so `..` and `.` resolve to the fixture and both rows pass |
+| C44 | a git call that outlives `GIT_TIMEOUT` (120 s, AQ2), as a partial clone fetching a missing object can | the call's process tree is killed; `FAIL …: git <subcommand> timed out after <N> s`; the same checkout's later rows `FAIL …: not run: git <subcommand> timed out after <N> s earlier in this checkout` at once; other rows are checked; exit 1. A timeout finding the top-level fails the rows reading `self`, and the first line names a timed-out revision as `unknown (…)`. | case C44, through the self-test's seam (`GIT` a stand-in that hangs on one subcommand and runs git for the rest; the limit 2 s): `cat-file` hung, two records of one checkout in one run: the first record's read row times out and its `run` row passes, the second record's read row is not run, and the stand-in's process is gone afterwards; `rev-parse` hung: the `self` row fails `…, finding the record's top-level`, and the revision line's function, called directly so that C20's plant does not reach the case, gives `unknown (git rev-parse timed out after 2 s)` | the limit not passed to git calls, so the hung call runs its 10 s and the row fails as an unknown revision |
+| C45 | a `--placeholder` NAME not of the form `<name>`: a bare `gobble`, `<a b>` with a space, an empty `<>` | exit 2, stderr `check_claims.py: --placeholder wants <name>=VALUE, not '<NAME>': …`; no row is checked | case C45, three inputs, each its own run: exit 2, the usage line, and no `claims:` line | the form check removed, so the run checks its rows and exits 0 |
+
+C26's Outcome stands. *(2026-12-16, Amendment Q: AP4's "as `plant.py` refuses such paths" now holds, AQ2.)* C9's Outcome is noted in place.
+
+### AQ4 — The inputs, each to its row
+
+| Input | Row | Status |
+| :--- | :--- | :--- |
+| a working-tree path through a link that leaves the repository | C41 | new |
+| a working-tree path through a link that stays inside | C41, C10 | new: it passes, and case C10 tests it |
+| a fetched URL whose path is `.` or `..`, holds `\` or starts with a drive letter | C42 | new |
+| a fetched copy whose slug directory links outside `--fetched` | C42 | new |
+| a repository name `.`, `..`, empty, or holding a separator | C43 | new |
+| a sibling checkout that is itself a symlink | C43 | decided: found, as B6 finds it |
+| a git call that hangs (a partial clone's fetch, a lock) | C44 | new |
+| a `--placeholder` NAME without angle brackets, with a space, or empty | C45 | new |
+
+### AQ5 — Counts
+
+H1's P3a row gains the case rows C41 to C45 (note of 2026-12-16 there), so H1 maps 151 rows. `check_claims.py` has 47 case rows: P3a's 35 and P3b's 12. B2's `R_final` for T2 becomes
+`47 × 48` = 2,256 (it was `42 × 43`), and `B_claims` is re-measured on the three hosts in P3a pass 2. P3a's own matrix is `35 × 36`.
+*(2026-12-16, P3a pass 2's measurement: `B_claims` = 3,826 s, from the Windows laptop's 1,068.3 s for 1,260 case runs; the PLAN's P3a pass 2 record.)*
+
+### Consequences of Amendment Q
+
+* Good, because no row reads a file outside the root it names: a record cannot make the checker read a file of the host's by a link, a URL or a repository name.
+* Good, because a hung git call costs one limit per checkout and is a `FAIL` line, not a gate that never ends.
+* Neutral, because every input that passed before and stays inside its root still passes: g10a, g10b, C22's plant and the parity run are unchanged (the PLAN's P3a pass 2 record).
+* Bad, because P3a grows to 35 cases, and C44's case waits on fixed limits (three 2 s timeouts, and the stand-in's own start): by P3a pass 1's cost per case run, about 9 s of each of its 36 runs in a `--full` run. This Mac's `--full` run went from 197.6 s to 589.6 s, and `B_claims` from 2,193 s to 3,826 s (the PLAN's P3a pass 2 record).

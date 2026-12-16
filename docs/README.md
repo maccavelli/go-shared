@@ -21,8 +21,8 @@ This tree holds three kinds of document:
 | 0002 | PLAN | [Implement the shared library-compatibility check](decisions/0002-PLAN-shared-library-compatibility-check.md) | complete |
 | 0003 | MADR | [House the home-path disclosure check in go-shared](decisions/0003-MADR-house-disclosure-check.md) | accepted |
 | 0003 | PLAN | [Implement the shared home-path disclosure check](decisions/0003-PLAN-house-disclosure-check.md) | complete |
-| 0004 | MADR | [House the plant tool in go-shared](decisions/0004-MADR-house-the-plant-tool.md) | accepted; Amendment P (the claims checker first, for gobble-cli's g10) accepted 2026-12-16, with DN4 and DN5 ruled the same day and rows C22 to C40 decided: no open row |
-| 0004 | PLAN | [Implement housing the plant tool in go-shared](decisions/0004-PLAN-house-the-plant-tool.md) | in-progress; Amendment P approved 2026-12-16 (P3a runs next, before P2b; 30 cases) |
+| 0004 | MADR | [House the plant tool in go-shared](decisions/0004-MADR-house-the-plant-tool.md) | accepted; Amendment P (the claims checker first, for gobble-cli's g10) accepted 2026-12-16, with DN4 and DN5 ruled the same day and rows C22 to C40 decided: no open row; Amendment Q (reads kept inside their roots, git calls bounded, the placeholder form; rows C41 to C45) accepted by the owner's ruling 2026-12-16 |
+| 0004 | PLAN | [Implement housing the plant tool in go-shared](decisions/0004-PLAN-house-the-plant-tool.md) | in-progress; Amendment P approved 2026-12-16 (P3a runs next, before P2b; 30 cases); P3a pass 1 built 2026-12-16 (`scripts/check_claims.py`); P3a pass 2 (Amendment Q, 35 cases) built 2026-12-16, awaiting delta review and commit |
 
 ## I want to…
 
