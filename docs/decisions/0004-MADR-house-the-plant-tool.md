@@ -17,6 +17,8 @@ open decisions on 2026-12-16 (DN4, DN5; AP8), and the review's missing cases are
 
 **Amendment Q (2026-12-16) is accepted by the owner's ruling "Pull in: P3a pass 2 (Recommended)".** It adds rows C41 to C45 to P3a, from the code review of P3a pass 1: reads kept inside their roots after resolving, repository names `.` and `..` refused, git calls bounded, and the `--placeholder` form. See Amendment Q, at the end.
 
+~~**Amendment R (2026-12-17) is proposed, not accepted.**~~ ~~**Amendment R (2026-12-17) is accepted, 2026-12-17.**~~ ~~**Amendment R (2026-12-17) is proposed again, not accepted: its record pass 3, 2026-12-17 (AR15), a record failure, withdrew pass 2's acceptance under the owner's ruling "Pass 3: apply all five (Recommended)"; the five fixes, with the new row C88, are written in, and a delta check of the five comes before acceptance.**~~ ~~**Amendment R (2026-12-17) is proposed, not accepted: its record pass 4, 2026-12-17 (AR16), the last record pass and a record failure, applies the delta check's three plant fixes (C68, C69, C74) and four follow-ups under the owner's ruling "Fix these, my check, then accept (Recommended)". The coordinator verifies each listed item, then it is accepted, with no further reviewer delta check.**~~ **Amendment R (2026-12-17) is accepted, 2026-12-17, under the owner's ruling "Fix these, my check, then accept (Recommended)": the coordinator checked record pass 4's listed items in the rows (C68's and C69's new plants, C74's `CheckBudget` plant with P3c step 6.2's struck sentence and step 6.3, and the follow-ups in C58b, C78, C80, C84 and C86), confirmed `func CheckBudget` absent at gobble-cli `5cc4f77` and present at `938fd19`, and re-ran the record checks.** Pass 2's text follows, kept as written. It adds two modes to `scripts/check_claims.py` for gobble-cli's 0089 pair, under that pair's rulings MR11, **"In go-shared, a mode of check_claims.py"**, and MR9, **"History at 5cc4f77, new names later (Recommended)"**: a symbol mode, which checks cites pinned by Go symbol, and a Files mode, which derives a phase's Files list from `gopls references`. On its missing-case review the owner ruled, 2026-12-17: DN6 (row C75) **"Next, before P2b (Recommended)"**; DN7 (row C76) **"Required; install v0.23.0 where missing (Recommended)"**; the phase **"Split: P3c symbols, P3d Files (Recommended)"**; and the review's twelve cases **"Apply all recommended fixes (Recommended)"**. Its rows are C46 to C87, C58b, C59b, C61b and C69b, and O9 to O15; none is open. P3c builds the symbol mode and P3d the Files mode, both before P2b. See Amendment R, at the end, and its record pass 2 (AR14).
+
 ## Context and Problem Statement
 
 The owner's program rule for every phase of every record is that "every plant is one production change on a scratch clone via the repo's `tools/plant.py`, caught only by its own row's test failing; quote the failing line". Three repositories carry, or are about to carry, their own program for that rule, and a fourth (magic-cli-remote, its 0251 record) was about to port one. On 2026-11-29 the owner asked: "why isn't the plants tooling implemented in the go-shared repo which exists to house shared go tooling?" The owner then ruled, with the label **"House it in go-shared now; consumers use that (Recommended)"**, whose option text reads:
@@ -557,6 +559,8 @@ Each script's self-test keeps A10's full matrix, every case run against every se
 * **In P3a, for `check_claims.py`**, the same procedure gives `B_claims`, with `R_final = 25 × 26` (row T2).
   *(2026-12-16, Amendment P, proposed: 37 cases, so `37 × 38`; `38 × 39` if DN5 makes C35 a case. Superseded the same day by AP5's Counts: DN5 ruled C35 a case and C36 to C39 are added, so 42 cases and `42 × 43`.)*
   *(2026-12-16, Amendment Q: C41 to C45 are added, so 47 cases and `47 × 48`; AQ5.)*
+  ~~*(2026-12-17, Amendment R, accepted: P3c adds 31 case rows and P3d 11, so 89 cases and `89 × 90`; AR13.)*~~
+  *(2026-12-17, Amendment R, proposed again by its record pass 3 (AR15): P3c adds 31 case rows and P3d 12, so 90 cases and `90 × 91`; AR13.)*
 * **Every later phase re-measures** on this Mac (and in P2b and P4 on all three hosts). A run above its budget is a stop; the owner sets a new budget. Sampling the matrix is not an option.
 * **CI time limits.** Each self-test step in the workflow gets `timeout-minutes: ceil(B / 60)` for its script (`plant.py`: `B`; `check_claims.py`: `B_claims`; each of the three older scripts: 5). The job gets `timeout-minutes` equal to the sum of its steps' limits plus 10. W3's check asserts that every step has its limit and that the limits are those numbers. The two new scripts' steps also pass `--budget B` and `--budget B_claims` (T1, T2), so a slow run fails with its time named rather than at the step's limit.
 
@@ -874,11 +878,13 @@ Every row id in every table of this record whose first column is `Row`: the orig
 | P1b | S7, S8, S9, S10, S11, S12, S13, S14, S15, S15b, S16, S16b, S16c, S16d, S17, S17b, S22, S23, S25, S34, S54, S55, S56, S57, S58, S59, S60, S61, S64 | — |
 | P2a | S65, S66, S67, S68, S63, S26, S26b, S27, S27b, S27c, S27d, S28, S29 | — |
 | P3a | C1, C2, C3, C3b, C4, C9, C10, C11, C12, C13, C14, C20, C21, C23, C24, C25, C26, C27, C28, C29, C30, C31, C32, C33, C34, C35, C36, C37, C38, C39, C41, C42, C43, C44, C45 | T2, C22, C40 |
+| P3c | C46, C47, C48, C49, C50, C51, C52, C53, C54, C55, C56, C57, C58, C59, C60, C61, C61b, C62, C63, C64, C65, C66, C67, C77, C78, C79, C80, C81, C82, C83, C84 | C74, C75 |
+| P3d | C58b, C59b, C68, C69, C69b, C70, C71, C72, C85, C86, C87, C88 | C73, C76 |
 | P2b | S6b, S19c, S30, S31, S31b, S32, S32b, S32c | S33 |
 | P2c | — | — |
 | P3b | C5, C6, C7, C7b, C8, C15, C16, C17, C17b, C18, C19, C19b | — |
 | P4 | — | W1, W2, W3, W4, F1 |
-| out of scope | — | O1, O2, O3, O4, O5, O6, O7, O8 |
+| out of scope | — | O1, O2, O3, O4, O5, O6, O7, O8, O9, O10, O11, O12, O13, O14, O15 |
 
 Counts: 35 + 22 + 8 + 8 = 73 `plant.py` case rows, 25 `check_claims.py` case rows, and 13 other rows, 111 in all. B2's `R_final` for `plant.py` becomes `73 × 74`; it is applied when P1b re-measures.
 
@@ -890,6 +896,12 @@ Amendment P's AP5 has the count.)*
 *(2026-12-16, Amendment P, DN4 ruled "P3a next, before P2b (Recommended)": the P3a row now stands before P2b's, so the run order is P1a, P1b, P2a, P3a, P2b, P2c, P3b, P4 and `check_rows.py --phase P3a` asks for no case of P2b. The same edit makes C35 a case (DN5) and adds C36 to C39 as P3a's cases and C40 as its other row: 42 `check_claims.py` case rows, 146 rows in all, `R_final` `42 × 43`; AP5's Counts has the arithmetic.)*
 
 *(2026-12-16, Amendment Q, the owner's ruling "Pull in: P3a pass 2 (Recommended)": P3a's case rows gain C41 to C45: 47 `check_claims.py` case rows, 151 rows in all, `R_final` `47 × 48`; AQ5.)*
+
+~~*(2026-12-17, Amendment R, proposed: a P3c row holds the case rows C46 to C72 and the other rows C73 to C76; the out-of-scope row gains O9 to O12. That is 74 `check_claims.py` case rows and 186 rows in all, `R_final` `74 × 75`; AR13. The P3c row stands after P3a's, the position DN6's recommended option gives it; if DN6 is ruled otherwise, the row moves with the ruling.)*~~
+
+~~*(2026-12-17, Amendment R, accepted with its record pass 2 (AR14): the owner's rulings "Next, before P2b (Recommended)" and "Split: P3c symbols, P3d Files (Recommended)" put a P3c row and then a P3d row after P3a's and before P2b's. P3c holds 31 case rows and the other rows C74 and C75; P3d holds 11 case rows and the other rows C73 and C76; the out-of-scope row gains O9 to O15. That is 89 `check_claims.py` case rows (P3a's 35, P3c's 31, P3d's 11 and P3b's 12) and 204 rows in all, `R_final` `89 × 90`; AR13.)*~~
+
+*(2026-12-17, Amendment R, proposed again by its record pass 3 (AR15), a record failure: the P3c and P3d rows stand after P3a's and before P2b's, as pass 2 put them. P3d gains C88, the `GOFLAGS` leg of C84 as a row of its own: P3c holds 31 case rows and the other rows C74 and C75; P3d holds 12 case rows and the other rows C73 and C76; the out-of-scope row holds O9 to O15. That is 90 `check_claims.py` case rows (P3a's 35, P3c's 31, P3d's 12 and P3b's 12) and 205 rows in all, `R_final` `90 × 91`; AR13.)*
 
 ### H2 — B9's ranges, corrected
 
@@ -1727,3 +1739,877 @@ H1's P3a row gains the case rows C41 to C45 (note of 2026-12-16 there), so H1 ma
 * Good, because a hung git call costs one limit per checkout and is a `FAIL` line, not a gate that never ends.
 * Neutral, because every input that passed before and stays inside its root still passes: g10a, g10b, C22's plant and the parity run are unchanged (the PLAN's P3a pass 2 record).
 * Bad, because P3a grows to 35 cases, and C44's case waits on fixed limits (three 2 s timeouts, and the stand-in's own start): by P3a pass 1's cost per case run, about 9 s of each of its 36 runs in a `--full` run. This Mac's `--full` run went from 197.6 s to 589.6 s, and `B_claims` from 2,193 s to 3,826 s (the PLAN's P3a pass 2 record).
+
+## Amendment R — 2026-12-17: the symbol mode and the Files mode, for gobble-cli's 0089 (proposed, record pass 4)
+
+~~**Status: proposed, 2026-12-17.** Records only: nothing here is built until the owner accepts this amendment, rules DN6 and DN7 (AR11), and approves the PLAN's
+Amendment R. Until then Amendments A to Q govern. Its sections are numbered AR1 to AR13. Every row in AR10 is decided except C75 and C76, which are open; O9 to O12 are
+out of scope.~~
+
+**Status: accepted, 2026-12-17,** under the owner's ruling "Fix these, my check, then accept (Recommended)": the coordinator checked record pass 4's listed
+items in their rows (C68, C69, C74 and P3c steps 6.2 and 6.3; the follow-ups in C58b, C78, C80, C84 and C86) and the `CheckBudget` evidence at gobble-cli
+`5cc4f77` and `938fd19`. The record-pass-4 status below is kept as history.
+
+**Status: proposed, 2026-12-17, record pass 4 (AR16), the last record pass.** The delta check of pass 3 closed pass 3's five fixes and found three plants that
+fail a case other than their own (C74's plant (b), C68's and C69's), with four non-blocking follow-ups. Pass 4 is a record failure too. The owner was told and
+ruled, 2026-12-17, the label exact: **"Fix these, my check, then accept (Recommended)"** (AR16, its ruling row). AR16 writes each fix and follow-up into its rows. No
+row is open, and no count changes. The coordinator verifies each listed item, and then the amendment is accepted, with no further reviewer delta check. Nothing here
+is built until then, and Amendments A to Q govern. A case found during P3c or P3d below these rows is a red-first self-test case and a dated deviation, not a record
+pass; a finding that breaks a decided row is a stop (AR16).
+
+~~**Status: proposed again, 2026-12-17, by record pass 3 (AR15).**~~ *(Superseded by record pass 4's status above; pass 3's text follows, kept as written.)* Pass 3 is a record failure: the delta check of pass 2 found five defects in rows pass 2 had
+accepted (C69b against AR7, C81, C84, C48 and C80), so pass 2's acceptance below does not stand. The owner was told and ruled, 2026-12-17, the label exact:
+**"Pass 3: apply all five (Recommended)"**. Option text: "Set Amendment R back to 'proposed'; apply the checker's fix for each: widen the search to 'var/const A,
+NAME' and write the struct across lines; give the two rows phases; a P3d row of its own for GOFLAGS; a new plant or input for C48; an input with an absolute path for
+C80. Then a delta check of the five, then accept." AR15 writes the ruling in as a ruling row and each fix into its rows. No row is open; the amendment stays proposed
+until the delta check of the five and the owner's acceptance. Nothing here is built until then, and Amendments A to Q govern.
+
+~~**Status: accepted, 2026-12-17.**~~ *(Struck by record pass 3; pass 2's status text follows, kept as written.)* It carries gobble-cli's 0089 rulings MR11, **"In go-shared, a mode of check_claims.py"**, and MR9, **"History at 5cc4f77, new names
+later (Recommended)"** (AR1). On the missing-case review of record pass 1, the owner ruled, 2026-12-17, the labels exact:
+
+* DN6, row C75: **"Next, before P2b (Recommended)"**;
+* DN7, row C76: **"Required; install v0.23.0 where missing (Recommended)"**. Option text: "go install golang.org/x/tools/gopls@v0.23.0 on any host lacking it (one-time,
+  needs network); the tool checks the version and fails clearly on a mismatch; a self-test case for 'no gopls'.";
+* the phase: **"Split: P3c symbols, P3d Files (Recommended)"**;
+* the review's twelve missing cases: **"Apply all recommended fixes (Recommended)"**.
+
+Record pass 2 (AR14) writes each ruling in as a decided row and corrects five facts. Its sections are numbered AR1 to AR14. Every row in AR10 is decided or out of
+scope; none is open. P3c builds the symbol mode and P3d the Files mode, in that order, after P3a and before P2b (the PLAN's Amendment R, ~~approved the same day~~
+not approved: record pass 3 set it back with this amendment). Record pass 3 adds AR15; the sections are numbered AR1 to AR15. Record pass 4 adds AR16; the sections are numbered AR1 to AR16.
+
+### AR1 — The rulings it carries, and the problem
+
+All of gobble-cli's text below is read from its uncommitted pair `docs/decisions/0089-MADR-minions-as-in-process-tasks-projected-over-acp.md` and
+`docs/decisions/0089-PLAN-minions-as-in-process-tasks-projected-over-acp.md` ("0089-MADR" and "0089-PLAN"), 2026-12-17, SHA-256 beginning `5950258e` and `216a3332`.
+Being uncommitted, they are cited by row and section, not by line.
+
+* **The owner's ruling, recorded in gobble-cli as 0089 MR11** (2026-12-17), the label exact: **"In go-shared, a mode of check_claims.py"**, chosen over the recommended
+  "In gobble's scripts/, built in P0". Both evidence tools 0089 needs become modes of this repository's `scripts/check_claims.py`: a symbol mode, which checks cites pinned
+  by Go symbol with `go doc -u`, and a Files mode, which derives a phase's Files list from the code its changed symbols reach, with `gopls references` or an equivalent.
+  Row C73.
+* **The owner's ruling on case 8, 0089 MR9** (2026-12-17), the label exact: **"History at 5cc4f77, new names later (Recommended)"**. Cites inside a history region are
+  checked at its pinned revision; a name the record builds is checked only after the phase that builds it. 0089's row S7 defines the markers. Row C74; AR9 lists each
+  place where this amendment differs from S7 or S2, and why.
+* **0076's R288, carried by 0089 as its row N22:** the evidence tools the fleet shares live in this repository.
+* **The problem: line pins drift.** 0076 pinned its evidence to lines: a 356-row index of `path:line` rows. Checked at their pinned revisions they held (g10a, 347 of
+  356, the nine failures `run` rows and working-tree rows); re-read at gobble-cli's `HEAD` (g10b), they failed 97 of 356: 76 moved, 14 gone and 7 `run`
+  rows (the PLAN's "P3a pass 1 execution record"). Every edit above a pinned line moves it. 0089 instead cites by path and symbol (its row S1), which an edit elsewhere
+  in the file does not move.
+* **The problem: Files lists omitted needed files.** 0076's Files lists were written before any build, and ten of its execution-time items were a file the phase
+  needed outside its list (`tool/tool.go`, `update.go`, `agent.go`, `completion.go`, `export_test.go`, `mcp.go`, `minionsession.go`; 0089-MADR, "Diagnosis", C5). The
+  files that reference a changed symbol are knowable before the build. 0089's S3 derives each Files list from `gopls references` over the symbols the phase changes.
+* **What 0089 asks of this record** (its S2, S7, and its More Information follow-up "go-shared (0004-MADR, a new amendment; MR11)"): the two modes, each with
+  self-tests and plants, accepted, built and committed after `2eef2a7`. 0089's P0, and so every 0089 phase, waits for that commit. "A different spelling of the modes
+  there changes only this PLAN's g10 line."
+
+### AR2 — Why an amendment here, not a new pair
+
+* The tool is the one A9 decided under DN1 and Amendments P and Q extended: the same script, its self-test frame (A10, Amendment C's section C2), its runner for bounded
+  processes (C29, C44) and its repository resolution (B6). The ruling names the script.
+* P3a is built and committed (`edded0b`, "feat(claims): add check_claims.py to verify evidence rows"; HEAD `2eef2a7`). P3b's modes are not. The two new modes depend on
+  P3a's frame only, so they are a new phase, P3c, not part of P3b. *(2026-12-17, record pass 2: split by the owner's ruling "Split: P3c symbols, P3d Files
+  (Recommended)" into P3c, the symbol mode, and P3d, the Files mode; AR14.)*
+* `python3 scripts/check_records.py --next` would print `0005`; this amendment takes no number.
+
+### AR3 — Evidence, probed 2026-12-17
+
+On this macOS machine, go1.27.5 and gopls v0.23.0, with `GOWORK=off`, `GOTOOLCHAIN=local`, `GOPROXY=off` and `GOFLAGS=-mod=readonly`: in a scratch Go module
+(`<scratch>/gs-probe/mod`, written by `probe_godoc.py` and `probe_more.py`), and on gobble-cli at `5cc4f77`, its live checkout read only (`probe_gobble.py`;
+`git status --porcelain` the same before and after). The scripts are throwaway and are not committed.
+
+| Probe | Result |
+| :--- | :--- |
+| `go doc -u ./p <name>` for `F`, `g` (unexported func), `t` (unexported type), `t.m`, `t.pm` (pointer receiver), `T.f` (unexported field), `T.M`, `G` (`type G[K comparable] struct`), `G.Get` (`func (x G[K]) Get() K`), `Map` (`func Map[V any](v V) V`), `C`, `v`, `I.Do` | exit 0 each, 0.05 to 0.07 s |
+| `go doc -u ./p Missing`; `go doc -u ./p T.Missing` | exit 1, `doc: no symbol Missing in package …`; exit 1, `doc: no method or field T.Missing in package …` |
+| `go doc -u ./acpserver endruns` on gobble-cli; the same with `-c` | exit 0, printing `func (a *Agent) endRuns(…)`: a lower-case name matches either case. With `-c`: exit 1, `no symbol endruns`. `go doc -u -c ./acpserver endRuns` exits 0: a method is found by its bare name |
+| `go doc -u ./p f`, where the package declares `F` and a field `T.f` but no `f` | exit 0: `f` matched `F` |
+| a function only in `p_test.go`; a `TestX`; a function of the external test package `p_test` | exit 1, `no symbol …`: go doc reads no test file |
+| a function in a file under `//go:build windows`, on this macOS machine; the same with `GOOS=windows`; a function in a `//go:build ignore` file | exit 1; exit 0; exit 1 |
+| a package with a type error (`return undefinedName`); a package with a syntax error | exit 0: go doc parses, it does not type-check; exit 1, `doc: <path>/s.go:3:9: expected ')', found '{'` |
+| a package of a nested module (its own `go.mod`), from the outer module's root; from the nested module's root | exit 1, `no such package`; exit 0. gobble-cli's `acpext` is such a module |
+| a directory holding no Go file; a missing directory | exit 1, `no such package`, each |
+| a symbol of a `main` package (gobble-cli `./cmd/gobble` `main`) | exit 0 |
+| go doc on gobble-cli with `GOMODCACHE` an empty new directory | exit 0 for `./acpserver` `endRuns` and `./jsonx` `Unmarshal`: go doc needs no dependency. The second printed `go: module lookup disabled by GOPROXY=off` on stderr and still exited 0, so the exit status, not stderr, decides |
+| `git clone --shared --no-checkout` of gobble-cli, then `checkout --detach 938fd19`, a commit on a branch only | 0.48 s together. There, `go doc -u -c ./agent runBatch` exits 0; at `5cc4f77` it exits 1. The clone's status is clean after go doc, and the live checkout is unchanged |
+| `gopls references <file>:<line>:<col>` at a declaration in gobble-cli (`linkFor`, `endRuns`, `takeMinions`, `refuseMinion`) | exit 0, one `<absolute path>:<line>:<col>-<end>` line per reference, 0.76 to 3.78 s a call, the cache warm. With `-d` the declaration is listed too. A column off the identifier: exit 2, `gopls: no identifier found` |
+| gopls with `GOOS=windows`, and with `GOOS=linux`, on this macOS machine | each adds the references in its own system's files (`win.go` under `//go:build windows`; `lin_linux.go`), which the host's own run leaves out |
+| gopls in a package with a type error; with a syntax error | exit 0 each, the declaration found |
+| `gopls call_hierarchy` on a function; on a type | exit 0: `caller[i]: …`, `identifier: …`, and `callee[i]: ranges … in <file> from/to function <name> in <file>:<line>:<col>-<end>`; exit 2, `gopls: T is not a function` |
+
+**0089's records, read with a stand-in.** A throwaway stand-in of AR5 to AR7 (`<scratch>/gs-probe/standin_symbols.py`) was run over snapshots of the 0089 pair, with
+nothing built. 68 cites pass, 29 of them inside history regions at `5cc4f77` and `938fd19`. 3 are skipped as names built in P1 and P6. 14 are `OTHER`, all
+acp-go-sdk2's and go-llmprovider-sdk's `.go` files, and none fails. Every one of the 68 is also declared in the file it names (AR7's file check). Two earlier readings of
+the stand-in were wrong, and AR5 rules both out:
+
+* reading a comma list after a cite as further names of the same file (`` `a.go` `X`, `Y` ``) gave six false failures. They are on 0089-PLAN's P13 Files line, which
+  lists search terms after `` `subagent/tool.go` `check` ``;
+* reading `<!-- symbols:` anywhere in a line gave four false "malformed marker" failures. They are where 0089's S7, its rule for step 0 and its follow-up name the
+  markers inside code spans.
+
+A Files stand-in (`standin_files.py`), gopls under three GOOS values, found five files for P3's `linkFor`, and four for P4's `takeMinions` and `refuseMinion`. Each
+file is in that phase's Files list.
+
+### AR4 — The command line, inputs, outputs and exits
+
+```text
+<python> <go-shared>/scripts/check_claims.py --symbols RECORD... [--built P0,P1,...] [--deleted-at REV]
+         [--repo NAME=DIR]... [--rev NAME=REV]... [--search DIR]...
+<python> <go-shared>/scripts/check_claims.py --files --symbol PATH:SYMBOL... [--against PLAN --phase PN]
+         [--repo self=DIR] [--rev self=REV]
+```
+
+* **Modes.** `--symbols`, `--files` and the claims check (neither flag) exclude each other. `--self-test` stays as it is (`--full`, `--budget`) and tests all three.
+  With `--symbols`, `--format`, `--heading`, `--fetched` and `--placeholder` are refused. `--built` and `--deleted-at` go only with `--symbols`. `--symbol`,
+  `--against` and `--phase` go only with `--files`, and `--phase` needs `--against`. A refusal is exit 2, its stderr naming the flag (C65).
+* **`--built`** takes one comma-separated list of phases, each `P`, digits and an optional lower-case letter (`P0`, `P13`, `P1a`); `--built ''` and no `--built` both
+  mean that no phase is built. **`--deleted-at REV`** is the revision at which a deleted name is read (AR6).
+* **The symbol mode's output.** The first line is A9's revision line, `check_claims.py: go-shared <rev>`. Then, in record order, one line per cite that does not pass,
+  and nothing for one that passes:
+  * `FAIL <record>: <path> <Symbol> (line N): <why>`;
+  * `SKIP <record>: <path> <Symbol> (line N): <why>`, a name not checked yet (AR6);
+  * `OTHER <record>: <path> <Symbol> (line N): <dir> holds no Go package <where>`, a cite of another repository, checked by reading (AR7).
+
+  Faults of a marker or of the names table are `FAIL <record>: line N: <why>`. Each record ends with `symbols: <record>: P of T pass, S skipped, O other`, T being
+  the cites checked. `<where>` is a space and then `in <name>'s working tree` or `at <name> <rev>`, C35's forms.
+* **The symbol mode's exits.** 0 when no line is a `FAIL`. 1 on any `FAIL` line, including a named record that holds no cite (`FAIL <record>: no symbol cites`, as C4).
+  2 on a refused flag, a `--built` item of another form, a missing `--deleted-at` that a cite needs, a record that is not a file, cannot be read or is not UTF-8 (C2,
+  C31), `go` not on `PATH` (`check_claims.py: cannot run go: not on PATH`), or git that cannot be run where a revision is read.
+  *(2026-12-17, record pass 2, AR14: also exit 1 on a `--built` item that is no phase heading of the records named, `FAIL --built: <Pn> is no phase heading of the
+  records named` (C81); and exit 2 on a record in no git work tree, or records in two work trees, without `--repo self=DIR` (C82), and on a module whose `go` line
+  needs a newer go than the host's (C83).)*
+* **The Files mode's output.** The revision line, then `gopls: <the first line of gopls version>`. Then, sorted and repository-relative with `/`: one `file <path>` line
+  per file the scan names, one `callee <path>` line per file holding a callee, and one `outside <path>` line per reference outside the repository. With `--against`, one
+  `FAIL <plan>: <PN>: <path> is not in the Files list (from <PATH>:<SYMBOL>)` per scanned file the list lacks. A symbol that cannot be scanned is
+  `FAIL --symbol <PATH>:<SYMBOL>: <why>`, and the others are scanned. Last, `files: F files from K symbols`, with `, M not in <PN>'s Files list` under `--against`.
+* **The Files mode's exits.** 0 when no line is a `FAIL`. 1 on any `FAIL` line. 2 on a refused flag, a malformed `--symbol` (AR8), a PLAN that cannot be read, a `PN`
+  with no heading in it, a section with no Files block, or `go` or `gopls` not on `PATH`. *(2026-12-17, record pass 2, AR14: also exit 2 when `gopls version` names
+  another version than the pin, v0.23.0, or prints nothing the tool can read (C87); a references or call-hierarchy line of neither of AR8's forms is a `FAIL` line for
+  its symbol (C86).)*
+
+### AR5 — How a cite is read from Markdown
+
+1. The record is read as UTF-8 and split on `\n` alone, one trailing `\r` dropped (C31, C32), so a CRLF record reads as its LF form.
+2. **Fences.** A line whose text, after at most three spaces, begins with three or more backticks or tildes opens a fenced block; a line of the same character, at least
+   as long, closes it. Every line of a fenced block is skipped: it holds no cite and no marker. An indented code block is not recognised (O9).
+3. **Markers** are lines whose stripped text is exactly one of AR6's forms. A line whose stripped text begins `<!-- symbols` and is none of them is
+   `FAIL <record>: line N: malformed marker`. Text such as `` `<!-- symbols: end -->` `` inside a code span, a table cell or a sentence is prose (AR3).
+   *(2026-12-17, record pass 2, row C61b: the test is wider. A line whose stripped text matches `<!--`, any white space, then `symbols`, case ignored, and is not
+   exactly one of AR6's forms, is the same `malformed marker` FAIL. So `<!--symbols: end-->` and `<!-- Symbols: at x -->` fail, where the first reading let them pass
+   as prose.)*
+4. **Units.** A table row is one unit. Any other run of non-blank lines is one unit, ended by a blank line, a heading, a fence, a marker, a table row or the start of a
+   list item (`*`, `-`, `+` or `N.` and a space, after any indentation). The lines of a unit are joined with one space, so a cite wrapped across a soft line break is
+   read whole (0089-MADR's "What is built" wraps `` `acpserver/agent.go` `` and `` `closeWait` `` across two lines). Each character keeps its line number.
+5. **Code spans.** Only single-backtick spans take part: a backtick, text without a backtick, a backtick, neither touching a further backtick. A double-backtick span
+   is never part of a cite.
+6. **A cite** is a path span, then a symbol span, with only white space between them.
+   * The path is relative and `/`-separated, of letters, digits, `_`, `-`, `.` and `/`, and ends in `.go`. A span with a `\`, a `..` component or a leading `/` begins
+     no cite (C26's rule). *(2026-12-17, record pass 2: "letters" are the ASCII `A` to `Z` and `a` to `z`; a span with any other character begins no cite. O14.)*
+   * The symbol is a Go identifier, or two joined by one `.` (`T.m`, `liveSession.appendMu`). *(2026-12-17, record pass 2: a package-qualified `pkg.Sym` is read as
+     `TYPE.NAME` and fails; O15.)*
+   * The span after the symbol is never a further name of the same file (AR3).
+   * A path span with another extension (`runtime.rs`) or a version (`v1.38.0`) begins no cite: the mode is for Go.
+7. A cite's line is its path span's line. The same cite on the same line is checked once.
+
+### AR6 — The markers, the names table and `--built`
+
+**The markers** (0089 S7), each alone on its line:
+
+* `<!-- symbols: at <rev> -->` opens a history region of `self` at `<rev>`.
+* `<!-- symbols: at <rev> in <name> -->` opens a region of another repository, `<name>`, at `<rev>`. This form is an addition (AR9, RD14); 0089 does not use it.
+* `<!-- symbols: end -->` closes the open region.
+* `<!-- symbols: names -->` marks the names table.
+* `<rev>` is one token with no white space; `<name>` is one directory name, never `.` or `..` (C43).
+* Regions do not nest. An `at` while a region is open closes it and opens the next, as S7's "closed by `<!-- symbols: end -->` or the next region marker" says.
+* An `end` with no region open is `FAIL <record>: line N: symbols: end with no region open`.
+* A region still open at the end of the record is `FAIL <record>: line N: history region opened here is not closed`, N being its `at` line. Its cites are still read at
+  its revision.
+* A region whose revision the repository does not hold fails each of its cites with C23's `revision <rev> not in <name>`.
+
+**The names table.**
+
+* It is the first table after the `names` marker, with only blank lines between them, whose header row is exactly `| Symbol | Package | Built in | Deleted in |`.
+  Anything else after the marker is `FAIL <record>: line N: no names table after the names marker`.
+* A Symbol cell is one or more code spans, each pair separated by a comma and one space. The first text that is not such a separator ends the list, so the spans of a note are not names:
+  `` `NewTree`, `Tree.For` (the two-level pools, renamed `Levels` and `NewLevels`) `` lists `NewTree` and `Tree.For`.
+* Package is one code span, a directory relative to the repository's root (`subagent`, `acpserver`, `llm`). Built in and Deleted in are each a phase (`--built`'s form)
+  or `—`, and not both `—`.
+* A malformed row, or one (Package, Symbol) on two rows of the run's records, is `FAIL <record>: line N: names row: <why>`.
+* *(2026-12-17, record pass 2, row C81.)* **The table is validated.** A phase in Built in or Deleted in, and each `--built` item, must be a phase heading of a record
+  named in the run: a heading whose text begins with that phase and then `.`, `:` or white space, AR8's heading rule (0089-PLAN's `### P0.` to `### P14.`). Package
+  must be a directory holding a `.go` file in the tree the row's names are read at ("Which revision a cite is read at", below: the working tree, `--rev self=REV`, or
+  `--deleted-at REV`). A row whose names are skipped has its Package unchecked, since a package the record builds does not exist yet. Each miss is a `FAIL`, so a typo
+  cannot skip a name forever or send the row's own check to `OTHER`:
+  * `FAIL <record>: line N: names row: built in P15, which is no phase heading of the records named` (Deleted in likewise);
+  * `FAIL <record>: line N: names row: Package acpservr is not a directory of self holding Go files`;
+  * `FAIL --built: P15 is no phase heading of the records named`.
+
+  A run that names a MADR whose phases are headed only in its PLAN must name the PLAN too: 0089's g10 names both.
+* The names tables of all the records named in one run form one table: 0089-PLAN cites names that only 0089-MADR's table lists.
+* **Each row whose Built-in phase is built, and whose Deleted-in phase is not, is itself checked** at the working tree (or at `--rev self=REV`), cited or not: its
+  symbol in its package, by AR7's rules for a cite whose file does not exist, with the declaration search over the package's `_test.go` files when go doc misses it. A
+  miss is `FAIL <record>: line N: names row: <Symbol> is built in <Pn>, which is built, but <why>`. This is an addition (AR9, RD8).
+
+**Which revision a cite is read at.** Inside a region: the region's repository at its revision. Outside every region, a cite of `self` whose (directory, symbol) has a
+row, or, for `T.m` with no row of its own, whose (directory, `T`) has one, is:
+
+* a name built in a phase not in `--built`: `SKIP …: built in <Pn>, not built`;
+* a name both built and deleted by the record, its deleting phase in `--built`: `SKIP …: built in <Pa> and deleted in <Pb>` (AR9, RD7);
+* a name deleted in a phase in `--built`, not built by the record: read at `--deleted-at REV`, which must then be given (else exit 2, `--deleted-at REV is needed:
+  names deleted in a built phase are cited`);
+* any other name with a row, and every cite without one: read at the working tree, or at `--rev self=REV` (AR7).
+
+### AR7 — How a cite is resolved
+
+* **The repository** is `self`, the top-level of the record's work tree (B6), or a region's `<name>`, found in B6's order: `--repo`, then each search directory. None
+  is C30's `no checkout of <name> (pass --repo <name>=DIR)`, and C43 refuses a bad name. *(2026-12-17, record pass 2, row C82: `--symbols` takes `--repo self=DIR`,
+  which names `self` for every record of the run, wherever the records are; 0089-PLAN's P0 step 3 runs its S7 plants on a scratch copy outside every tree. Without
+  it, a record in no git work tree is exit 2, `check_claims.py: <record> is in no git work tree: pass --repo self=DIR`, and records in two work trees are exit 2,
+  `check_claims.py: the records are in two work trees: pass --repo self=DIR`.)*
+* **The tree.** The working tree is the checkout itself, read and never written. A revision is a temporary checkout. After C23's commit probe,
+  `git clone --shared --no-checkout --quiet <repository> <tmp>` and `git -C <tmp> -c core.autocrlf=false checkout --quiet --detach <the full commit id>`. A `--shared`
+  clone reads the source's object store, so any commit the source holds can be checked out, on a branch or on none. There is one checkout per (repository, revision) per
+  run, removed when the run ends, with `plant.py`'s read-only-safe removal (A4). Every git call is bounded (C44). Nothing is written in the consumer's `.git` (AR3).
+  *(2026-12-17, record pass 2: a run that is killed leaves its `--shared` clones in the system temporary directory, as O2 says of `plant.py`'s copies; out of scope
+  under O2. Such a clone writes nothing in the consumer's repository, so nothing there needs pruning.)*
+* **`--rev self=REV`** reads at REV, in a temporary checkout, every cite that would otherwise be read at the working tree, and the names rows' own check. Neither an
+  uncommitted edit nor an untracked file decides such a cite, and the working tree is not read. History regions and `--deleted-at` keep their revisions: a history region
+  states what a past revision held, and re-reading it elsewhere can only fail. **`--rev <name>=REV`** replaces the revision of every `in <name>` region, as C35 replaces
+  a pinned revision.
+* **The directory.** `<dir>` is the cite's directory, `.` for a file at the root.
+  * When `<dir>` exists in the tree and holds a `.go` file, it is a Go package, and the cite is checked.
+  * When `<dir>` does not exist and its first path segment is a directory of the tree, the cite is `FAIL …: <dir> is not a directory<where>` (AR9, RD10).
+  * Otherwise (the directory holds no `.go` file, or its first segment is not a directory of the tree) the cite is `OTHER`. Inside an `in <name>` region it is
+    `FAIL …: <dir> holds no Go package at <name> <rev>` instead, since the region names the repository.
+* **The module** is the nearest directory at or above `<dir>`, inside the tree, that holds a `go.mod`. go doc runs there, on `./<dir>` relative to it. None is
+  `FAIL …: no go.mod above <dir><where>`.
+* **The environment** of every go and gopls call is `GOWORK=off`, `GOTOOLCHAIN=local`, `GOPROXY=off` and `GOFLAGS=-mod=readonly`, so the consumer's `go.mod` and
+  `go.sum` are never written and nothing is fetched. go doc needs no module cache (AR3).
+  *(2026-12-17, record pass 2, row C84: these four replace the caller's values of the same names, whatever the caller has set; a caller's `GOWORK` naming a `go.work`
+  or `GOFLAGS=-tags=integration` changes no result. `CGO_ENABLED` is not set, so the host's value stands: O13.)*
+  *(2026-12-17, record pass 3, AR15: each of the four is replaced on its own, so a plant on one leaves the others. go doc reads no `-tags` from `GOFLAGS`, so the
+  caller's `GOFLAGS` is seen only by gopls: C84 pins the `GOWORK` leg in the symbol mode, and C88 pins the `GOFLAGS` leg in the Files mode.)*
+* *(2026-12-17, record pass 2, row C83.)* **The go version.** Once per run the tool reads `go env GOVERSION`, through the seam and bounded like go doc. Before any cite
+  is checked, each module the run's cites reach (in each tree they are read at) is probed once: the `go` line of its `go.mod` is compared with `GOVERSION` in Go's
+  version order (`1.N` before `1.NrcK` before `1.N.0` before `1.N.1`). A module that needs a newer go than the host's is exit 2 with one line on stderr,
+  `check_claims.py: <module>/go.mod needs go >= <V>; this go is <GOVERSION> (GOTOOLCHAIN=local)`, `<module>` repository-relative, and no cite line is printed.
+  Without the probe every cite of such a module fails alike with go's `go.mod requires go >= …` (pass 2's probe, AR14). A `GOVERSION` the order cannot read (a `devel` build) skips the probe.
+* **A cite of a `_test.go` file** is checked by the declaration search (below) in that file. When the file does not exist, the search covers the directory's
+  `_test.go` files, S7's "checked by its symbol". A miss is `FAIL …: no declaration of <Symbol> in <path><where>`.
+* **Any other cite** runs `go doc -u -c ./<dir> <Symbol>`:
+  * Exit 0, and the cited file exists: the declaration search must also find the symbol in that file (AR9, RD4). Else the cite is
+    `FAIL …: <Symbol> is not declared in <path><where>; declared in <files>`, the files found by searching the directory's `.go` files, or `; go doc finds it in <dir>`
+    when the search finds none.
+  * Exit 0, and the cited file does not exist: the cite passes, as S7 says of a missing file in a package.
+  * go doc's `no symbol` or `no method or field`: when the cited file exists and the declaration search finds the symbol in it, the cite passes. That is a file the
+    host's build leaves out: another system's, a build tag's, or `//go:build ignore` (AR3). Otherwise the cite is `FAIL …: no symbol <Symbol> in <dir><where>`, or
+    `no method or field <Symbol> in <dir><where>`.
+  * Any other failure is `FAIL …: <dir> does not parse<where>: <file>:<line>:<col>: <message>`, the file made relative, when go doc names a position. Without a
+    position it is `FAIL …: go doc: <first line>`, with the module path left out, so that no output carries an account name. *(2026-12-17, record pass 2: the
+    reason given is wrong. go doc's own messages also name absolute directories, as in `doc: no such package: <absolute dir>` (AR14's probes), and an absolute path
+    can carry an account name. Row C80 decides instead: every go and gopls message is made repository-relative before it is printed. Each absolute path under the
+    tree read (the checkout, or the temporary checkout) becomes repository-relative, the root `.`; the module path becomes the package's repository-relative
+    directory; and any other absolute path becomes `<abs>`.)* *(2026-12-17, record pass 4, AR16, row C80, on Windows: the root has several spellings, and
+    each is matched. They are the directory as given (which may hold an 8.3 short name such as `RUNNER~1`, as the system temporary directory often does), git's
+    `--show-toplevel` (`C:/…`, forward slashes) and `os.path.realpath` of the directory (`C:\…`, long names), each in both separators. A spelling is matched in a
+    message case-insensitively, as `os.path.normcase` compares, and only when a separator or the message's end follows it. The path after it runs to the first white
+    space, quote, or `:` followed by a digit. It is printed relative with `/` between its parts, on every system, so `C:\w\gofix\p\p.go:3:6` prints `p/p.go:3:6`.
+    On POSIX systems the spellings are the directory as given and its resolved path, compared exactly. C86 pins the resolved spelling and the `/` output on each
+    host, the Windows laptop included, where its line holds `C:\…` with `\` throughout. The other spellings have no case of their own; one found missing in P3c or
+    P3d is a red-first case and a dated deviation, under AR16's build rule.)*
+  * *(2026-12-17, record pass 2, row C80.)* go doc's `no such package` for a directory that holds `.go` files means the host's build leaves out every file of the
+    package (only `_windows.go` files, or only files under a tag). It falls back to the declaration search: in the cited file when it exists, else in the directory's
+    `.go` files that are not `_test.go` files. A declaration found passes; none is `FAIL …: no symbol <Symbol> in <dir><where> (no package for this system; its files
+    searched)`. It is not AR7's "any other failure".
+    *(2026-12-17, record pass 3, AR15: go doc gives the same `no such package` for a directory whose `.go` files declare two packages (pass 3's probe: `two/a.go`
+    `package a` and `two/b.go` `package b`). The fall-back keys on the message, not on its cause, so such a directory is searched the same way: a declaration found
+    passes, as C55's type error does, since the mode checks declarations, not builds. No case of its own: the path is C80's, and C80's case and plant pin it.)*
+  * *(2026-12-17, record pass 2, row C79.)* On go doc's `no method or field TYPE.NAME`, when the cited file does not exist or the search in it (above) finds nothing,
+    the directory's non-test `.go` files are searched for TYPE's declaration, and:
+    * NAME an embedded field of TYPE, in the cited file or, when it does not exist, anywhere TYPE is declared, passes: go doc does not list an embedded field as a
+      member (AR14's probes: `T.E` and `T.Q` exit 1);
+    * TYPE an alias (`type TYPE = X`, `*` and a package qualifier stripped from X) is `FAIL …: TYPE is an alias of X; cite X.NAME`;
+    * NAME a field or method of a type embedded in TYPE, one level down and in the same package, is `FAIL …: NAME is promoted into TYPE from E; cite E.NAME`;
+    * anything else is the `no method or field` FAIL above.
+  * A package that parses but would not type-check is checked like any other. The mode checks declarations, not builds.
+* **The declaration search** reads a file at the tree, split as AR5's step 1, in gofmt's layout, which the fleet's pre-add checks enforce:
+  * `func NAME(` and `func NAME[` at the line's start;
+  * `func (RECV) NAME(` and `func (RECV) NAME[`, RECV being an optional name, an optional `*`, a type and an optional type-parameter list; `TYPE.NAME` needs that
+    type, and a bare `NAME` matches a method of any type, as go doc does;
+  * `type NAME`, `var NAME` and `const NAME` followed by a space, `[`, `,` or `=`, and inside a `type (`, `var (` or `const (` block a line `\tNAME` or
+    `\tA, NAME` up to the block's `)`;
+  * `TYPE.NAME` inside `type TYPE … struct {` or `interface {` up to the `}` at the line's start: a field line `\tNAME` or `\tA, NAME`, an embedded field whose type's
+    last segment is NAME, or an interface method `\tNAME(`.
+
+  A file not in gofmt's layout can hide a declaration. That is a `FAIL`, the safe direction.
+
+  *(2026-12-17, record pass 2.)*
+  * **A word boundary (row C78).** On a block line and a field line, NAME must be followed by a space, a tab, `,`, `=`, `(`, `[` or the line's end. So `Lon` does not
+    match `\tLong = iota`, nor `T.Nam` the field `\tName  int` (AR14's probe: go doc exits 1 on `Lon`, and the prefix match would have passed it).
+  * **Struct shapes (row C79).** A `type (` block's struct or interface is searched one indent deeper: the type's line `\tTYPE … struct {`, its fields `\t\tNAME`,
+    up to `\t}` (gobble-cli's `llm/catalog/modelsjson.go` has this shape). An embedded field is matched by its type's last segment after a leading `*` and a package
+    qualifier are stripped (`\tE`, `\t*Q`, `\tpkg.R`). Promoted members and members through an alias are AR7's FAILs above.
+
+  *(2026-12-17, record pass 3, AR15, under "Pass 3: apply all five (Recommended)".)*
+  * **Several names on a top-level line (rows C69b, C78).** The search also finds `var` or `const` at the line's start, a space, one or more names each followed by
+    `, `, then NAME with C78's boundary: `var A2, B2 int` declares `B2`, and `var ä, NonASCII = 1, 2` declares `NonASCII`. A name is a Go identifier, Unicode letters
+    included. The block form likewise takes any number of names before NAME (`\tA, B, NAME`). Pass 2's rule found only the first name of a top-level line, so the
+    delta check's probe gave `no declaration` for `B2` and `NonASCII`, where go doc exits 0 (RD4's file check would have called them not declared too).
+  * **A struct written on one line.** gofmt writes a struct with one short field on one line, `type Pos struct{ Fld int }` (pass 3's probe: gofmt rewrote
+    `type Pos struct { Fld int }` so). The field rules above read a struct up to the `}` at the line's start, so a field of a one-line struct is not found: a cite of it
+    is `FAIL …: Pos.Fld is not declared in <path>…` when go doc passes it, and the Files mode's `no declaration`. That is the safe direction, as for a file not in
+    gofmt's layout; a writer cites such a field by its type. C69b's fixture writes `Pos` across three lines (`type Pos struct {`, `\tFld int`, `}`), which gofmt keeps.
+
+  *(2026-12-17, record pass 4, AR16.)*
+  * **One boundary (row C78).** The block rule, the field rule and the top-level name-list rule read C78's word boundary from one shared constant, the set of
+    characters that may follow NAME. So C78's plant, which drops that boundary, drops it from all three rules at once, and `Lon`, `T.Nam` and `Tw` pass under it.
+* **Bounds.** Each go doc call is limited to `GO_TIMEOUT`, 120 s: A9's limit for one process in a `run` row, against a slowest measured go doc of 0.18 s. A call past
+  it has its process tree killed (`run_bounded`, C29) and gives `FAIL …: go doc timed out after <N> s`. Then, as C44 does for git, go is not run again in that tree,
+  and its later cites fail at once with `not run: go doc timed out after <N> s earlier in this tree`.
+
+### AR8 — The Files mode
+
+* **Input.** Each `--symbol PATH:SYMBOL` is split at its last `:`. PATH follows AR5's path rule and SYMBOL AR5's symbol rule; anything else is exit 2. The repository is
+  `--repo self=DIR`, or else the top-level of the current directory's work tree. The tree is the working tree, or with `--rev self=REV`, AR7's temporary checkout.
+* **The position** of each symbol is its declaration in PATH, found by AR7's declaration search, as a line and a 1-based column counted in UTF-8 bytes. No declaration
+  is `FAIL --symbol PATH:SYMBOL: no declaration of SYMBOL in PATH`. *(2026-12-17, record pass 2, row C69b: the column is that of the name itself, for a method, a
+  field and a second name on a `var` line alike, counted in bytes on a line holding non-ASCII text; AR14's probe: a column counted in runes is gopls's exit 2,
+  `no identifier found`. Every gopls call has AR7's environment, C84.)* *(2026-12-17, record pass 3, AR15: the position is found by AR7's search as pass 3 widens
+  it, so a second name on a top-level `var` or `const` line has one; a field of a struct written on one line has none, AR7's one-line note. Pass 3's probe, on C69b's
+  fixture: `Pos.M` at 7:12, `Pos.Fld` at 4:2, `B2` at 9:9 and `NonASCII` at 11:9, each exit 0 under `gopls references -d`, listing `p/pos.go` and `use/use.go`;
+  `NonASCII` at its rune column, 11:8, exit 2, `no identifier found`. The caller's `GOFLAGS` reaching gopls is C88.)*
+* **Callers**, and every other reference: `gopls references -d PATH:LINE:COL`, run three times, with `GOOS` set to `linux`, `darwin` and `windows` (AR3: each adds its
+  own system's files). The files of the union are listed, the declaration's file included.
+* **Callees**: for a function or a method, `gopls call_hierarchy PATH:LINE:COL` once, with the host's `GOOS`, and the file of each `callee[i]` line's target. They
+  are printed as `callee` lines and never compared. A phase that changes a function does not change its callees, unless it lists them as symbols of their own.
+* **Reading gopls's lines.** A references line is `<file>:<line>:<col>-<end>`, or `<file>:<line>:<col>-<line>:<col>`, matched from the right, so a Windows drive
+  letter's `:` stays in `<file>`. `<file>` is made repository-relative by comparing resolved paths under `os.path.normcase`, so `C:\` and `c:\`, and `\` and `/`, compare
+  equal on Windows. A file outside the repository is an `outside` line and is not compared. *(2026-12-17, record pass 2, row C86: a non-blank line of gopls's
+  standard output that is neither form, for references, nor a `caller[i]:`, `identifier:` or `callee[i]:` line, for call_hierarchy, is `FAIL --symbol PATH:SYMBOL:
+  gopls <subcommand> printed a line the tool cannot read (GOOS=<os>): <the line, made relative>`; the symbol's other lines are still listed. A line is never
+  dropped.)* *(2026-12-17, record pass 3, AR15: "made relative" is C80's rule, and C86 pins it: its stand-in's unreadable line holds the fixture's absolute path,
+  and the FAIL line must print it repository-relative.)* *(2026-12-17, record pass 4, AR16: gopls v0.23.0 prints the one-line form, `<file>:<line>:<col>-<end>`,
+  for every references line and every `caller[i]`, `identifier` and `callee[i]` target, even when the call and the signature span several lines (the delta check's
+  probe on pass 3). The `<line>:<col>-<line>:<col>` form is still read, and only C68's synthetic input holds it, so C68's plant is that form not matched (AR16,
+  FIX-B). Every well-formed line a stand-in prints, C86's included, uses the one-line form.)*
+* **The comparison, `--against PLAN --phase PN`.**
+  * The section is from the first heading whose text begins with `PN` and then `.`, `:` or white space, so `P1` never matches `P13.`, up to the next heading of its level
+    or higher.
+  * Its Files block runs from a line beginning `**Files**` to the next line beginning `**`, or to the section's end.
+  * Each code span in the block that holds a `/` or ends in a file extension is an entry. An entry ending in `/` covers every file under it; an entry without a `/` covers
+    a file of that base name (0089-PLAN P4 lists `minionentries_0076_test.go` so); any other entry covers its own path.
+  * A scanned `file` that no entry covers is a `FAIL`. An entry that no scanned file matches is not: a Files list also names docs, and files a phase only reads.
+  * *(2026-12-17, record pass 2, row C85: the entry rule above is narrowed.)* A file entry ends in `.go`, the one suffix a scanned file has (gopls reports Go files),
+    so `Tree.Admit` and `a.links` are not entries. A directory entry ends in `/`. A file entry holding `/` is a path entry. A base name (a file entry without `/`)
+    covers a file of that name only in a directory the same block names: the directory of one of its path entries, or one of its directory entries (that directory
+    itself, not those under it). 0089-PLAN writes base names as shorthand for the directory named before them, and two of its base names are in two directories (P2's `session_test.go`, in `acpserver/` and `session/`; P7's `observation.go`, in
+    `acpserver/` and `internal/cli/`), so the first reading would pass a scanned file in the wrong one.
+* **The tool, and no fallback.** `gopls` must be on `PATH`, or the run exits 2 with `check_claims.py: cannot run gopls: not on PATH (install
+  golang.org/x/tools/gopls)`. *(Pass 2: the message ends `gopls@v0.23.0)`; C58b.)* No textual search stands in for it. `git grep -w <name>` returns a
+  superset, every file holding the word, so it would stop phases on files that merely mention a name. gopls is installed where 0089 runs its step 0, on this macOS machine (v0.23.0, AR3), and the second output line names its version.
+  *(2026-12-17, record pass 2, row C87, under the owner's DN7 ruling "Required; install v0.23.0 where missing (Recommended)": the version is enforced. The pin is a
+  module value, `GOPLS_VERSION = "v0.23.0"`. Before any scan, `gopls version` is run once, through the seam and bounded; its first line must be
+  `golang.org/x/tools/gopls v0.23.0`. Another version is exit 2, `check_claims.py: gopls <found> is not the pinned v0.23.0 (go install
+  golang.org/x/tools/gopls@v0.23.0)`; output the tool cannot read is exit 2, `check_claims.py: cannot read gopls version: <first line>`. Moving the pin is an amendment of
+  this record.)*
+* **Bounds.** Each gopls call is limited to `GOPLS_TIMEOUT`, 300 s. The slowest measured call was 3.78 s with a warm cache; a cold gopls type-checks the whole workspace
+  first, which no warm run measures, so the limit is about 80 times the figure measured. A call past it has its process tree killed. The symbol then fails with
+  `gopls references timed out after <N> s (GOOS=<os>)`, and gopls is not run again in that tree.
+* The mode writes nothing in the tree; gopls keeps its cache outside it.
+
+### AR9 — Where this differs from 0089's S2 and S7, and why
+
+Each item is either a reading S7 leaves open, decided here, or a change, with its reason. 0089's records need no change except its g10 line, which gains
+`--deleted-at 5cc4f77` (RD6), and, at their writer's choice, a dated note on S7 for RD1, RD2, RD7 and RD10.
+
+* **RD1, the checkout.** S7: "a detached worktree the checker makes and removes". Here: a `--shared` clone checked out in a temporary directory (AR7). Why:
+  `git worktree add` writes `.git/worktrees/<id>` in the consumer's repository, and a killed run leaves it registered until `git worktree prune`. A clone writes nothing
+  there and is what `plant.py` already does (D4). The probe checked out gobble-cli at `938fd19` in 0.48 s.
+* **RD2, `-c`.** S2: `go doc -u ./<dir> <Symbol>`. Here: `go doc -u -c`. Why: without `-c`, a lower-case name matches either case, so a cite of a deleted `endRuns`
+  passes while an `EndRuns` exists (AR3).
+* **RD3, the module.** S2 runs `./<dir>` from the repository's root; here it runs from the nearest `go.mod`. Why: a nested module's package is `no such package` from the
+  outer root (AR3; gobble-cli's `acpext`).
+* **RD4, the file.** S2 checks a symbol in its package. Here, when the cited file exists, the symbol must also be declared in it. Why: 0089's own rule is that
+  "`acpserver/minionbg.go` `endRuns` is the function `endRuns` in that file", and go doc alone passes a symbol that moved to another file of the package. All 68 of
+  0089's passing cites hold under this check (AR3). S7's missing-file rule is kept. *(2026-12-17, record pass 3, AR15: the check uses AR7's declaration search, which
+  pass 3 widens to a second name on a top-level `var` or `const` line. Without it, such a cite, which go doc passes, failed as not declared; C78's `Two` pins it.
+  The widening only finds more, so the 68 cites still hold. A field of a struct written on one line is still not found, the safe direction, AR7's note.)*
+* **RD5, the names table's place.** S7: the marker "stands on the line before the names table". Read here as the first table after it, with only blank lines between,
+  because 0089-MADR itself puts a blank line there.
+* **RD6, the deletion revision.** S7 reads a deleted name "at `5cc4f77`", which is gobble-cli's base. A shared tool takes it as `--deleted-at REV`. 0089's g10 line gains
+  `--deleted-at 5cc4f77`, which its follow-up allows ("changes only this PLAN's g10 line").
+* **RD7, names built and deleted by the record.** S7 would read `Levels` and `NewLevels` (built in P1, deleted in P4) at `5cc4f77` once P4 is built, but they never
+  existed there, so the check could only fail. Here, they are skipped once their deleting phase is built.
+* **RD8, names rows checked themselves.** An addition. A row built in a built phase must exist, cited or not, so that a name the record says was built and never was
+  is caught.
+* **RD9, marker faults.** S7 does not say what an unclosed region, a stray `end` or a misspelled marker does. Here each is a `FAIL`. An unclosed region would otherwise
+  pin every later cite to history, so a drifted cite would pass.
+* **RD10, a missing directory.** S7: a cite whose directory "holds no Go package of gobble-cli" is `OTHER`. Here, a missing directory under an existing top-level
+  directory is a `FAIL`. Why: a mistyped `acpserver/minon/x.go` would otherwise pass as `OTHER`. None of 0089's 14 `OTHER` cites is affected; their directories are the
+  root and `llmprovider/…` (AR3).
+* **RD11, the cite's form.** A `.go` path span, then one symbol span, across a soft line break too, and no comma lists (AR3's six false failures). S2's
+  "`` `path` `Symbol` ``" is kept.
+* **RD12, where markers are.** Alone on a line, outside fences. Code spans that mention them are prose (AR3's four false failures).
+* **RD13, one table per run.** The names tables of every record named in a run are merged, because the PLAN cites names that only the MADR's table lists.
+* **RD14, other repositories.** An addition: `in <name>` regions and `--rev <name>=REV`. S7's `OTHER` stands for every cite outside such a region.
+* **RD15, the output.** The follow-up asks for `SKIP` counts; each `SKIP` and `OTHER` cite is also printed as a line, so step 0's record can quote what was not
+  checked. The summary line is AR4's.
+* **RD16, the Files mode.** S3 and the follow-up: `gopls references` at each declaration, the sorted files printed. Here, also: three GOOS values (AR3), the
+  declaration's own file, callees listed but not compared, and the comparison with a phase's Files list done by the tool, where 0089's step 0 item 3 compares by hand.
+
+*(2026-12-17, record pass 2: three more differences, each from a ruled case. With them, 0089's records change in more than the g10 line: AR13's items 3 and 5 to
+7 give the text.)*
+
+* **RD17, the names table validated (C81).** S7 does not check the table's own cells. Here a phase must be a heading of a record named in the run, and a Package a
+  directory holding Go files, so a run naming 0089-MADR alone fails every names row; 0089's g10 names both records, and its P0 step 3 plants must too.
+* **RD18, `self` given (C82).** S7 assumes the record sits in gobble-cli's tree. Here `--repo self=DIR` names it for a record anywhere, which 0089's P0 step 3 needs
+  for its copies outside every tree.
+* **RD19, Files entries (C85).** S3 compares "against the PLAN's list". Here a base name covers only a directory its block names, so 0089's shorthand holds only where
+  a path entry precedes it.
+
+### AR10 — Rows
+
+Each case row's test is a `--self-test` case of the same id, and its plant is that row's own `SELF_PLANTS` entry, with its declared neighbours (A10; Amendment C's
+section C2).
+
+* **Fixtures.** The self-test gains `gofix`, a Go module with no dependency, in a git repository of three commits. Its first commit declares `Old`, its second renames it
+  `Mid`, its third `New`. It also holds:
+  * the AR3 shapes: unexported, generic, test-only, `_windows.go`, `//go:build integration`, a type error, a syntax error, and a nested module;
+  * a `use` package calling `F`, and a `Tree` type with `Admit`, `Stop` and `Wait`;
+  * a working-tree edit and an untracked file;
+  * a second repository, `other`, and a repository `nomod` holding a `.go` file and no `go.mod`;
+  * records with markers and a names table, and a PLAN with Files blocks.
+
+  The trees are written once, before any case, and never changed after.
+
+  *(2026-12-17, record pass 2: the fixtures gain what the new rows need.)*
+  * Every fixture `go.mod` has the line `go 1.22`, a floor below every fleet host's go, so no host meets C83's refusal in another case. A host whose go is older than
+    1.22 is a stop at the phase's step 0.
+  * `shapes/shapes.go`, package `shapes`, for C78 and C79: `T` embedding `E` and `*Q` beside the fields `Name` and `NameX`; `E` with the field `X` and the method
+    `Promoted`; `Q` with the method `QM`; `type A = E`; a `type (` block declaring `G struct { Inner int }` and `H int`; and a `const (` block of `Long = iota` and
+    `LongerName`.
+  * `tagonly/t.go`, package `tagonly`, under `//go:build integration` and holding `W`: a package the host's build leaves out on every system (C80).
+  * `p/tag.go`'s `Tagged` calls `F`, so a caller's `GOFLAGS=-tags=integration` would add `p/tag.go` to C69's list if it reached gopls (C84). *(Pass 3: C88's
+    list, C88 being the `GOFLAGS` leg's row.)*
+  * `p/pos.go`, for C69b: ~~`type Pos struct { Fld int }`~~, `func (Pos) M()`, `var A2, B2 int` and the line `var ä, NonASCII = 1, 2`, each referenced from `use/use.go`.
+    *(Pass 3, AR15: `Pos` is written across three lines, `type Pos struct {`, `\tFld int` and `}`, which gofmt keeps; gofmt rewrites the one-line form to
+    `type Pos struct{ Fld int }`, whose field AR7 does not find. The file, as gofmt leaves it: `package p`, then `Pos`, `func (Pos) M() {}`, `var A2, B2 int` and
+    `var ä, NonASCII = 1, 2`, one blank line between declarations. `use/use.go` refers to `p.Pos{Fld: 1}`, `p.Pos{}.M()`, `p.B2` and `p.NonASCII`.)*
+  * *(Pass 3.)* `shapes/shapes.go` gains the top-level line `var One, Two int` (C78).
+  * *(Pass 3.)* C86's gopls stand-in is written after the fixture, with the fixture's resolved absolute root in its text (C86, C80). C58b's third input uses a
+    directory holding only C87's stand-in that prints `golang.org/x/tools/gopls v0.22.0`.
+  * *(Pass 4, AR16.)* C84's `go.work`, naming no module, lies outside every fixture tree and outside each tree's parent directories: the self-test's `Context`
+    holds the trees under one directory and the `go.work` under a sibling of it. Under C84's plant the pinned `GOWORK=off` is gone, so a case whose child sets no
+    `GOWORK` has go search upward for a `go.work`; one found above `gofix` would fail every case, not C84 alone.
+  * *(Pass 4, AR16.)* C86's stand-in builds its unreadable line's path with the host's separator, `os.path.join(<root>, "p", "p.go")`: `C:\…\p\p.go` on Windows,
+    `/…/p/p.go` elsewhere, never a mix of the two.
+  * A fourth repository, `newgo`: one commit, a `go.mod` whose line is `go 1.999`, `p/p.go` declaring `F`, and a record citing it (C83).
+  * Every fixture record that holds a names table also holds the headings `### P1.` and `### P2.` (C81).
+  * The case rows' cites that go doc alone must decide name a missing file of their package, `p/gone.go` (C49, C51; AR14).
+* **The seam.** Every go and gopls call goes through one function. Within one self-test run, the self-test caches its results by (argument list, working directory,
+  `GOOS`), as A10 caches `plant.py`'s go runs. A plant that changes an argument list misses the cache and runs for real. `GO`, `GOPLS`, `GO_TIMEOUT` and
+  `GOPLS_TIMEOUT` are module values, as `GIT` and `GIT_TIMEOUT` are, so C59 can put a stand-in that hangs in their place. *(2026-12-17, record pass 2, row C77: the
+  key also holds the call's timeout, so a call made with another limit misses the cache. A call that timed out, and any call whose `GO` or `GOPLS` is not the real
+  tool found when the self-test started (a stand-in), is never stored. The store rule lives in the seam function, so a self-plant on it is seen by its mutant. Why:
+  the context, and so the cache, is shared by every mutant of one run (`self_test`), and a cached timed-out result let C59's plant, the limit not passed, survive.)*
+* **What the self-test needs.** `git` (C21, unchanged) and `go`: without `go` it exits 2 with `FAIL self-test: go must be on PATH` (C58). `gopls` is DN7's (C76).
+  *(2026-12-17, record pass 2, DN7 ruled "Required; install v0.23.0 where missing (Recommended)": from P3d on, the self-test also needs `gopls` v0.23.0. Without it
+  it exits 2 with `FAIL self-test: gopls v0.23.0 must be on PATH (go install golang.org/x/tools/gopls@v0.23.0)`, and with another version with the same line and
+  `; found <version>` (C58b). P3c's self-test does not need gopls.)* *(2026-12-17, record pass 3, AR15: `<version>` is the version that `gopls version`'s first
+  line names, as `v0.22.0`; C58b's third input pins the `; found` leg.)*
+
+| Row | Condition | Outcome | Test | Plant |
+| :--- | :--- | :--- | :--- | :--- |
+| C46 | a record's cites in prose, in a table cell, after a list marker, as `T.m`, and one wrapped across a soft line break; non-cites: `` `runtime.rs` `x` ``, `` `v1.38.0` `types_gen.go` ``, a double-backtick span, and the second name of `` `p/p.go` `F`, `Missing` ``; a second record holding no cite; a CRLF copy of the first record (moved here from C68 in pass 2: the reader is P3c's) | the cites, and only they, are checked: the summary's T is the fixture's count, and no line names `Missing`; the second record is `FAIL <record>: no symbol cites`; exit 1; the CRLF copy gives the same cites, lines and output as its LF copy | case C46, two records, then the CRLF copy | units not joined across lines, so the wrapped cite is not read and T is one lower |
+| C47 | a cite of a missing symbol and a line `<!-- symbols: at nosuch -->`, each inside a backtick fence and inside a tilde fence with an info string | neither is read: no `FAIL` line, and T counts only the cites outside the fences; exit 0 | case C47 | the fence tracking removed, so the fenced cite fails |
+| C48 | a missing symbol at the working tree: `` `p/p.go` `Missing` `` and `` `p/p.go` `T.Missing` ``; (pass 3) then `` `p/p.go` `F` ``, the record's only other cite | `FAIL <record>: p/p.go Missing (line N): no symbol Missing in p in self's working tree` and `… no method or field T.Missing in p …`; the next cite, `F`, is checked and passes; (pass 3) the summary is `symbols: <record>: 1 of 3 pass, 0 skipped, 0 other`: a missing symbol is not counted as a pass; exit 1 | case C48 | (pass 3, AR15) a failing cite counted as a pass, P taken as T less S and O, so the summary reads `3 of 3 pass` while both `FAIL` lines still print. No other case names P where a cite fails (AR15), so it fails C48 alone. ~~(pass 2) go doc's `no method or field` form read as `no symbol`, so the second line reads `no symbol T.Missing in p …`.~~ (Struck in pass 3: it also fails C78, whose `T.Nam` expects `no method or field`, and C79, whose branch runs only on that form.) The first plant, go doc's exit status not read, does not make both pass (AR7's file check turns each into `not declared in p/p.go`) and also fails C49, C50, C54, C64, C66 and C67; it stays the PLAN's G-cp copy plant, which asks only for a `FAIL case C48` line |
+| C49 | a renamed symbol: `Old` inside `<!-- symbols: at <first> -->`; `Old` outside any region; `New` outside; and (pass 2) `` `p/gone.go` `f` ``, a missing file of `p`, which declares `F` and no `f` | the region's `Old` passes; `Old` outside is `FAIL …: no symbol Old in p in self's working tree`; `New` passes; `f` is `FAIL …: no symbol f in p …`, go doc's verdict alone deciding it | case C49 | `-c` dropped, so go doc matches `f` to `F` (AR3) and the missing-file cite passes. (Pass 1 cited `f` in `p/p.go`, where the file check fails it with or without `-c`.) |
+| C50 | symbols only in test files: `` `p/p_test.go` `helperOnlyInTest` ``; `` `p/p_test.go` `TestGone` ``, not declared; `` `p/p.go` `helperOnlyInTest` ``; `` `p/gone_test.go` `helperOnlyInTest` ``, a missing test file | the first passes by the declaration search; the second is `FAIL …: no declaration of TestGone in p/p_test.go …`; the third `FAIL …: no symbol helperOnlyInTest in p …`; the fourth passes, found in the package's other `_test.go` file (S7) | case C50 | test files sent to go doc, so the first fails |
+| C51 | methods and unexported names: `t`, `t.m`, `t.pm` (pointer receiver), `m` (a method by its bare name), `T.f` (an unexported field), `I.Do` (an interface method), `g`, `v` and `C` (a constant in a block); (pass 2) each cited twice, in `p/p.go` and in `p/gone.go`, a missing file, where go doc's verdict alone decides | each passes, the `p/p.go` cites by go doc and the file check, the `p/gone.go` cites by go doc | case C51 | `-u` dropped, so go doc misses the unexported names and their `p/gone.go` cites fail. (Pass 1's cites were all in `p/p.go`, where the declaration search passes `g` and `t` after go doc's `no symbol`, so the plant could not fail the case.) |
+| C52 | generics: `G` (`type G[K comparable] struct`), `G.Get` (`func (x G[K]) Get() K`) and `Map` (`func Map[V any](v V) V`) | each passes, the file check included | case C52 | the receiver pattern without its type-parameter list, so `G.Get` is `not declared in p/p.go` |
+| C53 | a symbol in another file of its package: `` `p/p.go` `Helper` ``, `Helper` being in `p/q.go`; and `` `p/gone.go` `F` ``, a missing file of the package | the first is `FAIL …: Helper is not declared in p/p.go in self's working tree; declared in p/q.go`; the second passes, checked by its symbol (S7) | case C53 | the file check removed, so the first passes |
+| C54 | files the host's build leaves out: `` `p/w_windows.go` `WinOnly` ``, `` `p/tag.go` `Tagged` `` (`//go:build integration`), and `` `p/w_windows.go` `NotThere` `` | the first two pass on every system: go doc misses them where its build leaves the file out, and the declaration search in the cited file finds them; the third is `FAIL …: no symbol NotThere in p …` | case C54 | the fall-back to the declaration search removed, so `Tagged` fails on every system, and `WinOnly` off Windows |
+| C55 | a package that does not build: `` `broken/b.go` `B` `` (a type error) and `` `syntax/s.go` `S` `` (a syntax error) | the first passes, since declarations are checked and not builds; the second is `FAIL …: syntax does not parse in self's working tree: syntax/s.go:3:9: expected ')', found '{'` | case C55 | every go doc failure sent to the declaration search, which finds `func S(`, so `S` passes |
+| C56 | modules: `` `nested/n/n.go` `N` ``, `nested` holding its own `go.mod`; and in an `in nomod` region, `` `x/x.go` `X` ``, `nomod` holding no `go.mod` | the first passes, go doc run from `nested/`; the second is `FAIL …: no go.mod above x at nomod <rev>` | case C56 | go doc run from the tree's root, so `N` fails |
+| C57 | other repositories' files and missing directories: `` `types_gen.go` `SubagentUpdate` `` (the root holds no Go file); `` `vendorx/x.go` `X` `` (no top-level `vendorx`); `` `docs/a.go` `X` `` (a directory with no Go file); `` `p/nosuch/x.go` `X` ``; and in an `in other` region `` `zz/x.go` `X` `` | the first three are `OTHER <record>: <path> <Symbol> (line N): <dir> holds no Go package in self's working tree`, counted and not failing; the fourth is `FAIL …: p/nosuch is not a directory in self's working tree`; the fifth `FAIL …: zz holds no Go package at other <rev>` | case C57 | the missing-directory check removed, so `p/nosuch` is `OTHER` |
+| C58 | tools missing, the go legs (pass 2: the gopls leg is C58b, in P3d): `go` not on `PATH` for `--symbols`; `--self-test` with `git` on `PATH` and no `go` | exit 2, `check_claims.py: cannot run go: not on PATH`; exit 2, `FAIL self-test: go must be on PATH`; no traceback and no cite checked | case C58, each input in a child process whose `PATH` holds only what that input keeps. The second runs only where git's directory holds no `go`, and the case's `ok` line says when it was not run. Its child has C21's marker set, so a planted script that skips the check stops at the marker (exit 3) instead of running a whole self-test | the `shutil.which("go")` check removed, so the first input reaches go doc and fails with another line |
+| C59 | timeouts, the go leg (pass 2: the gopls leg is C59b, in P3d): a go doc call past `GO_TIMEOUT`, lowered to 2 s through the seam, the command a stand-in that hangs on `doc` (as C44's `hang.py`) and answers `env GOVERSION` with `go1.22.0` (C83's probe) | the call's process tree is killed. `FAIL …: go doc timed out after 2 s`; the next cite of that tree `FAIL …: not run: go doc timed out after 2 s earlier in this tree`; another tree's cite checked. The stand-in's process is gone afterwards | case C59 | the limit not passed to the go doc call, so the stand-in's 10 s run ends and the cite reads as a missing symbol. Caught only because C77 stores no timed-out or stand-in result (the review's case 2) |
+| C60 | history regions in sequence: `at <first>` with a cite of `Old`, then `at <second>` with `Mid` (S7: the next region marker closes the first), then `end`, then `New`; and a region at a revision the fixture does not hold | each cite is read at its own region's revision and passes, `New` at the working tree; the unknown revision's cite is `FAIL …: revision <rev> not in self`. After the run the fixture's `.git` holds no `worktrees` entry, its `git status --porcelain` is unchanged, and the run's temporary checkouts are gone | case C60 | the second `at` not closing the first, so `Mid` is read at the first revision and fails |
+| C61 | marker faults: an `at` region open at the record's end; an `end` with no region open; `<!-- symbols: at -->`; `<!-- symbols: maybe -->`; `<!-- symbols: at x` with no `-->`; and S7's marker text inside a code span in a sentence | `FAIL <record>: line N: history region opened here is not closed`, its cites still read at its revision; `… symbols: end with no region open`; `… malformed marker` for the next three; the code span is prose, and gives no line; exit 1 | case C61 | the end-of-record check removed, so the open region gives no line |
+| C61b | (pass 2; the review's case 7, under C61's condition, as a row of its own because a row holds one self-plant) marker look-alikes, each alone on its line: `<!--symbols: end-->`, `<!-- Symbols: at x -->`, `<!--  symbols: names -->` (two spaces) and `<!-- symbolsx -->`; and `` `<!--symbols: end-->` `` inside a code span in a sentence | `FAIL <record>: line N: malformed marker` for each of the four; the code span is prose and gives no line; exit 1 | case C61b | the look-alike test reduced to pass 1's exact, case-sensitive prefix `<!-- symbols`, so the first two and the third are prose and give no line |
+| C62 | the names table: the marker, a blank line, then the table; a Symbol cell `` `Tree.Admit`, `Tree.Stop` (see `NotAName`) ``, Package `p`, built in P1; cites of `Tree.Admit` and of `Tree.Wait`, which has no row while `Tree` has one (built in P1); a cite of `NotAName`; a second record citing `Tree.Stop` with no table of its own | with `--built ''`: `SKIP …: built in P1, not built` for `Tree.Admit`, `Tree.Wait` (it follows `Tree`) and the second record's `Tree.Stop`; `NotAName` is no name, so its cite is checked and fails. With `--built P1`, each is read at the working tree and passes | case C62, both runs | the member rule removed, so `Tree.Wait` is checked under `--built ''` and fails |
+| C63 | deleted names: `Gone` deleted in P2 and not built by the record; `Temp` built in P1 and deleted in P2; `--built P1,P2 --deleted-at <first>`; then the same without `--deleted-at` | `Gone` is read at the first commit and passes, though the working tree lacks it; `Temp` is `SKIP …: built in P1 and deleted in P2`; without `--deleted-at`, exit 2, `--deleted-at REV is needed: names deleted in a built phase are cited` | case C63 | deleted names read at the working tree, so `Gone` fails |
+| C64 | a names-table entry never built: a row `Never`, package `p`, built in P1, cited nowhere; `--built P1`; `p` has no `Never` | `FAIL <record>: line N: names row: Never is built in P1, which is built, but no symbol Never in p in self's working tree`; exit 1 | case C64 | names rows not checked, so the run exits 0 |
+| C65 | usage: `--built P1,phase2`; `--built` without `--symbols`; `--symbols --format index`; `--symbols --placeholder '<a>=b'`; `--symbol` without `--files`; `--phase` without `--against`; `--files` without `--symbol`; `--symbol` values `/abs/p.go:F`, `../p.go:F`, `p\p.go:F` and `p/p.go` | exit 2 for each, stderr naming the flag or the value; nothing is checked | case C65, each its own run | the `--built` item check removed, so `phase2` is taken and the run exits 0 |
+| C66 | `--rev self=REV` on a dirty tree: the working tree adds an uncommitted `Dirty` to `p/p.go` and an untracked `p/new.go` declaring `Fresh`; cites of both | without `--rev`, both pass. With `--rev self=HEAD`, both fail: `no symbol Dirty in p at self HEAD`, and `Fresh` likewise, checked by its symbol since `p/new.go` is not at `HEAD`. The working tree's bytes, `git status --porcelain` and the absence of `.git/worktrees` are the same before and after both runs | case C66 | `--rev` ignored for `self`, so the second run passes |
+| C67 | another repository at a pinned commit: an `<!-- symbols: at <c1> in other -->` region in a `gofix` record, `other` passed by `--repo other=DIR`, then found by B6's search; then `--rev other=<c2>`, where `<c2>` renamed one name; and an `in missing` region | the region's cites are read in `other` at `<c1>` and pass in both runs; with `--rev other=<c2>`, the renamed name is `FAIL …: no symbol … at other <c2>`; `in missing` gives C30's `no checkout of missing (pass --repo missing=DIR)`; the names table does not apply inside an `in` region | case C67 | `in <name>` ignored, so the cites are read in `self` and fail |
+| C68 | Windows paths, on every system: references lines `C:\w\gofix\p\p.go:4:6-7`, `c:\w\gofix\use\use.go:5:25-26` and `C:\w\gofix\q\q.go:3:1-4:2`, and a `callee[0]` line, read against the root `C:\W\gofix` with Windows' case rule; the same lines in POSIX form against `/w/gofix` (pass 2: the CRLF record moved to C46) | `p/p.go`, `use/use.go` and `q/q.go` from both forms, the drive letter's case and the separators folded | case C68: the parser called directly, with the root and the case rule passed in, so the Windows forms are tested on every host | ~~the location split at its first `:`, so a drive letter's colon ends the path~~ (pass 4, AR16, FIX-B) the `<line>:<col>-<line>:<col>` form not matched, so `q/q.go` is missing from both forms. The first-`:` split stays only as the PLAN's P3d step 4 G-cp copy plant: on Windows it also breaks every real gopls path, so as a self-plant it failed other cases |
+| C69 | `--files --symbol p/p.go:F`, `F` being referenced in `p/p_test.go`, `use/use.go`, `p/w_windows.go` and `p/l_linux.go`, and in `p/tag.go` under `//go:build integration`; ~~(pass 2, C84's `GOFLAGS` leg) the same run in a child process whose environment holds `GOFLAGS=-tags=integration`~~ (pass 3: that input moved to its own row, C88) | `file` lines, sorted: `p/l_linux.go`, `p/p.go`, `p/p_test.go`, `p/w_windows.go`, `use/use.go`; exit 0; the same on every host, ~~and the same with the caller's `GOFLAGS`,~~ `p/tag.go` absent (O10) | case C69 | ~~one gopls run with the host's `GOOS`, so the other systems' files are missing~~ (pass 4, AR16, FIX-C) only the last `GOOS` run's files kept, no union: AR8's order ends with `windows`, so `p/l_linux.go` is missing. C59b, C69b, C71, C85, C86 and C88 hold under it (AR16). The struck plant also failed C59b, whose line names `GOOS=linux`, and C86, which expects one `FAIL` line per `GOOS`, on the macOS and Windows hosts |
+| C69b | (pass 2; the review's case 12, C69's positions, as a row of its own) `--files` with `--symbol p/pos.go:Pos.M` (a method), `p/pos.go:Pos.Fld` (a field; pass 3: on the line `\tFld int` of `Pos` written across three lines, AR10), `p/pos.go:B2` (the second name of the top-level `var A2, B2 int`) and `p/pos.go:NonASCII` (on the top-level line `var ä, NonASCII = 1, 2`) | (pass 3) each is found by AR7's search as pass 3 widens it, at its name's own column; for each, `file p/pos.go` and `file use/use.go`; no `FAIL` line; exit 0 | case C69b | the column counted in runes, so `NonASCII`'s position falls one byte left of the name and gopls exits 2, `no identifier found` |
+| C70 | callees: `F` calls `h` in `q/q.go`; `--symbol p/p.go:T` (a type) | a `callee q/q.go` line, not compared; for `T`, no `callee` line, and `call_hierarchy` is not run | case C70 | the `callee` lines dropped |
+| C71 | `--against plan.md --phase P7`, whose `### P7.` section's Files block lists `p/` (a directory), `use/gone.go` (a path entry naming `use/`, matching no scanned file; pass 2, C85), `use.go` (a base name) and `docs/x.md` (~~an extra entry~~ pass 3: a span that is no entry under C85, since a file entry ends in `.go`; a document the phase names), beside a `### P17.` section; then a copy without `use.go` | exit 0, and `docs/x.md` gives no line; for the copy, `FAIL plan.md: P7: use/use.go is not in the Files list (from p/p.go:F)`, exit 1; nothing is read from P17's section | case C71, both runs | directory entries not honoured, so `p/p.go` fails in the first run |
+| C72 | Files faults: `--symbol p/p.go:Nope` with no declaration, beside `p/p.go:F`; `--phase P9` with no heading; a section with no Files block; gopls exiting 2 at a position (a stand-in, which from pass 2 answers `version` with v0.23.0 for C87's check) | `FAIL --symbol p/p.go:Nope: no declaration of Nope in p/p.go`, `F` still scanned, exit 1; exit 2, `--phase P9: no heading for P9 in plan.md`; exit 2, `P8: no Files block in plan.md`; `FAIL --symbol …: gopls references exited 2 (GOOS=<os>): <first line>` | case C72 | a missing declaration read as line 1, column 1, so gopls is run and the line is gopls's `no identifier found` |
+| C73 | the owner's ruling, recorded in gobble-cli as 0089 MR11, 2026-12-17, **"In go-shared, a mode of check_claims.py"**: 0089's g10 and step 0 run this repository's modes | g10 is `python3 <go-shared>/scripts/check_claims.py --symbols --built <the built phases> --deleted-at 5cc4f77 <the 0089 MADR> <the 0089 PLAN>`, and step 0's scan is `--files --symbol <path>:<Symbol>… --against <the 0089 PLAN> --phase <Pn>`. 0089's P0 pins the commit that builds P3c, and quotes the run's first line with no `dirty`. *(Pass 2, under "Split: P3c symbols, P3d Files (Recommended)": 0089's P0 pins P3d's commit, the first to hold both modes.)* | not a case: the PLAN's P3c step 6 (the symbol mode) and P3d step 6 (the Files mode), on a scratch clone of gobble-cli with the 0089 pair. `--symbols --built ''` exits 0. The Files mode, for P3's `linkFor` and P4's `takeMinions` and `refuseMinion`, exits 0 against their lists | in that clone, at P3d, a copy of the 0089 PLAN with `acpserver/minionbg.go` taken out of P3's Files list: the Files run exits 1 with one `FAIL` line naming it (0089 S3's plant) |
+| C74 | the owner's ruling on case 8, recorded in gobble-cli as 0089 MR9, 2026-12-17, **"History at 5cc4f77, new names later (Recommended)"**, with 0089's S7 as its definition | the markers, the names table and `--built` as AR6 and AR7, with AR9's differences | the case rows C60 to C64, C66 and C67; and the PLAN's P3c step 6 with 0089's own S7 plants | on a scratch copy of the 0089 MADR, with `--built P0` (pass 2: run with the 0089 PLAN beside it, C81, and repeated outside every tree with `--repo self=`, C82): (a) the Defects table's `runBatch` cites moved out of their `938fd19` region give `FAIL` lines; (b) ~~`Tree.Admit` taken out of the names table and cited outside a region gives a `FAIL` line~~ (pass 4, AR16, FIX-A, 0089-PLAN P0 step 3's plant (b)) `CheckBudget` taken out of the names table and cited, with its file `subagent/budget.go`, outside a region gives a `FAIL` line: `func CheckBudget` is in no file at `5cc4f77` and in `subagent/budget.go` at `938fd19`. 0089's names table now has a `Tree` row, built in P1, so `Tree.Admit`, taken out of the table, follows that row and is `SKIP` with `--built P0`, not `FAIL` (0089-PLAN P0 step 3) |
+| C58b | (pass 2) tools missing, the gopls legs, under DN7's ruling: `gopls` not on `PATH` for `--files`; `--self-test` with `git` and `go` on `PATH` and no `gopls`; (pass 3, AR15) `--self-test` with `PATH` holding first a directory with only a stand-in `gopls` whose `version` prints `golang.org/x/tools/gopls v0.22.0`, then the directories of `git` and `go` | exit 2, `check_claims.py: cannot run gopls: not on PATH (install golang.org/x/tools/gopls@v0.23.0)`; exit 2, `FAIL self-test: gopls v0.23.0 must be on PATH (go install golang.org/x/tools/gopls@v0.23.0)`; (pass 3) exit 2, the same line ending `; found v0.22.0`; no traceback and no symbol scanned | case C58b, the first two inputs each in a child process whose `PATH` holds only the directories of `git` and `go`. The second runs only where neither directory holds `gopls`, and the case's `ok` line says when it was not run. (Pass 3) The third runs on every host: the stand-in, first on `PATH`, is the `gopls` that `shutil.which` finds (on Windows a `gopls.cmd` that runs the stand-in with the self-test's Python). (Pass 4, AR16) The self-test's version check runs the path `shutil.which("gopls")` returned, as its argument list's first item, never a bare `gopls`: an argument list does not resolve `gopls.cmd` on Windows, so a bare name would not reach the stand-in there. Each `--self-test` child has C21's marker set, as C58's, so a planted script that skips the check stops at the marker (exit 3) | the `shutil.which("gopls")` check removed, so the first input reaches the gopls call and fails with another line |
+| C59b | (pass 2) timeouts, the gopls leg: `--files --symbol p/p.go:F` with `GOPLS_TIMEOUT` lowered to 2 s through the seam, `GOPLS` a stand-in that answers `version` with `golang.org/x/tools/gopls v0.23.0` and hangs on `references` | the call's process tree is killed; `FAIL --symbol p/p.go:F: gopls references timed out after 2 s (GOOS=linux)`; gopls is not run again in that tree; the stand-in's process is gone afterwards; exit 1 | case C59b | the limit not passed to the gopls call, so the stand-in's 10 s run ends and its empty output lists no file |
+| C77 | (pass 2; the review's case 2) the seam's cache, in one context: a stand-in `go` that hangs on `doc`, called twice through the seam with the same arguments and a 2 s limit; the real `go`, called with the same arguments and limits of 120 s and 60 s, then 120 s again | the stand-in runs twice, its marker file counting 2: no stand-in or timed-out result is stored. The real go's first two calls both run (the key holds the limit) and the third is served from the cache: after the three calls the cache holds two entries for them | case C77, (pass 3) in a fresh `Context` of its own, not the run's shared one, so its stand-in's calls, and anything a mutant's seam stores, never reach the cache the other cases read | the store condition made always true, so the stand-in's timed-out result is stored and its second call does not run (the marker counts 1) |
+| C78 | (pass 2; the review's case 3) the declaration search's word boundary, in `shapes/shapes.go`: cites of `Long`, `LongerName` and `Lon` beside the block line `\tLong = iota`; of `T.Name`, `T.NameX` and `T.Nam` beside the field lines `\tName  int` and `\tNameX int`; (pass 3) of `Two` and `Tw` beside the top-level line `var One, Two int` | `Long`, `LongerName`, `T.Name` and `T.NameX` pass; (pass 3) `Two` passes, go doc and AR7's file check both finding it; `Lon` is `FAIL …: no symbol Lon in shapes in self's working tree`; (pass 3) `Tw` is `FAIL …: no symbol Tw in shapes in self's working tree`; `T.Nam` is `FAIL …: no method or field T.Nam in shapes …`; exit 1 | case C78 | the boundary dropped from block, field and (pass 3) top-level name-list lines, so the prefix match passes `Lon`, `Tw` and `T.Nam`. (Pass 4, AR16) The three rules share one boundary constant (AR7's "One boundary"), so the plant is one change, to that constant |
+| C79 | (pass 2; the review's case 4) struct shapes in `shapes/shapes.go`: `G.Inner` (a field of a struct in a `type (` block); `H` (a type in that block); `T.E` (an embedded `E`); `T.Q` (an embedded `*Q`); `A` (`type A = E`); `` `shapes/gone.go` `T.E` `` (a missing file); `T.X` (promoted from `E`); `T.Promoted` (a method promoted from `E`); `A.Promoted` (through the alias) | the first six pass; `T.X` is `FAIL …: X is promoted into T from E; cite E.X`; `T.Promoted` is `FAIL …: Promoted is promoted into T from E; cite E.Promoted`; `A.Promoted` is `FAIL …: A is an alias of E; cite E.Promoted`; exit 1 | case C79 | a `type (` block's struct searched at one indent only, so `G.Inner` is `FAIL …: G.Inner is not declared in shapes/shapes.go …` |
+| C80 | (pass 2; the review's case 5) a package the host's build leaves out entirely, and messages made relative: `` `tagonly/t.go` `W` ``; `` `tagonly/gone.go` `W` `` (a missing file); `` `tagonly/t.go` `Nope` ``; and C55's syntax-error cite | `W` passes twice, by the declaration search after go doc's `no such package`; `Nope` is `FAIL …: no symbol Nope in tagonly in self's working tree (no package for this system; its files searched)`; the syntax error's line is C55's; no output line holds the fixture's absolute path, the home directory or a module path; exit 1. (Pass 4, AR16) On Windows each spelling of the root is matched and the relative path is printed with `/` (AR7's C80 note) | case C80 | the `no such package` fall-back removed, so `W` is `FAIL …: go doc: doc: no such package: tagonly` |
+| C81 | (pass 2; the review's case 6) the names table validated: a row built in `P15`; a row deleted in `P16`; a row whose Package is `pp` (no such directory); a row whose Package is `docs` (no `.go` file); (pass 3) the `pp` and `docs` rows each built in `—` and deleted in `P2`; the records hold `### P1.` and `### P2.` only; the first run gives no `--built`; then a run with `--built P1,P15` | `FAIL <record>: line N: names row: built in P15, which is no phase heading of the records named`; the same for `deleted in P16`; `… names row: Package pp is not a directory of self holding Go files`, and the same for `docs`, (pass 3) in each run: P2 is built in neither, so neither row is skipped and AR6 checks its Package at the working tree; in the second run, also `FAIL --built: P15 is no phase heading of the records named`; exit 1 each | case C81, both runs | the names-row phase check removed, so the `P15` row is taken and its cite is `SKIP …: built in P15, not built` |
+| C82 | (pass 2; the review's case 8) records outside a work tree: a copy of a `gofix` record in a directory in no work tree, run with `--repo self=<gofix>` and without it; then a `gofix` record and an `other` record in one run, without `--repo self` | with the flag, the copy's cites are read in `gofix` and give the original's output; without it, exit 2, `check_claims.py: <record> is in no git work tree: pass --repo self=DIR`; the two-tree run, exit 2, `check_claims.py: the records are in two work trees: pass --repo self=DIR` | case C82. It first checks that its directory is in no work tree (`git rev-parse` fails there), and reports that as its problem if it is | `--repo self=` not read by `--symbols`, so the copy exits 2 with the flag given |
+| C83 | (pass 2; the review's case 9) a module that needs a newer go: `newgo`'s record, citing `p/p.go` `F` twice | exit 2, one stderr line, `check_claims.py: ./go.mod needs go >= 1.999; this go is <GOVERSION> (GOTOOLCHAIN=local)`; no cite line | case C83 | the version probe removed, so each cite is `FAIL …` with go's `go.mod requires go >= 1.999` and the run exits 1 |
+| C84 | (pass 2; the follow-up on GOWORK and GOFLAGS) the caller's environment: in a child process whose environment holds `GOWORK=<a go.work naming no module>` and `GOFLAGS=-tags=integration`, cites of `p/p.go` `F` and `p/gone.go` `Tagged`; (pass 4, AR16) that `go.work` lies outside every fixture tree and each tree's parent directories (AR10), so under the plant a case whose child sets no `GOWORK` finds no `go.work` above its tree | the same output as with neither set (pass 3: the same run in a child whose environment holds neither): `F` passes; `Tagged` is `FAIL …: no symbol Tagged in p …`; exit 1 | case C84. go doc reads no `-tags` from `GOFLAGS` (AR14's probe), so ~~the `GOFLAGS` leg is seen in the Files mode, by C69's input with the same environment, from P3d~~ (pass 3) this case sees the `GOWORK` leg; the `GOFLAGS` leg is C88's, in P3d | (pass 3, AR15) the pinned `GOWORK=off` replaced by the caller's `GOWORK`, so `F` fails with go's `no modules were found in the current workspace`; the other three pinned values stand, so C88, whose children set no `GOWORK`, holds. ~~the caller's values applied over the four pinned ones, so `F` fails with go's `no modules were found in the current workspace`. From P3d it also fails C69, a declared neighbour~~ (struck in pass 3: a declared neighbour must hold, `judge_plant`, and pass 2's plant failed C69's caller-`GOFLAGS` input) |
+| C85 | (pass 2; the review's case 10) Files entries: `--against plan.md --phase P5`, whose Files block lists `p/` and `use.go`, with the spans `Tree.Admit` and `a.links`, and no path entry naming `use/` | `FAIL plan.md: P5: use/use.go is not in the Files list (from p/p.go:F)`; `Tree.Admit` and `a.links` cover nothing and give no line; exit 1 | case C85 | a base name made to cover its name in any directory, so `use/use.go` is covered and the run exits 0 |
+| C86 | (pass 2; the review's case 11, its first half) gopls output the tool cannot read: `--files --symbol p/p.go:F` with `GOPLS` a stand-in that answers `version` with v0.23.0 and prints, for `references`, one well-formed line and the line ~~`something else`~~ (pass 3, AR15) ~~`something else in <root>/p/p.go`~~ (pass 4, AR16) `something else in <path>`, `<path>` being `os.path.join(<root>, "p", "p.go")` with the host's separator throughout, `<root>` being the fixture's resolved absolute root, written into the stand-in after the fixture; (pass 4) its well-formed line uses gopls's one-line form, `<path>:3:6-7` (AR8's pass-4 note); (pass 3) for `call_hierarchy` it prints nothing and exits 0 | `file p/p.go` listed; (pass 3) no `callee` line; for each GOOS, `FAIL --symbol p/p.go:F: gopls references printed a line the tool cannot read (GOOS=<os>): something else in p/p.go`, the path made repository-relative (C80); no output line holds the fixture's absolute path; exit 1 | case C86. (Pass 3) removing C80's relative messages fails it, which no other case does (the delta check's probe: in a passing run no input makes go or gopls print an absolute path); the PLAN's P3d step 4 sees that on a scratch copy | lines of neither form dropped, so the run exits 0 |
+| C87 | (pass 2; the review's case 11, its second half, under DN7's ruling) the gopls version enforced: `--files --symbol p/p.go:F` with `GOPLS` a stand-in whose `version` prints `golang.org/x/tools/gopls v0.22.0`; then one whose `version` prints `gopls: unknown` | exit 2, `check_claims.py: gopls v0.22.0 is not the pinned v0.23.0 (go install golang.org/x/tools/gopls@v0.23.0)`; exit 2, `check_claims.py: cannot read gopls version: gopls: unknown`; no symbol scanned | case C87 | the version check removed, so the scan runs with the stand-in and does not exit 2. (Pass 3: removed where the Files mode calls it. The self-test calls the same check for its own requirement, and that call stands, so C58b's third input holds under this plant.) |
+| C88 | (pass 3, AR15; C84's `GOFLAGS` leg, moved from C69 to a row of its own) the caller's `GOFLAGS` in the Files mode: `--files --symbol p/p.go:F` run twice, each in a child process, once with the self-test's environment less `GOFLAGS` and once with `GOFLAGS=-tags=integration` added; `p/tag.go`, under `//go:build integration`, calls `F` | the two runs print the same lines and exit alike; neither prints `file p/tag.go` (O10) | case C88. It compares its two runs with each other, not with C69's list, so a plant on C69's three-`GOOS` rule changes both runs alike and C88 holds | the pinned `GOFLAGS=-mod=readonly` replaced by the caller's `GOFLAGS`, so gopls lists `p/tag.go` under each `GOOS` in the second run (pass 3's probe) and the runs differ. C84 holds under it: go doc reads no `-tags` from `GOFLAGS`, and its `F` and `Tagged` read as before (pass 3's probe) |
+| C75 | (pass 2: was open, AR11's three options) the owner's DN6 ruling, 2026-12-17, **"Next, before P2b (Recommended)"**, with **"Split: P3c symbols, P3d Files (Recommended)"**: where the new phases run | the run order is P1a, P1b, P2a, P3a (built), P3c, P3d, P2b, P2c, P3b, P4; H1 lists the phases in that order | not a case: G-rows, `tools/check_rows.py --phase P3c` and then `--phase P3d` over this MADR, which ask for no case of P2b | a scratch copy of the MADR with H1's P2b row before P3c's: the same `--phase P3c` command prints `FAIL <row>: no case` for P2b's rows, exit 1 |
+| C76 | (pass 2: was open, AR11's three options) the owner's DN7 ruling, 2026-12-17, **"Required; install v0.23.0 where missing (Recommended)"**: `gopls` on the three hosts | gopls v0.23.0 is required where the self-test runs, from P3d: the tool checks the version and fails clearly on a mismatch (C87); the self-test exits 2 without it (C58b); at P3d's step 0, each host lacking it gets `go install golang.org/x/tools/gopls@v0.23.0` through `run-on-host`, which needs network once, recorded as a host change | not a case: P3d's step 0 records `gopls version` on each host, v0.23.0 on all three, after any install | C87's and C58b's self-plants |
+| T2 (amended, AR; pass 2; pass 3) | `check_claims.py --self-test --full`, the whole tool's matrix | (pass 2: was "in P3c, … `R_final = 74 × 75` = 5,550") B2's procedure, on the three hosts, in P3c and again in P3d, with ~~`R_final = 89 × 90` = 8,010 (P3a's 35, P3c's 31, P3d's 11 and P3b's 12 case rows)~~ (pass 3) `R_final = 90 × 91` = 8,190 (P3a's 35, P3c's 31, P3d's 12 and P3b's 12 case rows); P3d's `B_claims` stands for P2b and P4, and P4's CI limit follows from it | P3c's and P3d's three-host measurements | `--self-test --budget 0.01`: exit 1 with the `FAIL self-test: took …` line |
+| O9 | an indented (four-space) code block | out of scope: the fleet's records fence their code; an indented block is read as prose, and a cite in it is checked | none | none |
+| O10 | in the Files mode, references in files under a build tag other than `GOOS` (`integration`, `race`) | out of scope: gopls runs under three `GOOS` values only; such a file is not listed, and a phase that changes one names it in its own Files list | none | none |
+| O11 | in the Files mode, callers through an interface: a call `x.Do()` on an interface value refers to `I.Do`, not to a concrete method | out of scope: gopls's references follow declarations; a phase that changes a method satisfying an interface lists the interface's method as a symbol too | none | none |
+| O12 | a name deleted in a built phase that is still present at the working tree | out of scope: S7 reads a cite of such a name at the deletion revision; that the name is gone is the deleting phase's own tests' claim | none | none |
+| O13 | (pass 2) cgo: a file that imports `"C"`, and `CGO_ENABLED` | out of scope: no Go file of gobble-cli at `5cc4f77` imports `"C"` (AR14's probe: 0 of 900), and go-shared holds no Go. The tool does not set `CGO_ENABLED`, so the host's value stands. A cgo file a host leaves out is read like another system's file: a cite of it that exists falls back to the declaration search (AR7); a missing-file cite of a symbol declared only there fails, the safe direction; in the Files mode its references are not listed, as O10's tagged files are not | none | none |
+| O14 | (pass 2) a cite path with a non-ASCII letter | out of scope: AR5's letters are ASCII, and such a span begins no cite, so its symbol is neither checked nor counted in T. No tracked path of gobble-cli at `5cc4f77` (900 Go files) or of go-shared holds a non-ASCII character (AR14's probe); a writer who cites one sees the summary's T one lower | none | none |
+| O15 | (pass 2) a package-qualified cite, `` `a/x.go` `pkg.Sym` `` | out of scope: AR5 reads `pkg.Sym` as `TYPE.NAME`, and it fails (`no symbol pkg` or `no method or field`), the safe direction. A cite names the file that declares its symbol, so the qualifier is redundant; the stand-in found no such cite failing in 0089's records (AR3) | none | none |
+
+### AR11 — Decisions needed
+
+*(2026-12-17: both ruled. DN6: **"Next, before P2b (Recommended)"**, option 1, with P3c split into P3c and P3d by **"Split: P3c symbols, P3d Files
+(Recommended)"**, so the order is P1a, P1b, P2a, P3a, P3c, P3d, P2b, P2c, P3b, P4. DN7: **"Required; install v0.23.0 where missing (Recommended)"**, option 1, its
+three missing costs answered: the pin is enforced (C87), the install needs network once, and it runs through `run-on-host` at P3d's step 0. Rows C75 and C76 are
+decided. The options are kept below as written.)*
+
+* **DN6, row C75: where P3c runs.** The order is P1a, P1b, P2a and P3a (built), then P2b, P2c, P3b and P4 (Amendment P, C40).
+  1. **P3c next, before P2b (Recommended).** The order becomes P1a, P1b, P2a, P3a, P3c, P2b, P2c, P3b, P4, and H1's P3c row stays where it is. Cost: P2b and P2c wait
+     one more phase; `race` and `host` plants stay hand-run on the Linux machine, as DN4 left them; P3c's three-host measurement queues ahead of P2b's.
+  2. **After P2b and P2c, before P3b.** Cost: 0089's P0, and so all of 0089, waits two more phases. P2a alone took three passes.
+  3. **After P3b, before P4.** Cost: 0089 waits three more phases, and P3b's SDK parity work, which 0089 does not need, goes first.
+* **DN7, row C76: `gopls` for the self-test on the Linux machine and the Windows laptop.** Whether either host has gopls is not known to this record: AR3 probed this
+  macOS machine only. The three-host measurement (T2) runs the Files cases (C59 in part, C69 to C72) on each host.
+  1. **Required on every host (Recommended).** `--self-test` exits 2 without `gopls`, as without `go`. At P3c's re-ground, a host that lacks it gets
+     `go install golang.org/x/tools/gopls@v0.23.0`, recorded as a host change. P4's workflow installs the same pin. Cost: a write to each such host's Go binary directory
+     and module cache, network once, and one more tool every pre-add run of the self-test needs.
+  2. **Skipped where absent.** The Files cases print `skip case <row>: gopls not on PATH` and are not counted. P3c's gate takes skips on a host without gopls, and the
+     Files cases run on this macOS machine. Cost: the Files mode is unproven on Linux and Windows, Windows paths through gopls included, until P4's CI; a missing gopls
+     on a developer host silently narrows the pre-add gate.
+  3. **A gopls stand-in for the Files cases on every host,** through the seam, as C44 stands in for git, and one live case against the real gopls on this macOS machine
+     only. Cost: the cases test parsing and comparison, not gopls; a change in gopls's output is caught only by the live case, on one host.
+
+### AR12 — The inputs, each to its row
+
+| Input | Row | Status |
+| :--- | :--- | :--- |
+| a missing symbol | C48 | new |
+| a renamed symbol; a name that matches only by case | C49 | new |
+| a symbol only in a `_test.go` file | C50 | new |
+| a method on an unexported type; unexported names; fields; interface methods | C51 | new |
+| a generic type, a method on it, a generic function | C52 | new |
+| a symbol in another file than the one cited; a missing file in a package | C53 | new |
+| a build-tagged file (another `GOOS`, a custom tag) | C54 | new |
+| a package that does not build (a type error; a syntax error) | C55 | new |
+| a nested module; no `go.mod` | C56 | new |
+| another repository's file; a missing directory | C57 | new |
+| `go` missing | C58 | new |
+| `gopls` missing, for `--files` and for the self-test | C58b | new (pass 2) |
+| a go doc timeout | C59 | new |
+| a gopls timeout | C59b | new (pass 2) |
+| a cached timed-out or stand-in result; a call with another limit | C77 | new (pass 2) |
+| a name that is a prefix of a declared name, on a block line or a field line | C78 | new (pass 2) |
+| a grouped `type (` struct; embedded fields, `*` and qualified; an alias; promoted fields and methods | C79 | new (pass 2) |
+| a package the host's build leaves out entirely; absolute paths in go's messages | C80 | new (pass 2) |
+| a names row's phase, a `--built` item, or a Package that does not exist | C81 | new (pass 2) |
+| a record outside every work tree; records in two work trees | C82 | new (pass 2) |
+| a module whose `go` line needs a newer go than the host's | C83 | new (pass 2) |
+| the caller's `GOWORK` and `GOFLAGS` | C84 (the symbol mode; its plant the `GOWORK` leg), C88 (the `GOFLAGS` leg in the Files mode) | new (pass 2); pass 3 moves the `GOFLAGS` leg from C69 to C88 |
+| a second name on a top-level `var` or `const` line; a struct written across lines | C69b, C78 | new (pass 3) |
+| a struct written on one line by gofmt | AR7's note | not found, a `FAIL`, the safe direction; no case of its own (pass 3) |
+| a directory whose files declare two packages | C80 | decided, C80's path (pass 3) |
+| the self-test's gopls requirement with another version | C58b | new input (pass 3) |
+| an absolute path in a message | C86 | new input (pass 3) |
+| on Windows, a root spelled `C:/…` by git, `C:\…` resolved, or with an 8.3 short name; the relative path's separator | C80's rule (AR7's pass-4 note), C86 | decided (pass 4): every spelling matched, printed with `/`; C86 pins the resolved spelling |
+| a `go.work` above the fixture trees under C84's plant | C84's fixture (AR10) | decided (pass 4): the `go.work` lies outside every tree and its parents |
+| `gopls.cmd` on Windows for the self-test's version check | C58b | decided (pass 4): the check runs the path `shutil.which` returned |
+| marker look-alikes (no space, another case) | C61b | new (pass 2) |
+| Files positions: a method, a field, a second `var` name, a non-ASCII line | C69b | new (pass 2) |
+| a base name in a Files block; spans that are not files | C85 | new (pass 2) |
+| a gopls line of neither form | C86 | new (pass 2) |
+| another gopls version; unreadable `gopls version` | C87 | new (pass 2) |
+| cgo files; `CGO_ENABLED` | O13 | out of scope (pass 2) |
+| a cite path with a non-ASCII letter | O14 | out of scope (pass 2) |
+| a package-qualified `pkg.Sym` cite | O15 | out of scope (pass 2) |
+| a run killed while its `--shared` clones exist | O2 | out of scope (pass 2: O2 applies) |
+| a cite inside a code fence | C47 | new |
+| a cite wrapped across a line; a non-cite pair; a comma list; a record with no cite; a CRLF record (pass 2, from C68) | C46 | new |
+| regions in sequence (the "nested" form); an unknown revision in a region | C60 | new |
+| an unterminated marker; a stray `end`; a malformed marker; a marker named in prose | C61 | new |
+| the names table: its place, notes in a cell, members, merging across records | C62 | new |
+| deleted names; names built and deleted here; `--deleted-at` missing | C63 | new |
+| a names-table entry never built | C64 | new |
+| bad flags, bad `--built`, bad `--symbol` | C65 | new |
+| `--rev` on a dirty tree | C66 | new |
+| another repository at a pinned commit | C67 | new |
+| Windows paths | C68 | new |
+| the Files mode's references, under three systems | C69 | new |
+| callees | C70 | new |
+| the comparison with a phase's Files list | C71 | new |
+| a missing declaration, phase or Files block; gopls failing | C72 | new |
+| a record that is not UTF-8, not a file, unreadable | C2, C31 | decided (A12, Amendment P) |
+| a repository with no checkout; a bad repository name | C30, C43 | decided (Amendments P, Q) |
+| a git call that hangs while a revision is checked out | C44 | decided (Amendment Q) |
+| an indented code block | O9 | out of scope |
+| build tags other than `GOOS` in the Files mode | O10 | out of scope |
+| callers through an interface | O11 | out of scope |
+| a deleted name still present | O12 | out of scope |
+| where P3c runs | C75 | decided (DN6 ruled, 2026-12-17) |
+| `gopls` on the other two hosts | C76 | decided (DN7 ruled, 2026-12-17) |
+
+### AR13 — Counts, the phase, and what gobble-cli changes
+
+* **Counts.** H1 gains a P3c row with the case rows C46 to C72 and the other rows C73 to C76, and the out-of-scope row gains O9 to O12: 35 rows, so H1 maps 186.
+  `check_claims.py` has 74 case rows: P3a's 35, P3b's 12 and P3c's 27. B2's `R_final` for T2 becomes `74 × 75` = 5,550 (it was `47 × 48`). P3c's own matrix is
+  `27 × 28`. Of the 35 rows, 29 are decided (27 cases, C73, C74), 2 open (C75, C76) and 4 out of scope (O9 to O12); T2 is amended, not added.
+* **The phase.** P3c builds both modes in `scripts/check_claims.py`, with its self-test, and the docs (the PLAN's Amendment R). Its commit is the one gobble-cli's 0089
+  P0 pins.
+* **What gobble-cli's 0089 changes**, as text for its own records; this repository writes nothing there:
+  1. g10's line gains `--deleted-at 5cc4f77`.
+  2. Step 0's item 3 runs `--files --symbol <path>:<Symbol>… --against docs/decisions/0089-PLAN-minions-as-in-process-tasks-projected-over-acp.md --phase <Pn>`,
+     and its `FAIL` lines are the stop that item names.
+  3. P0's step 1 pins the P3c commit and records `--self-test`'s exit 0 there. That run needs `git`, `go` and, under DN7's recommended option, `gopls`.
+  4. Optionally, a dated note on S7 for AR9's RD1, RD2, RD7 and RD10.
+
+*(2026-12-17, record pass 2. These supersede the Counts, the phase and item 3 above, which are kept as written.)*
+
+* **Counts.** Amendment R's rows are 53: 42 case rows (P3c's 31: C46 to C67, C61b and C77 to C84; P3d's 11: C58b, C59b, C68 to C72, C69b and C85 to C87), 4 other
+  rows (C73 to C76) and 7 out of scope (O9 to O15). 46 are decided and 7 out of scope; none is open. T2 is amended, not added. H1 maps 151 + 53 = 204 rows.
+  `check_claims.py` has 89 case rows: P3a's 35, P3c's 31, P3d's 11 and P3b's 12, so B2's `R_final` for T2 is `89 × 90` = 8,010. P3c's own matrix is `31 × 32`, and
+  P3d's `11 × 12`.
+* **The self-test's checks** (G-st; one per case and one per self-plant). Pass 1 wrote "N = 74 cases + 74 self-plants", counting P3b's twelve unbuilt cases; the
+  review's correction, 62 + 62 = 124, counted one phase of 27 cases. Recomputed for the split: at P3a's commit, 35 + 35 = 70; after P3c, 66 + 66 = 132, and 133 with
+  `--budget`; after P3d, 77 + 77 = 154, and 155 with `--budget`.
+* **The phases.** P3c builds the symbol mode, P3d the Files mode, each in `scripts/check_claims.py` with its self-test cases and docs (the PLAN's Amendment R). P3d's
+  commit, the first to hold both modes, is the one gobble-cli's 0089 P0 pins.
+* **What gobble-cli's 0089 changes**, item 3 replaced and items 5 to 7 added, as text for its own records:
+  3. P0's step 1 pins P3d's commit and records `--self-test`'s exit 0 there. That run needs `git`, `go` and `gopls` v0.23.0 (C58b, C87).
+  5. Its names table gains a row for the new `Tree`, built in P1. Without it, `` `subagent/tree.go` `Tree` `` passes at P0 against the old two-level `Tree`, since
+     the file is missing and the package check finds the old type.
+  6. P0 step 3's S7 plants, run on a scratch copy outside every tree, pass `--repo self=<the gobble-cli checkout>` (C82), and each run names the 0089 PLAN beside
+     the copy of the MADR: the names rows' phases must be phase headings of a record named in the run (C81), and only the PLAN holds `### P0.` to `### P14.`. A run
+     naming the MADR alone fails every names row.
+  7. Its Files blocks: a base name covers only a directory its block names (C85). P3d's consumer run shows whether P3's and P4's blocks need a path entry.
+
+*(2026-12-17, record pass 3, AR15. These supersede pass 2's Counts and self-test checks above, which are kept as written.)*
+
+* **Counts.** Amendment R's rows are 54: 43 case rows (P3c's 31: C46 to C67, C61b and C77 to C84; P3d's 12: C58b, C59b, C68 to C72, C69b and C85 to C88), 4 other
+  rows (C73 to C76) and 7 out of scope (O9 to O15). 47 are decided and 7 out of scope; none is open. T2 is amended, not added. H1 maps 151 + 54 = 205 rows.
+  `check_claims.py` has 90 case rows: P3a's 35, P3c's 31, P3d's 12 and P3b's 12, so B2's `R_final` for T2 is `90 × 91` = 8,190. P3c's own matrix is `31 × 32`,
+  and P3d's `12 × 13`.
+* **The self-test's checks** (G-st): at P3a's commit, 35 + 35 = 70; after P3c, 66 + 66 = 132, and 133 with `--budget`; after P3d, 78 + 78 = 156, and 157 with
+  `--budget`.
+
+### AR14 — Record pass 2, 2026-12-17: the owner's rulings on the missing-case review
+
+**The rulings, the labels exact**, each written in as a decided row:
+
+| Ruling | Rows |
+| :--- | :--- |
+| DN6: **"Next, before P2b (Recommended)"** | C75; H1's P3c and P3d rows stand after P3a's and before P2b's |
+| DN7: **"Required; install v0.23.0 where missing (Recommended)"**. Option text: "go install golang.org/x/tools/gopls@v0.23.0 on any host lacking it (one-time, needs network); the tool checks the version and fails clearly on a mismatch; a self-test case for 'no gopls'." | C76; the version enforced, C87; "no gopls", C58b; the install, the PLAN's P3d step 0 |
+| **"Split: P3c symbols, P3d Files (Recommended)"** | H1's P3c row (C46 to C67, C61b, C77 to C84, the go legs of C58 and C59; C74, C75) and P3d row (C68 to C72, C69b, C85 to C87, the gopls legs C58b and C59b; C73, C76); 0089's P0 pins P3d's commit (C73) |
+| **"Apply all recommended fixes (Recommended)"**: option (a) of each of the review's twelve missing cases | case 1: C49 and C51 amended; 2: C77; 3: C78; 4: C79; 5: C80; 6: C81; 7: C61b; 8: C82; 9: C83; 10: C85; 11: C86 and C87; 12: C69b |
+
+Each new or amended case row has its own self-test case and a self-plant that its own case catches. Two of the review's cases name an existing row ("in C61", "to
+C69"); each is a row of its own, C61b and C69b, because a row holds one self-plant (A10; Amendment C, section C2) and C61 and C69 already have theirs.
+
+**Evidence, probed 2026-12-17 for this pass**, on this macOS machine with go1.27.5 and gopls v0.23.0, in scratch modules only (the review's probes and this pass's;
+throwaway, not committed); gobble-cli read only:
+
+| Probe | Result |
+| :--- | :--- |
+| go doc on struct shapes: `T.E` (embedded `E`), `T.Q` (embedded `*Q`), `T.X` (promoted field), `T.Promoted`, `A.Promoted` (`type A = E`) | exit 1 each, `doc: no method or field …` |
+| go doc on `G.Inner` (a field of a struct in a `type (` block), on `H` (a type there), on `A` | exit 0 each |
+| `go doc -u -c ./p Lon`, beside `Long = iota` and `LongerName` in a `const (` block | exit 1, `no symbol Lon`; `LongerName` exit 0 |
+| go doc on a directory whose only file is `w_windows.go`, on this macOS machine; one whose only file is under `//go:build integration` | exit 1 each, `doc: no such package: <absolute dir>` |
+| go doc in a module whose `go` line is `go 1.99` (`GOTOOLCHAIN=local`) | exit 1, `go: go.mod requires go >= 1.99 (running go 1.27.5; GOTOOLCHAIN=local)` |
+| go doc with a caller's `GOWORK` naming a `go.work` that lists no module | exit 1, `no modules were found in the current workspace` |
+| go doc with `GOFLAGS=-tags=integration`, on a symbol only in a tagged file | exit 1, `no symbol`: go doc reads no `-tags` from `GOFLAGS` (and `go doc -tags` is not a flag) |
+| gopls references at a byte column and at a rune column on a line holding `ä` | exit 0 at the byte column; exit 2, `gopls: no identifier found`, at the rune column |
+| `gopls version` | `golang.org/x/tools/gopls v0.23.0`, exit 0 |
+| `git grep -c 'import "C"' 5cc4f77 -- '*.go'` on gobble-cli; its tracked Go paths with a non-ASCII character | exit 1, no file; 0 of 900 |
+| `git cat-file -e 938fd19` in gobble-cli's checkout | exit 0: a local clone of it holds the commit |
+
+**Rows changed** (the draft was not committed; its pass-1 text is replaced in place, and each change is listed here):
+
+| Changed | What | Why |
+| :--- | :--- | :--- |
+| C46 | gains the CRLF record from C68 | the reader is P3c's; C68 is P3d's |
+| C48 | its plant becomes "`no method or field` read as `no symbol`"; the first plant stays G-cp's copy plant | wrong fact: the first plant does not make both pass (AR7's file check makes them `not declared`) and fails six undeclared neighbours |
+| C49 | `f` is cited in `p/gone.go`, a missing file | review case 1, and the wrong fact that `f` passes under its plant: in `p/p.go` the file check fails it with or without `-c` |
+| C51 | each name is also cited in `p/gone.go` | review case 1, and the wrong fact: the `-u` plant could not fail a cite of an existing file |
+| C58, C59 | split; the gopls legs become C58b and C59b | the phase split |
+| C68 | loses the CRLF record | moved to C46 |
+| C69 | gains `p/tag.go` calling `F` and a run under the caller's `GOFLAGS` | C84's `GOFLAGS` leg, seen only through gopls |
+| C71 | its Files block gains the path entry `use/gone.go` | C85: a base name covers only a directory its block names |
+| C73 | 0089's P0 pins P3d's commit; the Files runs and the plant move to P3d | the phase split |
+| C75, C76 | open, now decided | DN6, DN7 |
+| T2 | `R_final` `89 × 90`, measured in P3c and in P3d | the new rows and the split |
+| AR4, AR5, AR6, AR7, AR8, AR10, AR11, AR12, AR13 | dated notes, each naming its row | the rulings and the facts below |
+| AR9 | gains RD17 to RD19 | C81, C82 and C85 change what 0089 passes to the tool and how its Files blocks read |
+
+**Facts corrected:**
+
+* **G-st's count.** Pass 1's "N = 74 cases + 74 self-plants" counted P3b's unbuilt cases. Recomputed in AR13: 132 checks after P3c (133 with `--budget`), 154 after
+  P3d (155).
+* **C48's plant** did not make both cites pass, and failed C49, C50, C54, C64, C66 and C67 too. Swapped (above).
+* **C49's plant:** "`f` passes" was wrong, since the file check failed `f` in `p/p.go` whatever go doc said. Fixed by the missing-file cite.
+* **C51's plant** could not fail its case. Fixed by the missing-file cites.
+* **AR7's account-name claim.** Leaving out the module path did not keep account names out of the output: go doc prints absolute directories. C80 makes every go and
+  gopls message repository-relative.
+
+**Follow-ups taken:**
+
+* AR7 now points to O2 for the `--shared` clones a killed run leaves in the system temporary directory.
+* The PLAN's consumer runs clone gobble-cli locally with every branch, and check that `938fd19` is in the clone before reading its region.
+* `CGO_ENABLED` and cgo files: out of scope, O13. Non-ASCII path letters: out of scope, O14. Package-qualified `pkg.Sym` cites: out of scope, O15. `GOWORK` and
+  `GOFLAGS`: decided, C84, with C69's input.
+
+**For gobble-cli's 0089, a consumer follow-up** (not edited here; the coordinator carries it): its names table needs a row for the new `Tree`, built in P1, and its P0
+now pins P3d's commit, not P3c's. AR13's items 3 and 5 to 7 give the text. 0089's pair was read again for this pass, SHA-256 beginning `915b7c7a` (MADR) and
+`4d2a8043` (PLAN): its g10 line already carries `--deleted-at 5cc4f77`, its phases are headed `### P0.` to `### P14.` (C81's rule holds), and its names-table header and
+markers are as AR6 needs.
+
+### AR15 — Record pass 3, 2026-12-17: a record failure, and the owner's ruling on the delta check
+
+**A record failure.** Pass 3 is a third pass on this amendment's records. The delta check of pass 2 found five defects in rows that pass 2 had written as accepted:
+a fixture its own declaration search could not read (C69b against AR7), a case whose expected lines could not print (C81), a self-plant that failed a declared
+neighbour (C84), a self-plant that failed two other cases (C48), and a rule no case could see fail (C80). Pass 2's acceptance is struck, not deleted, and the
+amendment is proposed again.
+
+**The ruling, the label exact:**
+
+| Ruling | Rows |
+| :--- | :--- |
+| **"Pass 3: apply all five (Recommended)"**, 2026-12-17. Option text: "Set Amendment R back to 'proposed'; apply the checker's fix for each: widen the search to 'var/const A, NAME' and write the struct across lines; give the two rows phases; a P3d row of its own for GOFLAGS; a new plant or input for C48; an input with an absolute path for C80. Then a delta check of the five, then accept." | FIX-1: AR7, AR8, RD4, AR10's `p/pos.go` and `shapes/shapes.go`, C69b, C78. FIX-2: C81. FIX-3: C84, C69, new C88, H1's P3d row. FIX-4: C48. FIX-5: C86, AR8's C86 note, AR7's C80 note. Status: Amendment R proposed; the PLAN's Amendment R not approved |
+
+**Evidence, probed 2026-12-17 for this pass**, on this macOS machine with go1.27.5 and gopls v0.23.0, `GOWORK=off`, `GOTOOLCHAIN=local`, `GOPROXY=off` and
+`GOFLAGS=-mod=readonly` unless named, in a scratch module only (throwaway, not committed), beside the delta check's own probes:
+
+| Probe | Result |
+| :--- | :--- |
+| `gofmt -l` on `p/pos.go` with `Pos` across three lines, `shapes/shapes.go` with `var One, Two int`, and `use/use.go` | no file listed: gofmt keeps the layout. The delta check's probe: gofmt rewrites `type Pos struct { Fld int }` to `type Pos struct{ Fld int }` |
+| `go doc -u -c ./p` on `B2`, `NonASCII`, `Pos.Fld`, `Pos.M`; on `B`. `go doc -u -c ./shapes` on `Two`; on `Tw` | exit 0 each; exit 1, `no symbol B`. Exit 0; exit 1, `no symbol Tw` |
+| AR7's widened search, written as a throwaway stand-in, on `p/pos.go` and `shapes/shapes.go` | `Pos.Fld` 4:2, `Pos.M` 7:12, `B2` 9:9, `NonASCII` 11:9 (byte columns), `Two` 8:10; `B` and `Tw` not found |
+| `gopls references -d` at each of those four `p/pos.go` positions | exit 0 each, the files `p/pos.go` and `use/use.go` |
+| `gopls references -d` at `NonASCII`'s rune column, 11:8 | exit 2, `gopls: no identifier found` |
+| `gopls references -d p/p.go:3:6` (`F`) under `GOOS` `linux`, `darwin` and `windows`, with the pinned `GOFLAGS`; with `GOFLAGS=-tags=integration` | exit 0 each; `p/tag.go` not listed with the pinned value, listed under each `GOOS` with the caller's |
+| `go doc -u -c ./p Tagged` with `GOFLAGS=-tags=integration` | exit 1, `no symbol Tagged`: go doc reads no `-tags` from `GOFLAGS` |
+| `go doc -u -c ./two A`, `two/a.go` declaring `package a` and `two/b.go` `package b` | exit 1, `doc: no such package: <absolute dir>`, the message C80's fall-back keys on |
+
+**The five fixes:**
+
+* **FIX-1, C69b against AR7.** AR7's search finds `var` and `const` followed by several names, NAME last, at the line's start, with C78's boundary; the block
+  form takes several names too. `Pos` is written across three lines. AR8 and RD4 gain notes. C78 gains `Two` (passes, by go doc and the file check) and `Tw` (fails),
+  so the widened form and its boundary are seen in P3c, the symbol mode, before C69b sees the positions in P3d. A struct gofmt writes on one line is not searched:
+  AR7's note, the safe direction.
+* **FIX-2, C81.** The `pp` and `docs` rows are built in `—` and deleted in `P2`. Chosen over giving the first run a `--built`: with Built in `—` and P2 built in
+  neither run, neither row is skipped in either run, so AR6 checks each Package and the two `FAIL` lines print in both runs. A `--built` that built those rows would
+  also start AR6's own check of each row (RD8), adding a second `FAIL` per row in a package that does not exist, and would tie the Package lines to one run.
+* **FIX-3, C84.** C84 keeps its input and becomes the `GOWORK` leg: its plant replaces only the pinned `GOWORK`. The `GOFLAGS` leg is the new P3d row C88, with
+  its own plant, replacing only the pinned `GOFLAGS`. C69 loses its caller-`GOFLAGS` input. C88 compares two runs of its own, so C69's plant leaves it, and C84
+  holds under C88's plant, since go doc reads no `-tags` from `GOFLAGS`. AR7's environment note says each pinned value is replaced on its own.
+* **FIX-4, C48, under C2 (`judge_plant`, `scripts/check_claims.py:1563-1575`).** A self-plant holds only when its own case fails and no other case does: any other
+  failing case, declared neighbour or not, gives `FAIL self-plant <row>: also fails …`. Pass 2's plant, `no method or field` read as `no symbol`, also failed C78
+  (`T.Nam` expects `no method or field`) and C79 (its branch runs only on that form). The new plant counts a failing cite as a pass (P taken as T less S and O). C48
+  gains a passing cite, `F`, and expects the summary `1 of 3 pass`; under the plant it reads `3 of 3 pass`. A case whose cites all pass sees no change, since P is
+  then T less S and O either way. Of the cases with a failing cite, C46 and C47 name T, C57 names O, and the others ask for their `FAIL` lines and the exit; none
+  names P. So the plant fails C48 alone. The PLAN's P3c step 2 writes the cases so: a case reads only the summary count its row names.
+* **FIX-5, C80.** C86's stand-in prints the fixture's resolved absolute path in its unreadable line, and C86 expects it printed repository-relative, so removing
+  C80's relative messages fails C86. In P3c no case sees that rule fail (no input makes go print an absolute path in a passing run); it is first seen failing in P3d,
+  through C86 and the PLAN's P3d step 4. A directory whose files declare two packages gives go doc's same `no such package` (AR7's C80 note).
+
+**The non-blocking follow-ups, taken:** C71's `docs/x.md` is a span that is no entry under C85, not "an extra entry". C86's stand-in prints nothing for
+`call_hierarchy`, so no `callee` line. The self-test's `; found <version>` leg is C58b's third input, with a stand-in `gopls` first on `PATH`; C87's plant removes
+only the Files mode's call of the version check, so it holds. C77 runs in a fresh `Context`.
+
+**Rows changed in pass 3:** C48, C58b, C69, C69b, C71, C77, C78, C81, C84, C86, C87 (its plant's note), T2; new C88; H1's P3d row; AR7, AR8, AR9's RD4, AR10's
+fixtures and self-test needs, AR12, AR13. **Counts:** AR13's pass-3 block.
+
+### AR16 — Record pass 4, 2026-12-17: the last record pass, and the owner's ruling on the delta check of pass 3
+
+**A record failure.** Pass 4 is a fourth pass on this amendment's records. The delta check of pass 3 closed FIX-1 to FIX-5, each plant caught by its own case
+alone, and its counts and strikes held. It found three plants that fail a case other than their own: C74's plant (b), whose `Tree.Admit` is now `SKIP` under
+0089's new `Tree` row; C68's, which on Windows breaks every real gopls path; and C69's, which also fails C59b and C86. Under `judge_plant` (C2,
+`scripts/check_claims.py:1563-1575`) any other failing case is `FAIL self-plant <row>: also fails …`. It also gave four non-blocking follow-ups.
+
+**The ruling, the label exact:**
+
+| Ruling | Rows |
+| :--- | :--- |
+| **"Fix these, my check, then accept (Recommended)"**, 2026-12-17. Option text: "One last pass on each: 0089 pass 5 (the 6 items plus follow-ups) and go-shared pass 4 (the 3 plant fixes). I verify each listed item myself, then accept both, with no further reviewer delta check. Anything finer is caught by the phases' red-first race tests (-race -count=50) and recorded as a dated deviation. Gets to building soonest." | FIX-A: C74, the PLAN's P3c steps 6.2 and 6.3. FIX-B: C68, C86, AR8's reading note. FIX-C: C69. Follow-ups: C80 and AR7's C80 note, C86; C84 and AR10; C58b; C78 and AR7's "One boundary". The build rule below, in the PLAN's P3c and P3d. Status: Amendment R proposed until the coordinator's check of these items, then accepted; no further reviewer delta check |
+
+**The build rule, under this ruling.** For this repository, "red-first race tests" are P3c's and P3d's red-first `--self-test` cases, each with its own
+self-plant (the tool is Python and has no `-race`). A case found during the build that lies below the rules these rows state is written as a red-first self-test
+case with its own self-plant, and recorded as a dated deviation entry in the PLAN. It is not a new record pass. A finding that breaks a decided row (its outcome, its
+test or its plant) is still a stop: the builder stops and prompts.
+
+**Evidence, probed 2026-12-17 for this pass**, on this macOS machine with gopls v0.23.0 and the pinned environment, beside the delta check's probes (all throwaway,
+not committed):
+
+| Probe | Result |
+| :--- | :--- |
+| gobble-cli: `git grep 'func CheckBudget' 5cc4f77`; the same at `938fd19` | exit 1; exit 0, `subagent/budget.go` |
+| gobble-cli's 0089 MADR, the names table | a `Tree` row, Package `subagent`, built in P1; `Tree.Admit` and `CheckBudget` both in the next row, Package `subagent`, built in P1. 0089-PLAN P0 step 3's plant (b) is `CheckBudget` taken out of the names table and cited, with its file `subagent/budget.go`, outside a region: a bare name with no type row to follow |
+| (the delta check's) `gopls references -d` and `gopls call_hierarchy` on `F`, whose call of `q.H` and `H`'s signature each span several lines | every references line and every `caller[0]`, `identifier` and `callee[0]` target in the one-line form, `<file>:<line>:<col>-<end>` |
+| (the delta check's) a location split at its first `:` | a POSIX path kept; `C:\w\…` cut to `C` |
+| `gopls references -d p/p.go:4:6` (`F`) under `GOOS` `linux`, `darwin`, `windows`, in that order; `F` referenced in `p/p_test.go`, `p/l_linux.go`, `p/w_windows.go` and `use/use.go` | exit 0 each. `linux` lists `p/l_linux.go`, `p/p.go`, `p/p_test.go`, `use/use.go`; `darwin` the last three; `windows` `p/p.go`, `p/p_test.go`, `p/w_windows.go`, `use/use.go`. The union is C69's five files; the last run alone lacks `p/l_linux.go` |
+
+**The three plant fixes:**
+
+* **FIX-A, C74's plant (b).** The plant becomes 0089-PLAN P0 step 3's own plant (b): `CheckBudget` taken out of the names table and cited, with its file
+  `subagent/budget.go`, outside a region. With `--built P0`, the cite is read at the working tree of gobble-cli at `5cc4f77`, where no file declares
+  `CheckBudget`, so it fails. `Tree.Admit` with no row of its own follows 0089's new `Tree` row (AR6) and is `SKIP`, so it was no plant. The PLAN's P3c step 6.2
+  drops its sentence on the missing `Tree` row, since that row now exists.
+* **FIX-B, C68's plant.** The plant becomes the `<line>:<col>-<line>:<col>` form not matched, so `q/q.go`, whose synthetic line holds that form, is missing from
+  both the Windows and the POSIX form. No real gopls output holds the range form (the probe above), so no other case sees the plant. The first-`:` split stays as
+  the PLAN's P3d step 4 G-cp copy plant, which allows other `FAIL case` lines, as P3c's C48 copy plant does. C86's well-formed line is written in the one-line
+  form, so C86 holds under C68's plant.
+* **FIX-C, C69's plant.** The plant becomes only the last `GOOS` run's files kept, with no union. The last run is `windows`, so `p/l_linux.go` is missing and C69
+  fails (the probe above). The other Files cases hold: C59b times out on the first run, `linux`, before any union, and its line still names `GOOS=linux`; C86
+  prints one `FAIL` line per `GOOS` as it reads each run, and lists `p/p.go`, which every run holds; C88 compares its own two runs, which the plant changes alike;
+  C69b's files, `p/pos.go` and `use/use.go`, are in every run; C71 and C85 give the same lines and exits, since the one file the `windows` run lacks,
+  `p/l_linux.go`, is under `p/`, which both Files blocks cover, and `use/use.go`, whose line they expect, is in every run.
+  C58b and C87 exit before any gopls references run, C68 calls the parser directly, and C70's callees come from one `call_hierarchy` run.
+
+**The follow-ups, taken:**
+
+* **C80 on Windows.** AR7's pass-4 note: the root is matched in each spelling (as given, possibly with 8.3 short names; git's `C:/…`; resolved `C:\…`), each in
+  both separators and without regard to case; the relative path prints with `/`. C86's line is built with the host's separator, so it no longer mixes `/` and `\`.
+* **C84's `go.work`** lies outside every fixture tree and its parents (AR10), so C84's plant does not fail other cases through go's upward search.
+* **C58b's version check** runs the path `shutil.which("gopls")` returned, which is `gopls.cmd` on Windows.
+* **C78's boundary** is one constant shared by the block, field and name-list rules (AR7's "One boundary").
+
+**Not taken here.** The delta check's fifth follow-up, gobble-cli's 0089 still calling Amendment R accepted, is gobble-cli's record: the coordinator carries it.
+
+**Rows changed in pass 4:** C58b, C68, C69, C74, C78, C80, C84, C86; AR7 (the C80 note and "One boundary"), AR8 (the reading note), AR10's fixtures, AR12.
+**Counts:** unchanged from AR13's pass-3 block: 54 Amendment R rows (43 case rows, P3c 31 and P3d 12; 4 other; 7 out of scope), H1 maps 205, `R_final = 90 × 91`
+= 8,190, G-st 132 (133) after P3c and 156 (157) after P3d.
+
+### Consequences of Amendment R
+
+* Good, because 0089's evidence is checked by symbol: an edit above a cite no longer fails it, and a cite that names a gone, renamed or moved symbol does.
+* Good, because a phase's Files list is compared with gopls's references before any code, the cause behind ten of 0076's stops.
+* Good, because the mode never writes the consumer's tree or `.git`, and every go, gopls and git call is bounded.
+* Neutral, because 0089 changes one gate line; every other difference (AR9) is a reading of S7, or a check S7 does not ask for, in the safe direction.
+* Bad, because the self-test now needs `go`, and under DN7's recommended option `gopls`, on every host that runs it.
+* Bad, because the self-test's matrix more than doubles, `74 × 75` against `47 × 48`, and gopls costs about a second a call. `B_claims`, 3,826 s at P3a, grows. The seam's
+  cache bounds the gopls cost, but a mistake in its key would hide a plant, as A10's consequence says of `plant.py`'s. *(Pass 2: `89 × 90` against `47 × 48`. The
+  review found such a mistake, the timeout missing from the key; C77 adds it and stores no timed-out or stand-in result.)* *(Pass 3: `90 × 91`.)*
+* Bad, because the Files mode misses references under build tags other than three `GOOS` values, and calls through interfaces (O10, O11); a phase still reads its
+  callers.
+* Bad, because (pass 2) every host that runs the self-test needs gopls at exactly v0.23.0 from P3d on, and moving the pin is an amendment here; a newer gopls on a
+  developer host stops the pre-add gate with exit 2 until it is pinned back.
+* Bad, because (pass 2) the split costs one more review and one more commit, and two three-host measurements instead of one.
+* Good, because (pass 2) go doc now decides the cites only it can decide (missing-file cites), so the `-c` and `-u` plants are real; the names table cannot hide a
+  typo; and look-alike markers, prefix names and the struct shapes of gobble-cli's own code fail or pass by rule, not by accident.

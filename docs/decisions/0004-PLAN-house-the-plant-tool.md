@@ -1,6 +1,6 @@
 ---
 status: in-progress
-date: 2026-11-29
+date: 2026-12-17
 associated-madr: "0004-MADR-house-the-plant-tool.md"
 ---
 
@@ -15,6 +15,10 @@ Nothing here runs until the owner accepts the MADR, rules DN1 to DN3, and approv
 **Amended 2026-11-29 (Amendment A, record pass 2).** The owner ruled DN1 to DN3 and the review's open findings (MADR Amendment A). This plan's Goal, Scope, phases P1 and P2, Verification and Docs rows are superseded where Amendment A, at the end, says so; they are kept as written. The Rules stand, amended by A's "Rules, amended".
 
 ~~**Amendment P (2026-12-16) is proposed.**~~ **Amendment P (2026-12-16) is approved, 2026-12-16.** It amends P3a, and DN4 (ruled 2026-12-16) puts P3a before P2b: the run order becomes P1a, P1b, P2a, P3a, P2b, P2c, P3b, P4; see Amendment P, at the end. Until the owner approves it, the phases above stand as written, in the order written.
+
+~~**Amendment R (2026-12-17) is proposed.** It adds phase P3c, the symbol mode and the Files mode of `scripts/check_claims.py` for gobble-cli's 0089 pair (MADR Amendment R), and, under DN6's recommended option, runs it after P3a and before P2b. Nothing in it runs until the owner accepts MADR Amendment R, rules DN6 and DN7, and approves this amendment. See Amendment R, at the end.~~
+
+~~**Amendment R (2026-12-17) is not approved: its record pass 3, 2026-12-17, a record failure, set it back under the owner's ruling "Pass 3: apply all five (Recommended)", with MADR Amendment R proposed again (MADR AR15). P3c and P3d do not run until the delta check of the five, the MADR's acceptance and this amendment's approval.**~~ ~~**Amendment R (2026-12-17) is not approved: its record pass 4, 2026-12-17, the last record pass and a record failure, applies the delta check's three plant fixes and four follow-ups under the owner's ruling "Fix these, my check, then accept (Recommended)" (MADR AR16). The coordinator verifies each listed item; then the MADR's Amendment R is accepted and this amendment approved, with no further reviewer delta check. P3c and P3d do not run until then.**~~ **Amendment R (2026-12-17) is approved, 2026-12-17, under the owner's ruling "Fix these, my check, then accept (Recommended)", with the MADR's Amendment R accepted the same day after the coordinator's check of record pass 4's items. P3c runs next, then P3d, each on its own go.** ~~**Amendment R (2026-12-17) is approved, 2026-12-17.**~~ Pass 2's text follows, kept as written. It adds two phases for gobble-cli's 0089 pair (MADR Amendment R, accepted the same day): P3c, the symbol mode of `scripts/check_claims.py`, and P3d, its Files mode, run in that order after P3a and before P2b, so the run order is P1a, P1b, P2a, P3a, P3c, P3d, P2b, P2c, P3b, P4. The rulings, the labels exact: gobble-cli's 0089 MR11 **"In go-shared, a mode of check_claims.py"** and MR9 **"History at 5cc4f77, new names later (Recommended)"**; the owner's DN6 **"Next, before P2b (Recommended)"**; DN7 **"Required; install v0.23.0 where missing (Recommended)"**; **"Split: P3c symbols, P3d Files (Recommended)"**; and **"Apply all recommended fixes (Recommended)"**. Each phase still waits for its own go. See Amendment R, at the end.
 
 ## Goal
 
@@ -2003,3 +2007,351 @@ the same `--repo`, `--fetched` and `--placeholder` arguments, the same inputs re
 * **Plant.** No new plant row: C44's plant (the limit not passed) is unchanged and still fails C44 alone; the count stays 70. The memo was removed on a scratch copy and C44 failed alone.
 
 **Pass count:** P3a pass 3 (deviation). Built; awaiting the coordinator's review, staging, and the owner's commit.
+
+### P3a committed (2026-12-16; noted 2026-12-17)
+
+P3a, its three passes together, is commit `edded0b`, "feat(claims): add check_claims.py to verify evidence rows" (2026-12-16): `scripts/check_claims.py` (new, 1,638
+lines), `AGENTS.md`, `docs/README.md`, `docs/architecture.md` and this pair (`git show --stat edded0b`). HEAD is `2eef2a7`. P3b's modes are not built.
+
+## Amendment R — 2026-12-17: phases P3c and P3d, the symbol mode and the Files mode (approved 2026-12-17)
+
+**Status: approved, 2026-12-17,** under the owner's ruling "Fix these, my check, then accept (Recommended)", after the coordinator's check of record pass 4's
+items; MADR Amendment R accepted the same day. P3c runs next, then P3d.
+
+~~**Status: proposed, 2026-12-17.** MADR Amendment R decides the two modes for gobble-cli's 0089 pair, as rows C46 to C76 and O9 to O12, with two of them open: C75
+(DN6) and C76 (DN7). This amendment adds the phase that builds them. Nothing here runs until the owner accepts MADR Amendment R, rules DN6 and DN7, and approves this
+amendment. Records only: no script is written by it. Whatever it does not name stands.~~
+
+**Status: not approved, 2026-12-17, record pass 4, the last record pass.** Pass 4 is a record failure: the delta check of pass 3 closed pass 3's five fixes and
+found three plants that fail a case other than their own (C74's plant (b), C68's and C69's). The owner ruled, 2026-12-17, the label exact, **"Fix these, my
+check, then accept (Recommended)"** (MADR AR16, its ruling row; this amendment's "Record pass 4" section, at the end). The coordinator verifies each listed item;
+then MADR Amendment R is accepted and this amendment approved, with no further reviewer delta check. Nothing here runs until then. Records only.
+
+~~**Status: not approved, 2026-12-17, record pass 3.**~~ *(Superseded by record pass 4's status above; pass 3's text follows, kept as written.)* Pass 3 is a record failure: the delta check of pass 2 found five defects in rows pass 2 had accepted, and the
+owner ruled, 2026-12-17, the label exact, **"Pass 3: apply all five (Recommended)"** (MADR AR15, its ruling row). MADR Amendment R is proposed again, with row C88
+added to P3d; this amendment follows it (its "Record pass 3" section, at the end). Nothing here runs until the delta check of the five, the MADR's acceptance and
+this amendment's approval. Records only.
+
+~~**Status: approved, 2026-12-17.**~~ *(Struck by record pass 3; pass 2's text follows, kept as written.)* MADR Amendment R, ~~accepted the same day,~~ decides the two modes for gobble-cli's 0089 pair as rows C46 to C87, C58b, C59b, C61b and
+C69b, and O9 to O15; none is open. The rulings it carries, the labels exact:
+
+* gobble-cli's 0089 MR11, **"In go-shared, a mode of check_claims.py"**, and MR9, **"History at 5cc4f77, new names later (Recommended)"** (record pass 1);
+* DN6, **"Next, before P2b (Recommended)"**; DN7, **"Required; install v0.23.0 where missing (Recommended)"**; the phase, **"Split: P3c symbols, P3d Files
+  (Recommended)"**; and the review's twelve cases, **"Apply all recommended fixes (Recommended)"** (record pass 2, MADR AR14).
+
+This amendment adds the two phases that build the modes. Records only: no script is written by it. Whatever it does not name stands. Each phase waits for its own go.
+
+### Where P3c and P3d run
+
+Decided (MADR row C75): P1a, P1b, P2a, P3a (all built), then **P3c, P3d, P2b, P2c, P3b, P4**. H1's P3c and P3d rows stand after P3a's, so
+`tools/check_rows.py --phase P3c` and `--phase P3d` ask for none of P2b's cases, and P2b's own G-rows run, `--phase P2b`, includes both phases' rows.
+
+### P3c — The symbol mode
+
+**Rows.**
+
+* **Cases (31):** C46 to C67 with C61b (C58 and C59 are their go legs), and C77 to C84.
+* **Other rows:** C74 (the MR9 ruling, by its cases and step 6's S7 plants), C75 (DN6, by G-rows and its plant), T2 (measured).
+
+**Files.** The phase may create or change only:
+
+* `scripts/check_claims.py`: the `--symbols` mode and its flags (`--built`, `--deleted-at`, `--repo self=DIR`, `--rev`); the Markdown reader; the markers and their
+  look-alikes; the names table and its validation; the trees and `in <name>` regions; directory classification and module discovery; the go version probe; the pinned
+  environment; the seam with its cache rule, `GO` and `GO_TIMEOUT`; the go doc runner and its bound; the declaration search with its word boundary and struct shapes;
+  the fall-backs; messages made relative; the mode's output and exits; the self-test's `gofix`, `other`, `nomod` and `newgo` fixtures; 31 cases and 31 `SELF_PLANTS`
+  entries; and the docstring (usage, Amendment R named). The Files mode's flags are not added: until P3d, `--files`, `--symbol`, `--against` and `--phase` are unknown
+  flags, refused with exit 2 naming the flag, which is what C65's Files-mode inputs ask;
+* `docs/architecture.md`: the `check_claims.py` subsection gains the symbol mode;
+* `AGENTS.md`: the pre-add sentence for `scripts/check_claims.py` names what the self-test needs (`git` and `go`) and Amendment R;
+* `docs/README.md`: the 0004 rows' status;
+* this pair: the execution record, dated notes and deviation entries.
+
+`tools/check_rows.py`, `scripts/plant.py` and every other file are unchanged. Nothing is written to gobble-cli or any consuming repository.
+
+**Steps.** Each output goes to `<scratch>/go-shared-0004-p3c/`, its exit code captured before anything reads it.
+
+0. **Re-ground**, at the phase's base:
+   1. Every `path:line` and `path` `symbol` that MADR Amendment R cites in this repository (`scripts/check_claims.py`'s `run_bounded`, `git_call`, `Git`, `Record.repo`,
+      `split_lines`, `inside`, `main`, `self_test`, `run_cases`, `judge_plant` and `SELF_PLANTS`, at `2eef2a7`) is re-read and reported held, moved or gone. A gone one
+      is a stop.
+   2. The go doc probes of MADR AR3 and AR14 are re-run on this macOS machine, in a scratch module: case matching with and without `-c`; test files; a
+      `//go:build windows` file with and without `GOOS`; a type error and a syntax error; a nested module; an empty module cache; the struct shapes (`T.E`, `T.Q`,
+      `T.X`, `T.Promoted`, `A.Promoted`, `G.Inner`); `Lon` beside `Long`; a package of only a `_windows.go` file and one of only an `integration`-tagged file; a module
+      whose `go` line is `go 1.99`; a caller's `GOWORK` naming a `go.work` with no module; `GOFLAGS=-tags=integration`. `go version` is recorded. A result unlike the
+      record's is a stop.
+   3. `go version` on the Linux machine and the Windows laptop, one host at a time: `~/.agents/skills/available-dev-hosts/scripts/run-on-host --need linux --no-wsl --
+      go version`, then `run-on-host --need windows -- go version`. Each must be go1.22 or newer, the fixtures' floor (MADR AR10, C83); an older one is a stop.
+   4. gobble-cli's 0089 pair is read at its current text, at its commit or, if still uncommitted, in the working tree with its SHA-256 recorded: rows S2 and S7, MR9
+      and MR11, the g10 line, the names table's marker and header, and the phase headings. A change since 2026-12-17 to S7's markers, the header, g10's spelling or the
+      heading form `### Pn.` is a stop.
+   5. `git cat-file -e HEAD:scripts/check_claims.py` exits 0, and `python3 scripts/check_claims.py --self-test` exits 0 at the base with `70 checks, 70 passed,
+      0 failed`.
+1. **Fixtures** (MADR AR10, with its record-pass-2 list): `gofix`, three commits (`Old`, then `Mid`, then `New`), every `go.mod` with the line `go 1.22`; every AR3
+   shape (unexported, generic, test-only, `w_windows.go`, `l_linux.go`, `p/tag.go` under `//go:build integration` with `Tagged` calling `F`, a type error, a syntax
+   error, `nested/` with its own `go.mod`); `use/use.go` calling `F`; `q/q.go` with `h`, called by `F`; `p/q.go` with `Helper`; a `Tree` type with `Admit`, `Stop` and
+   `Wait`; `shapes/shapes.go` (C78, C79; record pass 3: with the top-level line `var One, Two int`); `tagonly/t.go` (C80); a working-tree edit adding `Dirty` and an untracked `p/new.go` with `Fresh`, both made after the last
+   commit; `other`, two commits, the second renaming one name; `nomod`, one commit, a `.go` file and no `go.mod`; `newgo`, one commit, `go 1.999` (C83); records with
+   fences, markers, look-alikes, a names table and the headings `### P1.` and `### P2.`, and a CRLF copy of one; a copy of a record in a directory in no work tree
+   (C82); a `go.work` naming no module (C84; record pass 4, MADR AR16: in a sibling directory of the one holding the trees, outside every tree and its
+   parents); a stand-in `go` that hangs on `doc` and answers `env GOVERSION` (C59, C77). Every tree is written in the self-test's
+   `Context`, before any case, and never changed after.
+2. **Red first.** Write the 31 cases and their 31 self-plants, each with its declared neighbours (MADR Amendment C, section C2), against a skeleton whose mode does
+   nothing. `--self-test` exits 1 on each new case; the 70 existing checks hold. Record the counts. *(Record pass 3, MADR AR15, FIX-4: a case reads from the
+   summary line only the count its row names, T for C46 and C47, O for C57, and P only in C48, so C48's plant fails C48 alone.)*
+3. **Build**, re-running `--self-test` after each item:
+   1. the flags and their refusals (C65); the `go` check (C58); `--repo self=DIR` and the records' work tree (C82);
+   2. the Markdown reader: fences, units, code spans, cites, CRLF (C46, C47);
+   3. the markers, regions and look-alikes (C60, C61, C61b); the names table, its validation, `--built` and `--deleted-at`, and the names rows' own check (C62, C63,
+      C64, C81);
+   4. the trees: the working tree, the temporary checkout, `--rev` (C60, C66), and `in <name>` regions (C67);
+   5. directory classification and `OTHER` (C57); module discovery (C56); the go version probe (C83); the pinned environment (C84);
+   6. the seam and its cache rule (C77); the go doc runner with its bound (C48, C49, C51, C55, C59);
+   7. the declaration search, its word boundary and struct shapes, the file check and the fall-backs (C50, C52, C53, C54, C78, C79, C80); messages made relative
+      (C80); *(record pass 3: the search also takes several names on a top-level `var` or `const` line, C78's `Two` and `Tw`; no P3c case sees the relative
+      messages fail, since no input makes go print an absolute path in a passing run: C86 and P3d's step 4 do, MADR AR15)* *(record pass 4, MADR AR16: the
+      block, field and name-list rules read one boundary constant, C78; messages are made relative under each spelling of the root, on Windows `C:/…`, `C:\…` and
+      an 8.3 short name, and printed with `/`, AR7's C80 note)*
+   8. the mode's output and exits.
+4. **G-cp:** on a scratch copy of the finished script outside this tree, make go doc's exit status unread. `--self-test` must exit 1 with a `FAIL case C48` line.
+   Other `FAIL case` lines are expected and allowed: this copy plant also fails C49, C50, C54, C64, C66 and C67 (MADR AR14), which is why it is not C48's self-plant.
+5. **The full matrix.** `~/.agents/skills/available-dev-hosts/scripts/run-heavy -- python3 scripts/check_claims.py --self-test --full` on this macOS machine. A
+   self-plant that also fails a case outside its own is swapped for another change in its own row's code, or a case's input moved within its row's condition, under
+   A10, each swap a dated entry here.
+6. **The consumer run (C74)**, read-only, outside every tree:
+   1. **The clone.** `git clone --quiet <the gobble-cli checkout> <scratch>/gobble-p3c`, a local clone, which copies every branch; then
+      `git -C <scratch>/gobble-p3c checkout --quiet --detach <the checkout's HEAD commit>`. `git -C <scratch>/gobble-p3c cat-file -e 938fd19^{commit}` must exit 0,
+      since 0089's Defects table cites `runBatch` in a `938fd19` region; if not, a stop. The 0089 pair is at its commit, or copied in from the working tree, named by
+      SHA-256.
+   2. `--symbols --built '' --deleted-at 5cc4f77` over both records: exit 0. Record the counts. At AR3's snapshot the stand-in counted 68 passing, 3 skipped, 14
+      `OTHER` and no failure; a difference is named and explained in the record, and a `FAIL` line is a stop. ~~0089's missing names row for the new `Tree` (MADR AR13,
+      item 5) gives no line at P0 and is not this phase's.~~ *(Struck in record pass 4, MADR AR16, FIX-A: 0089's names table now has the `Tree` row, built in P1,
+      so `Tree` cites are `SKIP` with `--built ''`.)*
+   3. 0089-PLAN P0 step 3's S7 plants, each on a copy of the 0089 MADR in the clone, run with that copy and the 0089 PLAN (whose `### Pn.` headings
+      the names rows' phases need, C81) and `--built P0`: (a) the Defects table's `runBatch` cites moved out of their
+      `938fd19` region; (b) ~~`Tree.Admit` taken out of the names table and cited outside a region~~ (record pass 4, MADR AR16, FIX-A) `CheckBudget` taken out
+      of the names table and cited, with its file `subagent/budget.go`, outside a region: `git grep 'func CheckBudget'` exits 1 at `5cc4f77` and 0 at `938fd19`,
+      while `Tree.Admit` would follow 0089's `Tree` row and be `SKIP`. Each must give `FAIL` lines; quote them. Then the same two copies
+      placed outside every tree and run with `--repo self=<scratch>/gobble-p3c` (C82): the same `FAIL` lines.
+   4. gobble-cli's `git status --porcelain`, and the absence of `.git/worktrees`, are the same before and after every run, in the clone and in the live checkout.
+7. **Docs:** `docs/architecture.md`'s `check_claims.py` subsection gains the symbol mode: 0089's g10 invocation (MADR AR13), the markers and look-alikes, the names
+   table and its validation, `--built`, `--deleted-at`, `--rev`, `--repo self=DIR`, `OTHER` and `SKIP`, the go version probe, the pinned environment, the bounds and
+   the tools needed. `AGENTS.md`'s pre-add sentence becomes "Before every commit that touches `scripts/check_claims.py`, run `python3 scripts/check_claims.py
+   --self-test` (needs `git` and `go`; offline; 0004-MADR A9 and Amendment R)."; `docs/README.md`'s 0004 rows.
+
+**Tests.** One `--self-test` case per case row, named by its row, each with its own self-plant. C74 by step 6 and its plants; C75 by G-rows and its plant; T2 by the
+measurement below.
+
+**Gates.**
+
+* **G-st:** `python3 scripts/check_claims.py --self-test`, then the same under `python3.12`, on this macOS machine: exit 0 both, `132 checks, 132 passed, 0 failed`
+  (66 cases and 66 self-plants), and 133 with `--budget B_claims`. *(Record pass 2: pass 1's "74 + 74" counted P3b's twelve unbuilt cases; MADR AR14.)*
+* **G-cp:** step 4's planted copy: exit 1, with a `FAIL case C48` line.
+* **Step 6's runs:** 6.1 the clone holds `938fd19`; 6.2 exit 0; 6.3 the two plants' `FAIL` lines, inside the clone and outside every tree; 6.4 nothing changed.
+* **G-rows:** `python3 tools/check_rows.py --madr docs/decisions/0004-MADR-house-the-plant-tool.md --phase P3c --output <plant.py's last local self-test output>
+  --output <this phase's --full output>`: exit 0. Its plant: a scratch copy of the MADR with C84 taken out of H1's P3c row, on which the same command prints
+  `FAIL C84: in a table, not in the phase map`, exit 1. C75's plant: a scratch copy of the MADR with H1's P2b row moved before P3c's, on which the same command
+  prints `FAIL <row>: no case` for P2b's case rows, exit 1.
+* **G-rec, G-lint (5 files), G-disc, G-red:** as Amendment A's gate table, each seen failing on its own plant.
+* **T2, the three-host measurement** (B2's procedure, Amendment C's `--full`): `check_claims.py --self-test --full`, three runs on each host, one host at a time, never
+  two heavy runs on one host: on this macOS machine through `~/.agents/skills/available-dev-hosts/scripts/run-heavy -- python3 scripts/check_claims.py --self-test
+  --full`; on the Linux machine through `~/.agents/skills/available-dev-hosts/scripts/run-on-host --need linux --no-wsl -- python3 scripts/check_claims.py --self-test
+  --full`; on the Windows laptop through `run-on-host --need windows -- python scripts/check_claims.py --self-test --full`. A `"ran":false` line, or a fallback to
+  another host, is not a measurement. `B_claims = 2 × c_max × 90 × 91` (record pass 3; was `89 × 90`), recorded here as T2's P3c budget. Its plant: `--self-test --budget 0.01`, exit 1 with
+  `FAIL self-test: took …`.
+* **G-rev:** the coordinator's code review of the diff, no open blocker.
+
+**Exit.** No blocker. Every case row has its case and its own self-plant, each plant failing its own case and holding its declared neighbours. C74 is met by step 6
+and its plants, C75 by G-rows and its plant. T2 is measured on the three hosts. The gates are recorded with host and exit code. The docs rows are returned as
+`path:line — fixed` or `path:line — open: <reason>`, then `docs: searched <paths>`. The coordinator stages; the owner commits with `git commit --no-edit`. P3c's commit
+is not the one gobble-cli's 0089 pins; P3d's is.
+
+**Passes.** At most two build passes; a third is a deviation: stop and prompt.
+
+**Below the record (record pass 4, MADR AR16, under "Fix these, my check, then accept (Recommended)").** A case found during the build that lies below the rules
+the MADR's rows state is caught by a red-first self-test case with its own self-plant (step 2's form) and recorded as a dated deviation entry in this PLAN. It is
+not a new record pass. A finding that breaks a decided row, its outcome, its test or its plant, is still a stop: stop and prompt.
+
+**Size.** L: 31 cases and plants, four fixture repositories (`gofix`, `other`, `nomod`, `newgo`), and about as much code again as P3a's frame. It holds no gopls work.
+
+### P3d — The Files mode
+
+**Rows.**
+
+* **Cases (12; record pass 3, was 11):** C58b, C59b, C68 to C72 with C69b, and C85 to C88.
+* **Other rows:** C73 (the MR11 ruling, by step 6 and its plant), C76 (DN7, by step 0's gopls versions on the three hosts and by C58b's and C87's self-plants), T2
+  (measured again).
+
+**Files.** The phase may create or change only:
+
+* `scripts/check_claims.py`: the `--files` mode and its flags (`--symbol`, `--against`, `--phase`, `--repo self=DIR`, `--rev self=REV`); the gopls check, the pin
+  `GOPLS_VERSION` and the version check; the position, in byte columns; gopls references under three `GOOS` values; callees; the line parser and its unreadable-line
+  `FAIL`; the comparison with a phase's Files list and its entry rules; the seam's `GOPLS` and `GOPLS_TIMEOUT` and the gopls bound; the self-test's gopls requirement;
+  the fixture additions (`p/pos.go`; `plan.md` with `### P5.`, `### P7.`, `### P8.` without a Files block, and `### P17.`; gopls stand-ins that hang on `references`,
+  print an unreadable line, print another version, print an unreadable version, and exit 2 at a position; ~~C69's child process with a caller's `GOFLAGS`~~); ~~11 cases and
+  11 `SELF_PLANTS` entries~~; and the docstring. *(Record pass 3, MADR AR15: `p/pos.go` writes `Pos` across three lines; C86's stand-in holds the fixture's resolved
+  absolute root and prints nothing for `call_hierarchy`; C58b's third input puts the `v0.22.0` stand-in first on a child's `PATH`, on Windows as a `gopls.cmd`; C88's
+  two child processes replace C69's caller-`GOFLAGS` child; 12 cases and 12 `SELF_PLANTS` entries.)* *(Record pass 4, MADR AR16: C86's stand-in builds its
+  path with `os.path.join`, the host's separator throughout, and prints its well-formed line in gopls's one-line form; the self-test's version check runs the path
+  `shutil.which("gopls")` returned, `gopls.cmd` on Windows, C58b.)*
+* `docs/architecture.md`: the `check_claims.py` subsection gains the Files mode;
+* `AGENTS.md`: the pre-add sentence names `gopls` v0.23.0;
+* `docs/README.md`: the 0004 rows' status;
+* this pair: the execution record, dated notes and deviation entries.
+
+`tools/check_rows.py`, `scripts/plant.py` and every other file are unchanged. Nothing is written to gobble-cli or any consuming repository. Outside every repository,
+step 0 may install gopls v0.23.0 on a host that lacks it (C76): a write to that host's Go binary directory and module cache, recorded as a host change.
+
+**Steps.** Each output goes to `<scratch>/go-shared-0004-p3d/`, its exit code captured before anything reads it.
+
+0. **Re-ground**, at the phase's base:
+   1. P3c's commit is an ancestor of `HEAD`, and `python3 scripts/check_claims.py --self-test` exits 0 there with `132 checks, 132 passed, 0 failed`.
+   2. The gopls probes of MADR AR3 and AR14 are re-run on this macOS machine, in a scratch module: `gopls references` under three `GOOS` values, with and without `-d`;
+      `gopls call_hierarchy` on a function and on a type; a byte column and a rune column on a line holding non-ASCII text; and `gopls references` with
+      `GOFLAGS=-tags=integration`, which must list a tagged file's reference, so that ~~C69's caller-`GOFLAGS` input~~ C88's plant (record pass 3) can fail; and,
+      for C69b, `gofmt -l` on `p/pos.go` with `Pos` across three lines, and `gopls references -d` at its four byte positions and at `NonASCII`'s rune column (MADR
+      AR15's probes). A result unlike the record's is a stop.
+   3. **gopls on the three hosts (C76, DN7: "Required; install v0.23.0 where missing (Recommended)")**, one host at a time:
+      * this macOS machine: `~/.agents/skills/available-dev-hosts/scripts/run-heavy -- gopls version`;
+      * the Linux machine: `~/.agents/skills/available-dev-hosts/scripts/run-on-host --need linux --no-wsl -- gopls version`;
+      * the Windows laptop: `run-on-host --need windows -- gopls version`.
+
+      Each must print `golang.org/x/tools/gopls v0.23.0`. A host where gopls is missing, or prints another version, gets
+      `run-on-host --need <os> -- go install golang.org/x/tools/gopls@v0.23.0` (on this macOS machine, the same command through `run-heavy`). The install needs network,
+      once, outside the tool's `GOPROXY=off`. Then `gopls version` is run again the same way and must print v0.23.0, from the `PATH` the self-test runs with. Each
+      install is recorded here as a host change, with the host and the output. An install that fails, or a gopls that is installed but not on that `PATH`, is a stop.
+   4. gobble-cli's 0089 pair is read again (SHA-256 recorded): S3, MR11, step 0's rule, and P3's and P4's Files blocks. A change since P3c's step 0 to step 0's spelling
+      of the scan is a stop.
+1. **Fixtures:** the additions listed under Files, written in the self-test's `Context` before any case, as P3c's.
+2. **Red first.** Write the ~~11 cases and their 11 self-plants~~ 12 cases and their 12 self-plants (record pass 3: C88 added) with declared neighbours against a
+   skeleton whose Files mode does nothing. `--self-test` exits 1 on each new case; the 132 existing checks hold. Record the counts.
+3. **Build**, re-running `--self-test` after each item:
+   1. the Files mode's flags and refusals, which replace the unknown-flag refusals of C65's Files-mode inputs; the gopls check (C58b); the version pin and check (C87);
+   2. the position, in byte columns (C69b);
+   3. gopls references under three `GOOS` values, and callees (C69, C70); the seam's gopls leg and its bound (C59b); the caller's `GOFLAGS` never reaching gopls
+      (C88, record pass 3);
+   4. the line parser, Windows forms included, and the unreadable-line `FAIL` (C68, C86);
+   5. the comparison and its entry rules (C71, C85); the Files faults (C72);
+   6. the mode's output and exits.
+4. **G-cp:** on a scratch copy of the finished script outside this tree, split a location at its first `:`. `--self-test` must exit 1 with a `FAIL case C68` line.
+   *(Record pass 4, MADR AR16, FIX-B: this split is a copy plant only, and other `FAIL case` lines are allowed, as for P3c's C48 copy plant: on Windows it breaks
+   every real gopls path. C68's own self-plant is the `<line>:<col>-<line>:<col>` form not matched.)* *(Record pass 3, MADR AR15, FIX-5: a second scratch copy prints go's and gopls's messages without making them relative. `--self-test` must exit 1 with a
+   `FAIL case C86` line; other `FAIL case` lines are allowed, as for the first copy.)*
+5. **The full matrix**, as P3c's step 5. ~~C84's self-plant now also fails C69, its declared neighbour from this phase (MADR C84).~~ *(Struck in record pass 3: a
+   declared neighbour must hold (`judge_plant`). C84's plant replaces only the pinned `GOWORK` and holds C88; C88's replaces only the pinned `GOFLAGS` and holds
+   C84; MADR AR15, FIX-3.)*
+6. **The consumer run (C73)**, read-only, outside every tree:
+   1. **The clone**, fresh, as P3c's step 6.1, `938fd19` included.
+   2. `--files --symbol acpserver/minion.go:linkFor --against <the 0089 PLAN> --phase P3`, then `--files --symbol acpserver/minion.go:takeMinions --symbol
+      acpserver/peer.go:refuseMinion --against <the 0089 PLAN> --phase P4`: exit 0 each, the `file` lines recorded. A `FAIL` line is a stop. Where it comes from 0089's
+      Files text, such as a base name whose directory its block does not name (C85), the coordinator carries the line to gobble-cli's writer (MADR AR13, item 7).
+   3. C73's plant: a copy of the PLAN in the clone with `acpserver/minionbg.go` taken out of P3's Files list. The P3 run exits 1 with exactly one `FAIL` line, naming
+      `acpserver/minionbg.go`.
+   4. gobble-cli's `git status --porcelain`, and the absence of `.git/worktrees`, are the same before and after every run, in the clone and in the live checkout.
+7. **Docs:** `docs/architecture.md`'s `check_claims.py` subsection gains the Files mode (0089's step 0 invocation, the comparison and its entry rules, the gopls pin and
+   its install line, the bounds); `AGENTS.md`'s pre-add sentence becomes "Before every commit that touches `scripts/check_claims.py`, run `python3
+   scripts/check_claims.py --self-test` (needs `git`, `go` and `gopls` v0.23.0; offline; 0004-MADR A9 and Amendment R)."; `docs/README.md`'s 0004 rows.
+
+**Tests.** One `--self-test` case per case row, named by its row, each with its own self-plant. C73 by step 6 and its plant; C76 by step 0's versions and C58b's and
+C87's self-plants; T2 by the measurement below.
+
+**Gates.**
+
+* **G-st:** as P3c's, on this macOS machine: exit 0 both, ~~`154 checks, 154 passed, 0 failed` (77 cases and 77 self-plants), and 155~~ (record pass 3)
+  `156 checks, 156 passed, 0 failed` (78 cases and 78 self-plants), and 157 with `--budget B_claims`.
+* **G-cp:** step 4's planted copy: exit 1, with a `FAIL case C68` line; (record pass 3) its second copy: exit 1, with a `FAIL case C86` line.
+* **Step 0.3's versions:** v0.23.0 on each of the three hosts, after any install.
+* **Step 6's runs:** 6.2 exit 0 twice; 6.3 exit 1 with one `FAIL` line; 6.4 nothing changed.
+* **G-rows:** as P3c's, with `--phase P3d`. Its plant: a scratch copy of the MADR with C87 taken out of H1's P3d row: `FAIL C87: in a table, not in the phase map`,
+  exit 1.
+* **G-rec, G-lint (5 files), G-disc, G-red:** as Amendment A's gate table, each seen failing on its own plant.
+* **T2:** as P3c's, on the three hosts, one at a time, with the Files cases now in the matrix. `B_claims = 2 × c_max × 90 × 91` (record pass 3; was `89 × 90`),
+  recorded here as T2's P3d budget; it
+  stands for P2b and P4.
+* **G-rev:** the coordinator's code review of the diff, no open blocker.
+
+**Exit.** No blocker. Every case row has its case and its own self-plant, each plant failing its own case and holding its declared neighbours. C73 is met by step 6 and
+its plant, C76 by step 0's versions and its plants. T2 is measured on the three hosts. The gates are recorded with host and exit code. The docs rows are returned as for
+P3c. The coordinator stages; the owner commits with `git commit --no-edit`.
+
+**The commit 0089 waits for.** P3d's commit, the first after `2eef2a7` to hold both modes, is the one gobble-cli's 0089 P0 pins (its "Base and pins" row for
+go-shared). The push is the owner's. The coordinator tells gobble-cli's writer its id, with MADR AR13's change text: items 1 and 2, item 3 as replaced in record pass
+2, and items 5 to 7.
+
+**Passes.** At most two build passes; a third is a deviation: stop and prompt.
+
+**Below the record (record pass 4, MADR AR16).** As P3c's: a case below the MADR's rows is a red-first self-test case with its own self-plant and a dated
+deviation entry here, not a new record pass; a finding that breaks a decided row is a stop.
+
+**Size.** M: 11 cases and plants, one fixture file, a plan fixture and five gopls stand-ins, and gopls installs on at most two hosts. *(Record pass 3: 12 cases
+and plants, with C88's two child runs and C58b's stand-in on `PATH`.)*
+
+### Rollout, amended
+
+The consumer table gains one row:
+
+| Consumer step | Needs |
+| :--- | :--- |
+| gobble-cli 0089's g10 and step 0 (its P0 and every later phase) | P3d (P3c gives g10 alone; 0089 pins P3d) |
+
+Rollback before gobble-cli names the commit: revert P3d's changes, then P3c's, to the four files. Afterwards: a new commit here, and gobble-cli's own record. A gopls
+installed on a host stays there; removing it is the owner's.
+
+### What this amendment does not do
+
+It builds nothing and runs no gate. It does not change P2b, P2c, P3b or P4, except to put P3c and P3d before P2b. It writes nothing to gobble-cli or any consuming
+repository. P4's workflow will need P3d's budget and a step installing `gopls` v0.23.0; that is P4's, amended when P4 is next approved.
+
+### Record pass 2 (2026-12-17)
+
+What changed from pass 1's draft, which was not committed:
+
+* **The phase split.** Pass 1's single P3c, size L, built both modes. Under "Split: P3c symbols, P3d Files (Recommended)" it becomes P3c (symbol mode, L) and P3d
+  (Files mode, M), each with its own Files, steps, gates and exit; 0089's P0 pins P3d's commit.
+* **DN6 and DN7 ruled.** The order is decided (C75). Step 0.3 of P3d holds DN7's install, through `run-on-host`, with its network need; this macOS machine's check
+  runs through `run-heavy`. Pass 1's step 0.4 probed gopls only on Linux and Windows.
+* **The twelve fixes.** P3c gains C61b and C77 to C84; P3d gains C69b and C85 to C87; C49, C51, C46, C68, C69 and C71 change their inputs (MADR AR14). The
+  fixtures, build items and the counts follow.
+* **Facts corrected.** G-st's count: pass 1's "N = 74 cases + 74 self-plants" becomes 132 (133) after P3c and 154 (155) after P3d. G-cp's line is a `FAIL case
+  C48` line among others, the copy plant failing six other cases too. `B_claims` uses `89 × 90`.
+* **The consumer clone.** Step 6 clones gobble-cli locally with every branch and checks that `938fd19` is in the clone before reading its region.
+
+### Record pass 3 (2026-12-17): a record failure
+
+Pass 3 is a third pass on this amendment's records, a record failure: the delta check of pass 2 found five defects in rows pass 2 had accepted and this
+amendment had approved. Pass 2's approval is struck, not deleted, and the amendment is not approved.
+
+| Ruling | What it changes here |
+| :--- | :--- |
+| The owner, 2026-12-17, the label exact: **"Pass 3: apply all five (Recommended)"**. Option text: "Set Amendment R back to 'proposed'; apply the checker's fix for each: widen the search to 'var/const A, NAME' and write the struct across lines; give the two rows phases; a P3d row of its own for GOFLAGS; a new plant or input for C48; an input with an absolute path for C80. Then a delta check of the five, then accept." | the status above; P3c steps 1, 2 and 3.7 and T2; P3d's Rows, Files, steps 0.2, 2, 3.3, 4 and 5, G-st, G-cp, T2 and Size |
+
+* **FIX-1 (C69b, C78).** P3c's `shapes/shapes.go` gains `var One, Two int`; P3d's `p/pos.go` writes `Pos` across three lines; P3d's step 0.2 re-runs pass 3's
+  position probes.
+* **FIX-2 (C81).** The `pp` and `docs` rows' phases are in the MADR's row; no step changes.
+* **FIX-3 (C84, C88).** P3d gains C88: 12 cases. C69's caller-`GOFLAGS` child is gone; C88's two children replace it. Step 5's claim that C84's plant fails C69 is
+  struck.
+* **FIX-4 (C48).** P3c step 2: a case reads only the summary count its row names. G-cp's C48 copy plant is unchanged.
+* **FIX-5 (C80, C86).** P3d's step 4 gains a second copy plant, messages not made relative, caught by C86.
+* **Follow-ups.** C58b's third input (the self-test's `; found v0.22.0`), C86's `call_hierarchy` answer, C71's wording and C77's fresh `Context` are in the MADR's
+  rows; P3d's Files names the stand-ins.
+* **Counts.** P3c: 31 cases, G-st 132 (133). P3d: 12 cases, G-st 156 (157). `B_claims = 2 × c_max × 90 × 91`; `R_final` 8,190. H1 maps 205 rows.
+
+### Record pass 4 (2026-12-17): the last record pass, a record failure
+
+Pass 4 is a fourth pass on this amendment's records, a record failure: the delta check of pass 3 closed its five fixes and found three plants that fail a case
+other than their own. The owner was told and ruled; this is the last record pass.
+
+| Ruling | What it changes here |
+| :--- | :--- |
+| The owner, 2026-12-17, the label exact: **"Fix these, my check, then accept (Recommended)"**. Option text: "One last pass on each: 0089 pass 5 (the 6 items plus follow-ups) and go-shared pass 4 (the 3 plant fixes). I verify each listed item myself, then accept both, with no further reviewer delta check. Anything finer is caught by the phases' red-first race tests (-race -count=50) and recorded as a dated deviation. Gets to building soonest." | the status above; P3c steps 1, 3.7, 6.2 and 6.3; P3d's Files and step 4; the "Below the record" rule in P3c and P3d |
+
+* **FIX-A (C74).** P3c step 6.3's plant (b) is 0089-PLAN P0 step 3's: `CheckBudget` taken out of the names table and cited, with its file
+  `subagent/budget.go`, outside a region (`git grep 'func CheckBudget'` exits 1 at `5cc4f77`, 0 at `938fd19`). Step 6.2's sentence on 0089's missing `Tree` row
+  is struck: the row exists.
+* **FIX-B (C68, C86).** C68's self-plant is the `<line>:<col>-<line>:<col>` form not matched (MADR C68). The first-`:` split stays as P3d step 4's G-cp copy
+  plant. C86's well-formed line is in the one-line form.
+* **FIX-C (C69).** C69's self-plant keeps only the last `GOOS` run's files, with no union (MADR C69, AR16's probe).
+* **Follow-ups.** C80's root spellings on Windows and `/` output (P3c step 3.7); C84's `go.work` outside every tree and its parents (P3c step 1); C58b's version
+  check on the path `shutil.which` returned, and C86's separators (P3d's Files); C78's one boundary constant (P3c step 3.7).
+* **The build rule.** P3c and P3d each gain "Below the record": a case below the MADR's rows is a red-first self-test case and a dated deviation entry, not a
+  record pass; a finding that breaks a decided row is a stop. For this Python tool the ruling's "red-first race tests" are those self-test cases (MADR AR16).
+* **Counts.** Unchanged from pass 3.
