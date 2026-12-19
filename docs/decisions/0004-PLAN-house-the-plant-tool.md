@@ -2050,7 +2050,9 @@ Decided (MADR row C75): P1a, P1b, P2a, P3a (all built), then **P3c, P3d, P2b, P2
 
 **Rows.**
 
-* **Cases (31):** C46 to C67 with C61b (C58 and C59 are their go legs), and C77 to C84.
+* **Cases (31):** C46 to C67 with C61b (C58 and C59 are their go legs), and C77 to C84. *(2026-12-18, P3c build pass 3, MADR AR17, under the owner's
+  rulings "Pass 3: add 3 rows, fix all (Recommended)" and "Pull in all three": **37**, with C89 to C94: the `--repo` check (C89), relative repository paths
+  (C90), go doc's other stderr lines (C91), an unclosed fence (C92), a names row's timeout (C93) and a record named twice (C94).)*
 * **Other rows:** C74 (the MR9 ruling, by its cases and step 6's S7 plants), C75 (DN6, by G-rows and its plant), T2 (measured).
 
 **Files.** The phase may create or change only:
@@ -2060,7 +2062,10 @@ Decided (MADR row C75): P1a, P1b, P2a, P3a (all built), then **P3c, P3d, P2b, P2
   environment; the seam with its cache rule, `GO` and `GO_TIMEOUT`; the go doc runner and its bound; the declaration search with its word boundary and struct shapes;
   the fall-backs; messages made relative; the mode's output and exits; the self-test's `gofix`, `other`, `nomod` and `newgo` fixtures; 31 cases and 31 `SELF_PLANTS`
   entries; and the docstring (usage, Amendment R named). The Files mode's flags are not added: until P3d, `--files`, `--symbol`, `--against` and `--phase` are unknown
-  flags, refused with exit 2 naming the flag, which is what C65's Files-mode inputs ask;
+  flags, refused with exit 2 naming the flag, which is what C65's Files-mode inputs ask; *(P3c build pass 3, MADR AR17: also the repository-path normaliser
+  for `--repo` and `--search` (C89, C90), go doc's forms read on every stderr line (C91), the CommonMark fence opener and the unclosed-fence `FAIL` (C92),
+  the names row's own check left `FAIL` on a timeout (C93), the refusal of a record named twice (C94), the `gdep` fixture, six cases and six `SELF_PLANTS`
+  entries, and C65's and C77's tightened cases)*
 * `docs/architecture.md`: the `check_claims.py` subsection gains the symbol mode;
 * `AGENTS.md`: the pre-add sentence for `scripts/check_claims.py` names what the self-test needs (`git` and `go`) and Amendment R;
 * `docs/README.md`: the 0004 rows' status;
@@ -2094,7 +2099,8 @@ Decided (MADR row C75): P1a, P1b, P2a, P3a (all built), then **P3c, P3d, P2b, P2
    fences, markers, look-alikes, a names table and the headings `### P1.` and `### P2.`, and a CRLF copy of one; a copy of a record in a directory in no work tree
    (C82); a `go.work` naming no module (C84; record pass 4, MADR AR16: in a sibling directory of the one holding the trees, outside every tree and its
    parents); a stand-in `go` that hangs on `doc` and answers `env GOVERSION` (C59, C77). Every tree is written in the self-test's
-   `Context`, before any case, and never changed after.
+   `Context`, before any case, and never changed after. *(P3c build pass 3, MADR AR17: also `gdep`, one commit, a module requiring `example.com/dep
+   v1.0.0` with `p/p.go` importing it, and an empty module-cache directory for C91.)*
 2. **Red first.** Write the 31 cases and their 31 self-plants, each with its declared neighbours (MADR Amendment C, section C2), against a skeleton whose mode does
    nothing. `--self-test` exits 1 on each new case; the 70 existing checks hold. Record the counts. *(Record pass 3, MADR AR15, FIX-4: a case reads from the
    summary line only the count its row names, T for C46 and C47, O for C57, and P only in C48, so C48's plant fails C48 alone.)*
@@ -2112,6 +2118,9 @@ Decided (MADR row C75): P1a, P1b, P2a, P3a (all built), then **P3c, P3d, P2b, P2
       block, field and name-list rules read one boundary constant, C78; messages are made relative under each spelling of the root, on Windows `C:/…`, `C:\…` and
       an 8.3 short name, and printed with `/`, AR7's C80 note)*
    8. the mode's output and exits.
+   9. *(P3c build pass 3, MADR AR17, under "Ratify both; pass 3 follows the order (Recommended)": each a build item of its own, its case written first and
+      seen red against the code before its fix, then the fix, then one `--self-test`.)* C89 and C90, one normaliser; C91; C92; C93; C94; C65's and C77's
+      tightened cases, each seen red on the review's mutant.
 4. **G-cp:** on a scratch copy of the finished script outside this tree, make go doc's exit status unread. `--self-test` must exit 1 with a `FAIL case C48` line.
    Other `FAIL case` lines are expected and allowed: this copy plant also fails C49, C50, C54, C64, C66 and C67 (MADR AR14), which is why it is not C48's self-plant.
 5. **The full matrix.** `~/.agents/skills/available-dev-hosts/scripts/run-heavy -- python3 scripts/check_claims.py --self-test --full` on this macOS machine. A
@@ -2145,6 +2154,7 @@ measurement below.
 
 * **G-st:** `python3 scripts/check_claims.py --self-test`, then the same under `python3.12`, on this macOS machine: exit 0 both, `132 checks, 132 passed, 0 failed`
   (66 cases and 66 self-plants), and 133 with `--budget B_claims`. *(Record pass 2: pass 1's "74 + 74" counted P3b's twelve unbuilt cases; MADR AR14.)*
+  *(P3c build pass 3, MADR AR17: `144 checks, 144 passed, 0 failed` (72 cases and 72 self-plants), and 145 with `--budget B_claims`.)*
 * **G-cp:** step 4's planted copy: exit 1, with a `FAIL case C48` line.
 * **Step 6's runs:** 6.1 the clone holds `938fd19`; 6.2 exit 0; 6.3 the two plants' `FAIL` lines, inside the clone and outside every tree; 6.4 nothing changed.
 * **G-rows:** `python3 tools/check_rows.py --madr docs/decisions/0004-MADR-house-the-plant-tool.md --phase P3c --output <plant.py's last local self-test output>
@@ -2156,7 +2166,7 @@ measurement below.
   two heavy runs on one host: on this macOS machine through `~/.agents/skills/available-dev-hosts/scripts/run-heavy -- python3 scripts/check_claims.py --self-test
   --full`; on the Linux machine through `~/.agents/skills/available-dev-hosts/scripts/run-on-host --need linux --no-wsl -- python3 scripts/check_claims.py --self-test
   --full`; on the Windows laptop through `run-on-host --need windows -- python scripts/check_claims.py --self-test --full`. A `"ran":false` line, or a fallback to
-  another host, is not a measurement. `B_claims = 2 × c_max × 90 × 91` (record pass 3; was `89 × 90`), recorded here as T2's P3c budget. Its plant: `--self-test --budget 0.01`, exit 1 with
+  another host, is not a measurement. `B_claims = 2 × c_max × 90 × 91` (record pass 3; was `89 × 90`; P3c build pass 3, MADR AR17: `96 × 97`), recorded here as T2's P3c budget. Its plant: `--self-test --budget 0.01`, exit 1 with
   `FAIL self-test: took …`.
 * **G-rev:** the coordinator's code review of the diff, no open blocker.
 
@@ -2165,13 +2175,17 @@ and its plants, C75 by G-rows and its plant. T2 is measured on the three hosts. 
 `path:line — fixed` or `path:line — open: <reason>`, then `docs: searched <paths>`. The coordinator stages; the owner commits with `git commit --no-edit`. P3c's commit
 is not the one gobble-cli's 0089 pins; P3d's is.
 
-**Passes.** At most two build passes; a third is a deviation: stop and prompt.
+**Passes.** At most two build passes; a third is a deviation: stop and prompt. *(2026-12-18: the third, P3c build pass 3, is the owner's ruling "Pass 3: add
+3 rows, fix all (Recommended)" on pass 2's code review, the deviation entry below; it is the last.)* *(2026-12-18, after
+pass 3's code review: a follow-up changed source after pass 3, under the owner's ruling "Fix now; full re-runs
+(Recommended)"; it is recorded as pass 3's follow-up, not a fourth pass.)*
 
 **Below the record (record pass 4, MADR AR16, under "Fix these, my check, then accept (Recommended)").** A case found during the build that lies below the rules
 the MADR's rows state is caught by a red-first self-test case with its own self-plant (step 2's form) and recorded as a dated deviation entry in this PLAN. It is
 not a new record pass. A finding that breaks a decided row, its outcome, its test or its plant, is still a stop: stop and prompt.
 
 **Size.** L: 31 cases and plants, four fixture repositories (`gofix`, `other`, `nomod`, `newgo`), and about as much code again as P3a's frame. It holds no gopls work.
+*(P3c build pass 3: 37 cases and plants, and a fifth repository, `gdep`.)*
 
 ### P3d — The Files mode
 
@@ -2204,7 +2218,8 @@ step 0 may install gopls v0.23.0 on a host that lacks it (C76): a write to that 
 **Steps.** Each output goes to `<scratch>/go-shared-0004-p3d/`, its exit code captured before anything reads it.
 
 0. **Re-ground**, at the phase's base:
-   1. P3c's commit is an ancestor of `HEAD`, and `python3 scripts/check_claims.py --self-test` exits 0 there with `132 checks, 132 passed, 0 failed`.
+   1. P3c's commit is an ancestor of `HEAD`, and `python3 scripts/check_claims.py --self-test` exits 0 there with ~~`132 checks, 132 passed, 0 failed`~~
+      (P3c build pass 3, MADR AR17) `144 checks, 144 passed, 0 failed`.
    2. The gopls probes of MADR AR3 and AR14 are re-run on this macOS machine, in a scratch module: `gopls references` under three `GOOS` values, with and without `-d`;
       `gopls call_hierarchy` on a function and on a type; a byte column and a rune column on a line holding non-ASCII text; and `gopls references` with
       `GOFLAGS=-tags=integration`, which must list a tagged file's reference, so that ~~C69's caller-`GOFLAGS` input~~ C88's plant (record pass 3) can fail; and,
@@ -2223,7 +2238,7 @@ step 0 may install gopls v0.23.0 on a host that lacks it (C76): a write to that 
       of the scan is a stop.
 1. **Fixtures:** the additions listed under Files, written in the self-test's `Context` before any case, as P3c's.
 2. **Red first.** Write the ~~11 cases and their 11 self-plants~~ 12 cases and their 12 self-plants (record pass 3: C88 added) with declared neighbours against a
-   skeleton whose Files mode does nothing. `--self-test` exits 1 on each new case; the 132 existing checks hold. Record the counts.
+   skeleton whose Files mode does nothing. `--self-test` exits 1 on each new case; the ~~132~~ 144 (P3c build pass 3) existing checks hold. Record the counts.
 3. **Build**, re-running `--self-test` after each item:
    1. the Files mode's flags and refusals, which replace the unknown-flag refusals of C65's Files-mode inputs; the gopls check (C58b); the version pin and check (C87);
    2. the position, in byte columns (C69b);
@@ -2257,14 +2272,16 @@ C87's self-plants; T2 by the measurement below.
 **Gates.**
 
 * **G-st:** as P3c's, on this macOS machine: exit 0 both, ~~`154 checks, 154 passed, 0 failed` (77 cases and 77 self-plants), and 155~~ (record pass 3)
-  `156 checks, 156 passed, 0 failed` (78 cases and 78 self-plants), and 157 with `--budget B_claims`.
+  ~~`156 checks, 156 passed, 0 failed` (78 cases and 78 self-plants), and 157~~ (P3c build pass 3, MADR AR17) `168 checks, 168 passed, 0 failed` (84 cases
+  and 84 self-plants), and 169 with `--budget B_claims`.
 * **G-cp:** step 4's planted copy: exit 1, with a `FAIL case C68` line; (record pass 3) its second copy: exit 1, with a `FAIL case C86` line.
 * **Step 0.3's versions:** v0.23.0 on each of the three hosts, after any install.
 * **Step 6's runs:** 6.2 exit 0 twice; 6.3 exit 1 with one `FAIL` line; 6.4 nothing changed.
 * **G-rows:** as P3c's, with `--phase P3d`. Its plant: a scratch copy of the MADR with C87 taken out of H1's P3d row: `FAIL C87: in a table, not in the phase map`,
   exit 1.
 * **G-rec, G-lint (5 files), G-disc, G-red:** as Amendment A's gate table, each seen failing on its own plant.
-* **T2:** as P3c's, on the three hosts, one at a time, with the Files cases now in the matrix. `B_claims = 2 × c_max × 90 × 91` (record pass 3; was `89 × 90`),
+* **T2:** as P3c's, on the three hosts, one at a time, with the Files cases now in the matrix. `B_claims = 2 × c_max × 90 × 91` (record pass 3; was `89 × 90`;
+  P3c build pass 3, MADR AR17: `96 × 97`),
   recorded here as T2's P3d budget; it
   stands for P2b and P4.
 * **G-rev:** the coordinator's code review of the diff, no open blocker.
@@ -2355,3 +2372,704 @@ other than their own. The owner was told and ruled; this is the last record pass
 * **The build rule.** P3c and P3d each gain "Below the record": a case below the MADR's rows is a red-first self-test case and a dated deviation entry, not a
   record pass; a finding that breaks a decided row is a stop. For this Python tool the ruling's "red-first race tests" are those self-test cases (MADR AR16).
 * **Counts.** Unchanged from pass 3.
+
+### P3c pass 1 execution record (2026-12-17): stopped before the build
+
+**Approval.** Amendment R approved 2026-12-17 under the owner's ruling "Fix these, my check, then accept (Recommended)"; the owner's go for P3c, relayed by the
+coordinator. P3c pass 1, a fresh builder, at go-shared `313ca28` (clean). Every output named below is under `<scratch>/gs-p3c/logs/`, this session's scratch
+directory (the PLAN's `<scratch>/go-shared-0004-p3c/`), each with its exit code captured before anything read it. No file of the phase's Files was changed but
+this pair's text below and `docs/README.md`'s 0004 PLAN row.
+
+**Step 0, the re-ground.**
+
+* **0.1, this repository's cites** (`r0-diffstat.txt`, exit 0). `git diff --stat 2eef2a7 HEAD` names only `docs/README.md` and this pair, so
+  `scripts/check_claims.py` is byte-identical at the base. Each cited symbol held: `run_bounded` (`:131`), `git_call` (`:151`), `Git` (`:485`), `Record.repo`
+  (`:570`), `split_lines` (`:178`), `inside` (`:357`), `main` (`:786`), `self_test` (`:1578`), `run_cases` (`:1543`), `judge_plant` (`:1563-1575`, as AR15 and AR16
+  cite it) and `SELF_PLANTS` (`:1489`). None moved or gone.
+* **0.2, the go doc probes** (`r0-2-godoc-probes.txt`, exit 0; a throwaway scratch module, go1.27.5, the pinned environment). Every result is the record's
+  (AR3, AR14, AR15): `f` exit 0 without `-c` and `no symbol f` with it; a test-only function `no symbol`; `WinOnly` exit 1 on this macOS machine and 0 with
+  `GOOS=windows`; a type error exit 0; a syntax error exit 1, `<path>/syntax/s.go:3:9: expected ')', found '{'`; the nested module `no such package` from the
+  outer root and exit 0 from its own; an empty `GOMODCACHE` exit 0; `T.E`, `T.Q`, `T.X`, `T.Promoted` and `A.Promoted` `no method or field`; `G.Inner` exit 0;
+  `Lon` `no symbol` beside `Long` exit 0; `Two` exit 0; a package of only a `_windows.go` file, and one of only an `integration`-tagged file, `no such package`;
+  `go 1.99` `go.mod requires go >= 1.99 (running go 1.27.5; GOTOOLCHAIN=local)`; a caller's `GOWORK` naming an empty `go.work` `no modules were found in the
+  current workspace`; `GOFLAGS=-tags=integration` `no symbol Tagged`. go doc prints the resolved temporary path (`/private/…` on this macOS machine), C80's
+  resolved spelling.
+* **0.3, go on the other hosts** (`r0-3-linux.txt`, `r0-3-windows.txt`, one host at a time): the Linux machine (`run-on-host --need linux --no-wsl`, landed on
+  the Linux machine, not WSL) `go version go1.27.5 linux/amd64`, exit 0; the Windows laptop (`run-on-host --need windows`) `go version go1.27.5 windows/amd64`,
+  exit 0. Both at or above the fixtures' floor, go1.22.
+* **0.4, gobble-cli's 0089 pair**, committed at gobble-cli `1a9ae0f` (its HEAD, clean): MADR SHA-256 `06c4ad99…`, PLAN `eae6ec80…`, the same in the working
+  tree. S7's markers, the names table's marker and exact header (MADR `:940`, `:942`), g10's spelling (PLAN `:172`, flags before the records, `--deleted-at
+  5cc4f77`) and the heading form `### P0.` to `### P14.` are as Amendment R reads them; MR9 (`:241`, `:1256`) and MR11 (`:243`, `:1258`) unchanged. No stop.
+* **0.5** `git cat-file -e HEAD:scripts/check_claims.py` exit 0; `python3 scripts/check_claims.py --self-test` exit 0, `took 74.0 s`, `133 case runs`, `70 checks,
+  70 passed, 0 failed` (`r0-5-selftest-base.txt`).
+
+**Before step 1: the plants checked against the rows, on paper.** Before writing fixtures, each of P3c's 31 self-plants was read against every P3c case's
+inputs as the rows state them, with the step 0.2 probes and one more (`go doc -u` with and without `-c` on `t`, `t.m`, `t.pm`, `m`, `T.f`, `I.Do`, `g`, `v`, `C`
+and `f` in a package that also declares `F`, `G`, `T` and `T.M`: every one exit 0 both ways but `f`, exit 1 with `-c`; so C49's plant leaves C51 holding). One
+row's plant cannot fail its own case as the rows are written: the deviation entry below. The build stopped there, under the brief's stop rule; no fixture,
+case, plant or production code was written.
+
+**Not reached:** steps 1 to 7, the red-first counts, G-st (the count stays 70), G-cp, the full matrix, T2, the consumer run, G-rows and the docs gates.
+
+**Pass count:** P3c pass 1 of at most 2, stopped before the build.
+
+### P3c deviation entry (2026-12-17): C56's self-plant is not caught by its case (a stop)
+
+* **Evidence.** C56's Plant is "go doc run from the tree's root, so `N` fails". Run from the outer module's root, go doc gives `doc: no such package: <path>/nested/n`
+  for `./nested/n` (step 0.2's probe, `r0-2-godoc-probes.txt`, as AR3). C80's fall-back (AR7, record pass 2, and AR15: "The fall-back keys on the message, not on its
+  cause") then searches the directory's files, since `nested/n` holds `n.go`, and finds `func N(`, so `nested/n/n.go` `N` passes under the plant. C56's other input,
+  the `in nomod` cite, never reaches go doc. So C56's case holds under its own plant, and `--self-test` would print `FAIL self-plant C56: case C56 still holds`. The
+  defect is in the record, not in code: C56's Plant (record pass 1) predates C80's fall-back (record pass 2), and no delta check read the two together. It
+  existed before this pass; nothing was built.
+* **Why it is a stop.** It breaks a decided row's plant. PLAN step 5's A10 swap covers a plant that also fails another case, not one its own case does not catch;
+  and the "Below the record" rule sends a finding that breaks a decided row to the owner.
+* **Resolutions**, recommended first:
+  1. **(Recommended) Add one input to C56: `` `nested/n/n.go` `Nope` ``**, a symbol the nested package lacks. Expected: `FAIL …: no symbol Nope in nested/n in
+     self's working tree`. Under the written plant, go doc from the root gives `no such package`, C80's fall-back finds nothing and prints `… (no package for this
+     system; its files searched)`, so C56 fails on that line and the Plant stays as written. The input reaches no other plant (it is upper-case, in a package no
+     other case cites, and no other plant changes the nested module's `no symbol` path). Cost: a dated note amending C56's Condition and Outcome in the MADR, and
+     its case one cite longer; RD3, the nested module, is then pinned by a line that differs only in its suffix.
+  2. **Swap C56's plant for another change in its row's code:** when no `go.mod` is found above the directory, use the tree's root as the module, so the `in nomod`
+     cite reaches go doc and fails with go's own line instead of `no go.mod above x at nomod <rev>`. Only `nomod` lacks a `go.mod`, so it fails C56 alone. Cost: a
+     dated note on C56's Plant; RD3's rule (go doc from the nearest `go.mod`) has no plant any case sees, since C80's fall-back masks a wrong module for every cite
+     whose declaration the search can find.
+  3. **Narrow C80's fall-back** to a directory that is in the module go doc ran from (no nested `go.mod` between them), so a wrong module is go doc's `no such package`
+     and fails. Cost: changes C80's decided rule (AR7's pass-2 and pass-3 notes, which key on the message), a new decision, and a fresh look at C80's and C56's cases
+     together.
+* **Doing nothing:** C56's self-plant is never caught, G-st cannot reach `132 checks, 132 passed`, and the nested-module rule (RD3) is untested.
+
+**Seen on paper in the same read, not stops; the build will record each as a dated entry when it meets it:**
+
+* **C67's plant also fails C56 and C57** ("`in <name>` ignored" reads their `in nomod` and `in other` cites in `self`, where `revision <rev> not in self` replaces
+  their expected lines). Step 5's A10 swap applies: the plant becomes "`--rev <name>=REV` ignored for `in` regions", which fails C67's `--rev other=<c2>` run alone.
+* **C55's plant reaches C80**, whose Outcome holds C55's syntax-error line: under C55's plant that cite passes and prints nothing. C80's case is laid out under A10
+  so that every syntax-error line it sees must be C55's (none, under C55's plant), as P3a pass 2 re-laid three cases; C80 still pins relative messages.
+* **C65's Plant cell** says the run with `--built P1,phase2` "exits 0" under the plant. With C81's `--built` validation (record pass 2) it prints
+  `FAIL --built: phase2 is no phase heading of the records named` and exits 1; C65 expects exit 2, so the plant is still caught.
+* **C50's Plant cell** says the plant makes "the first fail". Under AR7's existing-file rule (go doc's `no symbol`, then the declaration search in the cited file) the
+  first input passes; the plant is caught by the second input's line (`no symbol TestGone in p`, not `no declaration of TestGone in p/p_test.go`) and the fourth
+  (the missing test file fails).
+
+### P3c deviation resolution (2026-12-17): C56 gains a `Nope` input (the owner's ruling)
+
+* **The ruling**, the owner, 2026-12-17, relayed by the coordinator, the label exact: **"Add a 'Nope' input to C56 (Recommended)"**. Option text: "C56 also
+  cites nested/n/n.go Nope: a clean run prints 'no symbol Nope in nested/n …', while under the plant the line gains C80's '(no package for this system; its
+  files searched)', so C56 fails. The plant stays as written; a dated MADR note on C56."
+* **What changes.** MADR row C56 gains a dated note on its Condition and Outcome (`` `nested/n/n.go` `Nope` ``; the clean-run line `FAIL …: no symbol Nope in
+  nested/n in self's working tree`; under the plant the same line ending `(no package for this system; its files searched)`). C56's Plant cell, its case's
+  name and every other row are unchanged; no count changes (31 cases, G-st 132, 133 with `--budget`).
+* **Why it is recorded so.** This is the bootstrap of a decided ruling, written at P3c pass 2's step 0, before any code. Pass 2 builds C56's case with the
+  three inputs and catches the written plant by the `Nope` line.
+
+### P3c pass 2 deviation entries (2026-12-17), below the record
+
+Each is recorded under P3c's "Below the record" rule (MADR AR16). No decided outcome changes: each is a case's layout or
+a plant's swap under A10, or a note on a Plant cell's wording.
+
+* **C67's plant swapped under A10.** The Plant cell, "`in <name>` ignored, so the cites are read in `self`", also fails
+  C56 and C57, whose `in nomod` and `in other` cites would be read in `self` (pass 1's paper read). The self-plant is the
+  swap step 5 names, "`--rev <name>=REV` ignored for `in` regions" (`rev = region.rev`), which fails C67's
+  `--rev other=<c2>` run alone (`Beta` passes at `<c1>`).
+* **C55's plant and C80, laid out under A10.** C80's Outcome holds C55's syntax-error line. C80's case asks that a
+  syntax-error line, when there is one, begin with C55's text, and that there be at most one; under C55's plant (every go
+  doc failure sent to the declaration search, so `S` passes) there is none, and C80 holds. C80 still pins `Nope`'s line,
+  both `W` cites, and no leak of the fixture's absolute path, the home directory or a module path.
+* **C54's plant narrowed under A10.** The Plant cell, "the fall-back to the declaration search removed", written as the
+  whole `if exists and self.declared(…)` branch removed, also failed C79 (`devplants1.txt`): go doc gives
+  `no method or field` for `T.E` and `T.Q`, embedded fields, which the same branch passes when the cited file declares
+  them. The self-plant removes the fall-back for go doc's `no symbol` only, the message a file left out by the host's
+  build gives (`if exists and "no symbol " not in message and self.declared(…)`): `Tagged` fails on every system and
+  `WinOnly` off Windows, and C79 holds (`devplants2.txt`, and every `--full` run).
+* **C65's Plant cell, its wording.** The cell says the run with `--built P1,phase2` "exits 0" under the plant. With C81's
+  `--built` validation it prints `FAIL --built: P1 is no phase heading of the records named` and the same for `phase2`
+  (C65's record holds no heading), and exits 1; C65 wants exit 2, so the plant is caught.
+* **C50's Plant cell, its wording.** The cell says the plant makes "the first fail". Under AR7's existing-file rule the
+  first input passes (go doc's `no symbol`, then the declaration search in `p/p_test.go`); the plant is caught by the
+  second input's line, `no symbol TestGone in p in self's working tree` where `no declaration of TestGone in p/p_test.go
+  …` is wanted, and by the fourth (the missing test file fails).
+* **C58's Plant cell, its wording.** The cell says the first input "reaches go doc and fails with another line". The
+  first input's child has neither `go` nor `git` on `PATH`, so under the plant it stops one step earlier, at the records'
+  work tree: `check_claims.py: <record> is in no git work tree: pass --repo self=DIR`, exit 2. That is another line than
+  `cannot run go: not on PATH`, so the plant is caught.
+* **Every symbol case reads its record's summary line.** The first red run (`red.txt`) passed C51 and C52 on the
+  skeleton: each wants no line and exit 0, which a mode that does nothing also gives. Each case now also asks for the
+  record's `symbols: <record>: …` line, without reading its counts (FIX-4: a case reads only a count its row names), and
+  the second red run (`red2.txt`) failed all 31.
+* **C77's fresh `Context` is a fresh cache.** The case swaps in a cache of its own for its calls and restores the run's
+  after them. The cache is the one shared state its calls touch, so writing the fixture trees again for each of its 67
+  runs in `--full` would buy nothing. Neither its stand-in's calls nor the real go's reach the run's cache.
+  *(2026-12-18, P3c build pass 3: ratified by the owner, the label exact, **"Ratify both; pass 3 follows the order
+  (Recommended)"**: "Both entries stand as recorded, with your ruling quoted. Pass 3 runs the self-test after each build
+  item and shows red before the fix for its new rows." MADR C77's note.)*
+* **C59's stand-in gets a fresh argument list each run** (a new marks directory), so no cache entry of it is shared
+  between runs, even under C77's plant, which stores a timed-out result.
+* **Implementation notes, no new outcome.** argparse's prefix matching is off (`allow_abbrev=False`), so `--symbol` is an
+  unknown flag in P3c and not `--symbols` (C65's inputs 5 and 8). *(2026-12-18, P3c build pass 3, under "Pass 3: add 3
+  rows, fix all (Recommended)" ("Fix the PLAN entry wording"): it also ends prefix matching for every claims-mode flag.
+  At `313ca28`, `--rep`, `--plac` and `--form` were taken as `--repo`, `--placeholder` and `--format`; with
+  `allow_abbrev=False` each is exit 2, `unrecognized arguments` (MADR AR17's probe). A caller that spelled a claims-mode
+  flag by a prefix must spell it whole.)* A names row whose phase is no phase heading is left
+  out of the run's table, as C81's Plant cell implies ("the `P15` row is taken" only under the plant). A temporary
+  checkout's clone sets `core.hooksPath` to an empty directory of its own, so a global hooks path runs no hook there. The
+  self-test prints a case's note on its `ok` line (`ok case C58: the --self-test input not run: …`) where a host cannot
+  run an input; no run so far needed one.
+* **The order of the work.** The symbol mode's code was drafted before the cases. Red first was then shown on a skeleton
+  copy outside the tree (the symbol mode's production code removed, `--symbols` and its flags accepted and doing
+  nothing, the self-test's go requirement removed): every one of the 31 cases failed and every one of the 31 self-plants
+  reported its anchor absent, the 70 existing checks holding. Step 3's build items were not each followed by a
+  self-test run; the finished build was run, and its failures fixed, as the execution record below gives.
+  *(2026-12-18, P3c build pass 3: ratified by the owner, the label exact, **"Ratify both; pass 3 follows the order
+  (Recommended)"**: "Both entries stand as recorded, with your ruling quoted. Pass 3 runs the self-test after each build
+  item and shows red before the fix for its new rows." Pass 3 follows step 3's order: its execution record below.)*
+
+### P3c pass 2 execution record (2026-12-17 to 2026-12-18)
+
+**Approval.** The owner's ruling on pass 1's stop, 2026-12-17, relayed by the coordinator: **"Add a 'Nope' input to C56
+(Recommended)"** (the deviation resolution above). P3c pass 2, a fresh builder, the second build pass of P3c, at go-shared
+`313ca28` with pass 1's uncommitted records kept. Every output named below is under `<scratch>/gs-p3c2/`, this session's
+scratch directory (the PLAN's `<scratch>/go-shared-0004-p3c/`), logs in `logs/`, each with its exit code captured before
+anything read it. The throwaway drivers there (`devrun.py`, `devplants.py`, `make_skeleton.py`, `consumer.py`,
+`gates.py`, `gcp.py`, `grows.py`, `measure.py`) are not committed, as P3a's were not.
+
+**Step 0, re-run only where it could have moved** (pass 1's re-ground held on every item):
+
+* **0.4, gobble-cli's 0089 pair at `1a9ae0f`** (gobble-cli's HEAD, its status clean): MADR SHA-256 `06c4ad99…`, PLAN
+  `eae6ec80…`, at the commit and in the working tree, as pass 1 read them. No stop.
+* **0.5** `run-heavy -- python3 scripts/check_claims.py --self-test` at the base: exit 0, `took 76.3 s`, `133 case runs`,
+  `70 checks, 70 passed, 0 failed` (`r0-5-selftest-base.txt`).
+* pass 1's go doc probes, re-run on this macOS machine for the message forms the build reads (`r0-2-godoc-probes-rerun.txt`,
+  exit 0): every result as pass 1's and the record's. Two forms the record abbreviates: the syntax error is `doc: <abs>/syntax/s.go:3:9:
+  expected ')', found '{' (and 1 more errors)`, so C55's case asks for a line that begins with its Outcome's text; a
+  caller's `GOWORK` gives `go: cannot match "all": no modules were found in the current workspace; see 'go help work'`.
+* **The step-0 records:** the MADR's dated note on C56 and the deviation resolution above, before any code.
+
+**What pass 2 changed.**
+
+* `scripts/check_claims.py` (SHA-256 `b0325b90…` at every gate run below): the symbol mode, `--symbols` with
+  `--built`, `--deleted-at`, `--repo`, `--rev` and `--search`, and the refusals of `--format`, `--heading`, `--fetched` and
+  `--placeholder` with it (AR4); the Markdown reader (fences, units, single-backtick spans, cites; AR5); the markers,
+  regions and look-alikes, the names table merged across the run's records and validated against their phase headings,
+  and the names rows' own check (AR6); `self` from `--repo self=DIR` or the one work tree; the working tree and the
+  temporary `--shared` checkouts; directory classification and `OTHER`; module discovery; the go version probe; the
+  pinned environment; the seam `tool_call` with its cache rule; the bounded go doc runner; the declaration search with its
+  one boundary constant and the struct shapes; the file check, the fall-backs and C79's branch; messages made relative,
+  under each spelling of the root (AR7). The self-test gains the `gofix`, `other`, `nomod` and `newgo` fixtures, the
+  `go.work` beside them, a directory in no work tree, the stand-in `hanggo.py`, 31 cases and 31 `SELF_PLANTS` entries,
+  `go` as a requirement (`FAIL self-test: go must be on PATH`), one seam cache for the run shared by every mutant, and a
+  case's note on its `ok` line. The docstring names the mode and Amendment R.
+* `docs/architecture.md`: the `check_claims.py` subsection gains "The symbol mode, `--symbols`" (0089's g10 invocation, the
+  markers and look-alikes, the names table and its validation, `--built`, `--deleted-at`, `--rev`, `--repo self=DIR`,
+  `OTHER` and `SKIP`, the go version probe, the pinned environment, the bounds, the output and exits), and the self-test
+  needs `go`. `AGENTS.md`: the pre-add sentence, as step 7 words it. `docs/README.md`: the 0004 PLAN row. The MADR: the
+  dated note on C56. This PLAN: the resolution, the entries above, and this record.
+
+**Red first** (`red2.txt`; the skeleton `red/check_claims.py`, written by `make_skeleton.py` from the finished script).
+`run-heavy -- python3 check_claims.py --self-test` on the skeleton: exit 1, `132 checks, 70 passed, 62 failed`. Every one
+of the 31 new cases failed: 28 on the mode doing nothing (no line, no summary, exit 0; for instance `FAIL case C48: exit 0;
+want 1, the two lines, and 1 of 3 pass (got P None)`), C58 (`no go for --symbols: exit 0; want 2 and the PATH line`), C65
+(`['--symbols', '--built', 'P1,phase2']: exit 0; want 2`), C77 (`raised AttributeError: … no attribute 'tool_call'`).
+Every one of the 31 new self-plants failed `anchor found 0 times, want 1`. The 35 P3a cases and their 35 plants held. The
+first red run (`red.txt`, exit 1, `132 checks, 72 passed, 60 failed`) passed C51 and C52; the entry above gives why and
+the fix.
+
+**Green** (this macOS machine):
+
+* `devrun.py` over the 31 cases, then `devplants.py` with each new plant against the 31 new cases in one shared `Context`
+  (`dev1.txt`, `devplants1.txt`, `devplants2.txt`): all 31 cases `ok`; 29 plants caught alone; C54's also failed C79 (the
+  entry above) and C77's anchor was written with the wrong indent (`anchor found 0 times`). Both fixed; then each caught
+  alone.
+* `build1.txt`, `run-heavy -- python3 scripts/check_claims.py --self-test`: exit 1, `132 checks, 131 passed, 1 failed`,
+  `FAIL self-plant C4: anchor found 2 times, want 1`: the new mode's `if not total:` held C4's anchor text. The line was
+  rewritten (`if not reading.cites:`). `build2.txt`: exit 0, `took 141.5 s`, `238 case runs`, `132 checks, 132 passed,
+  0 failed`.
+* **Step 5, the full matrix** (`full1.txt`, `run-heavy --timeout 14400 -- python3 scripts/check_claims.py --self-test
+  --full`): exit 0, `took 1970.8 s`, `4422 case runs` (66 × 67), `132 checks, 132 passed, 0 failed`. No self-plant failed a
+  case outside its own, so no plant was swapped at step 5; C67's and C54's swaps were made before it (the entries above).
+
+**Cases and plants caught: 31 of 31** (`full1.txt`, each plant run against all 66 cases, `65 other case(s) hold` on every
+`ok self-plant` line). What each case reported under its own plant, abbreviated:
+
+| Row | Its case's report under its own plant (`full1.txt`) | Other cases holding |
+| :--- | :--- | :--- |
+| C46 | exit 1; want 1, T 5 (got 4), no line naming Missing, and only the second record's no symbol cites; FAIL lines ['FAIL <gofix>/c46-none.md: no symbol cites'] | 65 |
+| C47 | exit 1; want 0, no line, T 2 (got 4); FAIL lines ["FAIL <gofix>/c47.md: p/p.go Missing (line 6): no symbol Missing in p in self's working tree", 'FAIL <gofix>/c47.md: p/p.go Missing (line 11): revision nosuch not in self', 'FAIL <gofix>/c47.md: line 12: history region opened here is not closed', 'FAIL <gofix>/c47.md: p/p.go g… | 65 |
+| C48 | exit 1; want 1, the two lines, and 1 of 3 pass (got P 3); FAIL lines ["FAIL <gofix>/c48.md: p/p.go Missing (line 3): no symbol Missing in p in self's working tree", "FAIL <gofix>/c48.md: p/p.go T.Missing (line 5): no method or field T.Missing in p in self's working tree"] | 65 |
+| C49 | exit 1; want 1, the record's summary line and the lines ["FAIL …: p/p.go Old (line 9): no symbol Old in p in self's working tree", "FAIL …: p/gone.go f (line 13): no symbol f in p in self's working tree"], got ["FAIL <gofix>/c49.md: p/p.go Old (line 9): no symbol Old in p in self's working tree"]; FAIL lines ["FAIL <gofix>/c4… | 65 |
+| C50 | exit 1; want 1, the record's summary line and the lines ["FAIL …: p/p_test.go TestGone (line 5): no declaration of TestGone in p/p_test.go in self's working tree", "FAIL …: p/p.go helperOnlyInTest (line 7): no symbol helperOnlyInTest in p in self's working tree"], got ["FAIL <gofix>/c50.md: p/p_test.go TestGone (line 5): no s… | 65 |
+| C51 | exit 1; want 0, the record's summary line and the lines [], got ["FAIL <gofix>/c51.md: p/gone.go t (line 5): no symbol t in p in self's working tree", 'FAIL <gofix>/c51.md: p/p.go t.m (line 7): go doc: doc: symbol t is not a type in package p installed in "p"', 'FAIL <gofix>/c51.md: p/gone.go t.m (line 9): go doc: doc: symbol… | 65 |
+| C52 | exit 1; want 0, the record's summary line and the lines [], got ["FAIL <gofix>/c52.md: p/p.go G.Get (line 5): G.Get is not declared in p/p.go in self's working tree; go doc finds it in p"]; FAIL lines ["FAIL <gofix>/c52.md: p/p.go G.Get (line 5): G.Get is not declared in p/p.go in self's working tree; go doc finds it in p"] | 65 |
+| C53 | exit 0; want 1, the record's summary line and the lines ["FAIL …: p/p.go Helper (line 3): Helper is not declared in p/p.go in self's working tree; declared in p/q.go"], got []; FAIL lines [] | 65 |
+| C54 | exit 1; want 1, the record's summary line and the lines ["FAIL …: p/w_windows.go NotThere (line 7): no symbol NotThere in p in self's working tree"], got ["FAIL <gofix>/c54.md: p/w_windows.go WinOnly (line 3): no symbol WinOnly in p in self's working tree", "FAIL <gofix>/c54.md: p/tag.go Tagged (line 5): no symbol Tagged in p… | 65 |
+| C55 | exit 0; want 1 and one line beginning "syntax does not parse in self's working tree: syntax/s.go:3:9: expected ')', found '{'"; FAIL lines [] | 65 |
+| C56 | exit 1; want 1, the record's summary line and the lines ['FAIL …: x/x.go X (line 7): no go.mod above x at nomod <rev>', "FAIL …: nested/n/n.go Nope (line 11): no symbol Nope in nested/n in self's working tree"], got ['FAIL <gofix>/c56.md: x/x.go X (line 7): no go.mod above x at nomod <rev>', "FAIL <gofix>/c56.md: nested/n/n.g… | 65 |
+| C57 | exit 1; want 1, the five lines and O 3 (got 4); FAIL lines ['FAIL <gofix>/c57.md: zz/x.go X (line 13): zz holds no Go package at other <rev>'] | 65 |
+| C58 | no go for --symbols: exit 2; want 2 and the PATH line; FAIL lines []; stderr 'check_claims.py: <gofix>/c58.md is in no git work tree: pass --repo self=DIR' | 65 |
+| C59 | exit 1; want 1, F timed out, G not run, the region's F checked; FAIL lines ["FAIL <gofix>/c59.md: p/gone.go F (line 3): no symbol F in p in self's working tree"] | 65 |
+| C60 | exit 1; want 1, the record's summary line and the lines ['FAIL …: p/p.go F (line 17): revision <rev> not in self'], got ['FAIL <gofix>/c60.md: p/p.go Mid (line 9): no symbol Mid in p at self <rev>', 'FAIL <gofix>/c60.md: p/p.go F (line 17): revision <rev> not in self']; FAIL lines ['FAIL <gofix>/c60.md: p/p.go Mid (line 9): n… | 65 |
+| C61 | exit 1; want 1, the record's summary line and the lines ['FAIL …: line 3: symbols: end with no region open', 'FAIL …: line 7: malformed marker', 'FAIL …: line 8: malformed marker', 'FAIL …: line 9: malformed marker', 'FAIL …: line 13: history region opened here is not closed'], got ['FAIL <gofix>/c61.md: line 3: symbols: end … | 65 |
+| C61b | exit 1; want 1, the record's summary line and the lines ['FAIL …: line 5: malformed marker', 'FAIL …: line 7: malformed marker', 'FAIL …: line 9: malformed marker', 'FAIL …: line 11: malformed marker'], got ['FAIL <gofix>/c61b.md: line 11: malformed marker']; FAIL lines ['FAIL <gofix>/c61b.md: line 11: malformed marker'] | 65 |
+| C62 | --built '': exit 1; want 1, three SKIP lines and NotAName failing; FAIL lines ["FAIL <gofix>/c62.md: p/p.go NotAName (line 18): no symbol NotAName in p in self's working tree"] | 65 |
+| C63 | exit 1; want 0, the record's summary line and the lines ['SKIP …: p/p.go Temp (line 16): built in P1 and deleted in P2'], got ["FAIL <gofix>/c63.md: p/p.go Gone (line 14): no symbol Gone in p in self's working tree", 'SKIP <gofix>/c63.md: p/p.go Temp (line 16): built in P1 and deleted in P2']; FAIL lines ["FAIL <gofix>/c63.md… | 65 |
+| C64 | exit 0; want 1, the record's summary line and the lines ["FAIL …: line 11: names row: Never is built in P1, which is built, but no symbol Never in p in self's working tree"], got []; FAIL lines [] | 65 |
+| C65 | ['--symbols', '--built', 'P1,phase2']: exit 1; want 2, stderr naming 'phase2', nothing checked; FAIL lines ['FAIL --built: P1 is no phase heading of the records named', 'FAIL --built: phase2 is no phase heading of the records named'] | 65 |
+| C66 | exit 0; want 1, the record's summary line and the lines ['FAIL …: p/p.go Dirty (line 3): no symbol Dirty in p at self HEAD', 'FAIL …: p/new.go Fresh (line 5): no symbol Fresh in p at self HEAD'], got []; FAIL lines [] | 65 |
+| C67 | exit 1; want 1, the record's summary line and the lines ['FAIL …: o/o.go Beta (line 17): no symbol Beta in o at other <rev>', 'FAIL …: o/o.go Alpha (line 23): no checkout of missing (pass --repo missing=DIR)'], got ['FAIL <gofix>/c67.md: o/o.go Alpha (line 23): no checkout of missing (pass --repo missing=DIR)']; FAIL lines ['… | 65 |
+| C77 | the stand-in ran 1 times (want 2); the real go's entries [60.0, 120.0] (want [60.0, 120.0]); FAIL lines [] | 65 |
+| C78 | exit 0; want 1, the record's summary line and the lines ["FAIL …: shapes/shapes.go Lon (line 7): no symbol Lon in shapes in self's working tree", "FAIL …: shapes/shapes.go T.Nam (line 13): no method or field T.Nam in shapes in self's working tree", "FAIL …: shapes/shapes.go Tw (line 17): no symbol Tw in shapes in self's worki… | 65 |
+| C79 | exit 1; want 1, the record's summary line and the lines ['FAIL …: shapes/shapes.go T.X (line 15): X is promoted into T from E; cite E.X', 'FAIL …: shapes/shapes.go T.Promoted (line 17): Promoted is promoted into T from E; cite E.Promoted', 'FAIL …: shapes/shapes.go A.Promoted (line 19): A is an alias of E; cite E.Promoted'], … | 65 |
+| C80 | exit 1; want 1, Nope's line, at most C55's syntax line, no leak (leaked 0); FAIL lines ['FAIL <gofix>/c80.md: tagonly/t.go W (line 3): go doc: doc: no such package: tagonly', 'FAIL <gofix>/c80.md: tagonly/gone.go W (line 5): go doc: doc: no such package: tagonly', 'FAIL <gofix>/c80.md: tagonly/t.go Nope (line 7): go doc: doc:… | 65 |
+| C81 | no --built: exit 1; want 1, the record's summary line and the lines ['FAIL …: line 11: names row: built in P15, which is no phase heading of the records named', 'FAIL …: line 12: names row: deleted in P16, which is no phase heading of the records named', 'FAIL …: line 13: names row: Package pp is not a directory of self holdi… | 65 |
+| C82 | with --repo self=: exit 2; want the original's output (exit 1); FAIL lines []; stderr 'check_claims.py: <tmp>/notree/c82.md is in no git work tree: pass --repo self=DIR' | 65 |
+| C83 | exit 1; want 2 and the one go.mod line on stderr; FAIL lines ['FAIL <newgo>/c83.md: p/p.go F (line 3): go doc: go: go.mod requires go >= 1.999 (running go 1.27.5; GOTOOLCHAIN=local)', 'FAIL <newgo>/c83.md: p/p.go F (line 5): go doc: go: go.mod requires go >= 1.999 (running go 1.27.5; GOTOOLCHAIN=local)'] | 65 |
+| C84 | with the caller's GOWORK and GOFLAGS: 1 ['FAIL <gofix>/c84.md: p/p.go F (line 3): go doc: go: cannot match "all": no modules were found in the current workspace; see \'go help work\'', 'FAIL <gofix>/c84.md: p/gone.go Tagged (line 5): go doc: go: cannot match "all": no modules were found in the current workspace; see \'go help… | 65 |
+
+**Gates.**
+
+| Gate | Command | Host | Result |
+| :--- | :--- | :--- | :--- |
+| G-st | `run-heavy -- python3 scripts/check_claims.py --self-test` | this Mac, Python 3.14.10 | exit 0, `took 141.5 s`, `238 case runs`, `132 checks, 132 passed, 0 failed` (`build2.txt`) |
+| G-st | `run-heavy -- python3.12 scripts/check_claims.py --self-test` | this Mac, Python 3.12.15 | exit 0, `took 142.0 s`, `238 case runs`, `132 checks, 132 passed, 0 failed` (`gst-312.txt`) |
+| G-st with `--budget` | `run-heavy -- python3 scripts/check_claims.py --self-test --budget 15070` | this Mac | exit 0, `took 142.4 s`, `133 checks, 133 passed, 0 failed` (`gst-budget.txt`) |
+| G-cp (C48) | `run-heavy -- python3 gcp.py`: `plant.py --repo <scratch clone of go-shared with the phase's files> gcp-plants.json`, go doc's exit status unread (`        if rc == 0:` made `        if True:`), `want` `FAIL case C48` | this Mac, scratch | exit 0, `CAUGHT go-doc-exit-unread [C48]: FAIL case C48: exit 1; want 1, the two lines, and 1 of 3 pass (got P 1); …`, `plants: 1 run, 1 caught, 0 not caught`; the clone's status unchanged (`gcp/gcp.txt`) |
+| Step 6's runs | `consumer.py` | this Mac, scratch | 6.1 the clone holds `938fd19`; 6.2 exit 0; 6.3 the two plants' `FAIL` lines, in the clone and outside every tree; 6.4 nothing changed (below) |
+| G-rows | `python3 tools/check_rows.py --madr docs/decisions/0004-MADR-house-the-plant-tool.md --phase P3c --output <plant.py's P2a pass 3 local output> --output logs/full1.txt` | this Mac | exit 0, `check_rows: 205 rows in the tables, 205 in the map, 143 case rows up to P3c checked, 0 failed` (`grows/grows.txt`); `plant.py` byte-identical to P2a pass 3's (SHA-256 `f7502a9d…`) |
+| G-rows' plant | the same command on a scratch copy of the MADR with C84 taken out of H1's P3c row | this Mac, scratch | exit 1, `FAIL C84: in a table, not in the phase map`, `205 rows in the tables, 204 in the map` (`grows/grows-own-plant.txt`) |
+| C75's plant | the same command on a scratch copy of the MADR with H1's P2b row moved before P3c's | this Mac, scratch | exit 1, 16 `FAIL` lines (`no case` and `no self-plant` for P2b's eight case rows, `FAIL S6b: no case` first), `151 case rows up to P3c checked, 16 failed` (`grows/grows-c75-plant.txt`) |
+| G-rec | `python3 scripts/check_records.py --check-all` | this Mac | exit 0, no output (`gates/gate-rec.txt`, and over the final files `gates-final/gate-rec.txt`, as for the three below); its plant, a broken relative link appended to a scratch clone's `docs/README.md`: exit 1, `broken relative link: docs/README.md:38: no-such-file.md` |
+| G-lint | `npx --yes markdownlint-cli2@0.23.2` | this Mac | exit 0, `Linting: 5 files`, `0 issues` (re-run over the final files); its plant, a 213-character line with spaces past column 200 in a scratch clone's `docs/architecture.md`: exit 1, `MD013/line-length Line length [Expected: 200; Actual: 213]` |
+| G-disc | `python3 scripts/check_disclosure.py --repo <scratch clone with the phase's files>` | this Mac, scratch | exit 0, `disclosure: 29 files scanned, 0 finding(s), 0 unreadable` (re-run over the final files); its plant, a home path appended to the clone's `scripts/check_claims.py`: exit 1, one finding, `macOS home path` |
+| G-red | `python3 ~/.global-git-hooks/github-disclosure.py redact`, no `--apply`, in that clone | this Mac, scratch | `redact: would edit 0 file(s)` (re-run over the final files); its plant, this host's own home path in the copy: `would edit 1 file(s)` |
+| Identifiers | the diff searched for the local account name, the host aliases and home-path prefixes, with a control word | this Mac | no hit (exit 1), the control word found |
+| G-rev | the coordinator's code review | — | not run by the builder: the coordinator's step |
+
+**T2, `B_claims`** (B2's procedure; `measure.py`, `t2/`): `check_claims.py --self-test --full`, three runs on each host, one
+host's runs at a time, never two heavy runs on one host; every run exit 0, `4422 case runs`, `132 checks, 132 passed,
+0 failed`.
+
+| Host | Runs (`took`) | `R` | slowest `c = W / R` |
+| :--- | :--- | :--- | :--- |
+| the Linux machine (`run-on-host --need linux --no-wsl --timeout 21600`; landed on the Linux machine, `transport=rsync`, not WSL) | 1,393.6, 1,393.7, 1,396.3 s | 4,422 | 0.315762 s |
+| the Windows laptop (`run-on-host --need windows --timeout 21600`, `python`; `transport=scp+tar unpack=gnu-tar`) | 4,058.1, 4,068.2, 4,040.9 s | 4,422 | 0.919991 s |
+| this Mac (Python 3.14.10, `run-heavy --timeout 21600`) | 1,972.0, 1,968.3, 1,968.5 s | 4,422 | 0.445952 s |
+
+The hosts ran in that order, one host's three runs at a time, the script's SHA-256 `b0325b90…` throughout. `c_max` is
+the Windows laptop's, 4,068.2 s / 4,422 = 0.919991 s. **`B_claims = 2 × c_max × 90 × 91 = 2 × 0.919991 × 8,190 =
+15,069.5 s`, taken as 15,070 s**, T2's P3c budget (P3a's was 3,826 s; P4's CI step limit would be `ceil(15,070 / 60) =
+252` minutes, P3d's measurement standing for it). Against P3a's, the cost per case run fell on this Mac (0.468 to
+0.446 s) and the Linux machine (0.363 to 0.316 s), where the seam's cache serves most go doc calls, and rose on the
+Windows laptop (0.848 to 0.920 s), where the new cases' `--shared` checkouts and child processes cost most; the matrix
+grew from 1,260 to 4,422 case runs. Every run on every host was green, so the 31
+cases and plants hold on Windows and Linux too: the declaration search, the relative messages under Windows' root
+spellings (C55, C80), the stand-in's tree kill (C59, C77) and the `gopls`-free self-test. T2's plant: `--self-test
+--budget 0.01`, exit 1, `FAIL self-test: took 142.1 s, budget 0.01 s`, `133 checks, 132 passed, 1 failed`
+(`t2-plant.txt`).
+
+**Step 6, the consumer run (C74)** (`consumer.py`, `consumer/`), read-only for gobble-cli's live checkout:
+
+* **6.1 the clone** (`consumer.txt`): `git clone --quiet <the gobble-cli checkout> <scratch>/gs-p3c2/consumer/gobble-p3c`,
+  exit 0, then `checkout --quiet --detach 1a9ae0f…` (the live checkout's HEAD), exit 0;
+  `git cat-file -e 938fd19^{commit}` in the clone, exit 0. The 0089 pair in the clone: MADR `06c4ad99…`, PLAN
+  `eae6ec80…`, at the commit. `git diff --stat 5cc4f77 1a9ae0f -- '*.go'` in the live checkout names no file, so
+  every working-tree cite read at `1a9ae0f` reads `5cc4f77`'s Go, as 0089's P0 step 2 asks.
+* **6.2 g10** (`consumer/g10.txt`), from the clone's root:
+  `python3 <go-shared>/scripts/check_claims.py --symbols --built '' --deleted-at 5cc4f77 docs/decisions/0089-MADR-….md
+  docs/decisions/0089-PLAN-….md`: exit 0, no `FAIL` line, first line `check_claims.py: go-shared 313ca28-dirty`;
+  `symbols: …0089-MADR…: 54 of 88 pass, 0 skipped, 34 other` and `symbols: …0089-PLAN…: 18 of 21 pass, 3 skipped,
+  0 other`: 109 cites, 72 passing, 3 skipped, 34 `OTHER`. The difference from AR3's stand-in (68 passing, 3 skipped, 14
+  `OTHER`, at the pair's snapshot `5950258e`/`216a3332`) is the pair's growth since, at `06c4ad99`/`eae6ec80`: every
+  `OTHER` cite names another repository's file, acp-go-sdk2's root files (`connection.go`, `agent_gen.go`,
+  `observer.go`, `types_gen.go`, `serve.go`, `helpers.go`, `middleware.go`; `.` holds no Go file in gobble-cli) and
+  go-llmprovider-sdk's (`llmprovider/…`, no such top-level directory in gobble-cli), and none fails. The three `SKIP`s
+  are the PLAN's `subagent/budget.go` `CheckBudget` (built in P1), `agent/agent.go` `Config.MaxToolCalls` and
+  `acpserver/minion.go` `canNest` (built in P6).
+* **6.3 0089 P0 step 3's S7 plants**, each on a copy of the 0089 MADR with a copy of the PLAN beside it, `--built P0`,
+  and, as the brief asks, `--repo self=<the clone>` in every plant run; once with the copies in the clone
+  (`plants/`), once outside every tree (`plants-outside/`, `git rev-parse` there exit 128):
+  * (a) the Defects table's two `runBatch` rows (D1, D5) moved out of the `938fd19` region, after its `end` marker:
+    exit 1 both times, the same two lines, `FAIL <copy>: agent/agent.go runBatch (line 168): no symbol runBatch in agent
+    in self's working tree` and the same at line 169; the MADR's summary `52 of 88 pass`. (0089's PLAN text says the
+    stand-in saw three `runBatch` cites at record pass 2; the pair at `06c4ad99` holds two in the region.)
+  * (b) `CheckBudget` taken out of the names table's P1 row and cited, `` `subagent/budget.go` `CheckBudget` ``, in a
+    paragraph after the last region: exit 1 both times, `FAIL <copy of the MADR>: subagent/budget.go CheckBudget (line
+    1479): no symbol CheckBudget in subagent in self's working tree`, and the same for the PLAN's own cite of it
+    (`plan.md`, line 315), which with no row is read at the working tree instead of skipped (the PLAN's skips 3 to 2).
+* **6.4** gobble-cli's live checkout: `git status --porcelain` empty and no `.git/worktrees`, before and after the whole
+  run; in the clone and the live checkout, status and `.git/worktrees` the same before and after each of the five runs
+  (`unchanged True` on each).
+
+**Docs rows:**
+
+* `docs/architecture.md:252-294` — fixed: the self-test needs `git` and `go`; "The symbol mode, `--symbols`" added (0089's
+  g10 invocation, the markers, the names table, `--built`, `--deleted-at`, `--rev`, `--repo self=DIR`, `OTHER` and
+  `SKIP`, the go version probe, the pinned environment, the bounds, the output and exits; the Files mode named as P3d's).
+* `AGENTS.md:119` — fixed: "(needs `git` and `go`; offline; 0004-MADR A9 and Amendment R)", step 7's sentence.
+* `docs/README.md:25` — fixed: the 0004 PLAN row names P3c pass 2.
+* `scripts/check_claims.py`'s docstring — fixed: the `--symbols` usage and a paragraph on the mode; `--self-test` exits 2
+  without `git` or `go`.
+* `README.md` and `docs/README.md` "I want to…" — open, as P3a left them: a row for checking a record's evidence is P3b's,
+  with its guide.
+* docs: searched `README.md`, `AGENTS.md`, `docs/README.md`, `docs/architecture.md`.
+
+**Not done in this pass:** G-rev (the coordinator's code review), staging and the commit are the coordinator's and the
+owner's. P3d is not started.
+
+**Pass count:** P3c pass 2 of at most 2. Built; awaiting the coordinator's review (G-rev), staging, and the owner's commit.
+
+### P3c pass 3 deviation entries (2026-12-18)
+
+* **A third build pass (the "Passes" rule).** The coordinator's code review of pass 2 (G-rev) found a blocker
+  (`--repo self=DIR` unchecked), two new-path bugs, two decided-row cases that passed a wrong implementation, and three
+  open questions (MADR AR17). The owner ruled, 2026-12-18, the labels exact: **"Pass 3: add 3 rows, fix all
+  (Recommended)"**, **"Ratify both; pass 3 follows the order (Recommended)"** and **"Pull in all three"** (option texts
+  in MADR AR17). Pass 3 is that ruling's pass and the last: rows C89 to C94 are written first, then built in step 3's
+  order, item 9.
+* **C55's Outcome is matched as a prefix.** C55's Outcome quotes the line ending `found '{'`; go appends
+  ` (and 1 more errors)` after it (pass 2's probe, its execution record's step 0), and pass 2's case asked for a line
+  that begins with the Outcome's text. Pass 2 recorded that only in its step 0; it is recorded here as a deviation and
+  in a dated MADR note on C55's Outcome. No outcome changes: the case and its plant stand.
+* **C47's plant narrowed under A10 (step 5).** C47's Plant cell, "the fence tracking removed", also fails C92: with no
+  fence tracked, C92's unclosed backtick fence gives no `FAIL` line. The self-plant becomes the tilde fence's tracking
+  removed (`FENCE_RE` matches backticks only), so C47's `~~~go title` fence is read, its `Missing` cite and its
+  `at nosuch` marker with it, and C47 fails while C92 holds. A dated note on C47's Plant cell in the MADR.
+* **Three new rows laid out so that no existing plant fails them** (A10; read on paper before any code, MADR AR17):
+  C90 compares each relative run with its absolute twin (C63's and C66's plants change both alike); C91's inputs pass
+  by no fall-back of C54's or C80's (their plants remove those fall-backs); C93 calls the names row's own check directly
+  with the tree marked hung, as a timeout marks it (C59's plant, the limit not passed, would fail a real timeout).
+* **Ratifications.** The pass-2 entries "C77's fresh `Context` is a fresh cache" and "The order of the work" are marked
+  ratified, the ruling quoted, above.
+* **Follow-ups outside the record, not built** (MADR AR17): `ABS_PATH_RE` turns a bare `/` in a go message into
+  `<abs>`; `SYMBOL_RE` reads `util.go` as `TYPE.NAME`; an unparsed failure in a module whose dependency the cache lacks
+  prints go's first warning line rather than go doc's `doc:` line.
+
+### P3c pass 3 execution record (2026-12-18)
+
+**Approval.** The owner's rulings of 2026-12-18 on P3c pass 2's code review, relayed by the coordinator, the labels exact:
+**"Pass 3: add 3 rows, fix all (Recommended)"**, **"Ratify both; pass 3 follows the order (Recommended)"** and **"Pull in
+all three"** (MADR AR17). P3c build pass 3, a fresh builder, the third and last build pass of P3c, at go-shared `313ca28`
+with pass 2's uncommitted work kept. Every output named below is under `<scratch>/gs-p3c3/`, this session's scratch
+directory, logs in `logs/`, each with its exit code captured before anything read it. The throwaway drivers there
+(`mutrun.py`, `review_mutants.py`, `evidence_c91.py`, `consumer3.py`, `grows3.py`, `measure3.py`, `ident_scan.py`,
+`plants_table3.py`, the probes) and pass 2's reused ones (`devrun.py`, `devplants.py`, `gates.py`, `gcp.py`) are not
+committed.
+
+**Step 0, the re-ground.** The six files were as pass 2 left them: `git status --short` named exactly
+`scripts/check_claims.py`, `AGENTS.md`, `docs/README.md`, `docs/architecture.md` and this pair, at HEAD `313ca28`, and
+`scripts/check_claims.py`'s SHA-256 began `b0325b90`. No stop.
+
+**Step 2, the records, before any code.**
+
+* The MADR: Amendment R's status note; rows C89 to C94 in AR10's table, each with its ruling quoted; dated notes on AR4
+  (exits), AR5 step 2 (C92's opener and unclosed fence), AR6 (C93), AR7 (C89 and C90's normaliser, C91's forms, C93's
+  bounds), AR10's fixtures (`gdep`, C90's directory); notes on C47's Plant cell (A10), C55's Outcome, C65's and C77's
+  Test cells; T2's `R_final`; AR12's six inputs; AR13's pass-3 counts block; H1's P3c row and its dated note; AR17; the
+  matrix consequence.
+* This PLAN: P3c's Rows (37 cases), Files, step 1's fixture, step 3's item 9, G-st, T2's formula, Passes and Size; P3d's
+  step 0.1, step 2, G-st and T2; the two pass-2 entries marked ratified; the `allow_abbrev=False` entry's claims-mode
+  sentence; the pass 3 deviation entries above; this heading.
+* `G-rec` (`logs/s2-grec.txt`): exit 0. `G-rows --phase P3c` over pass 2's outputs (`logs/s2-grows.txt`): exit 1,
+  `211 rows in the tables, 211 in the map, 149 case rows up to P3c checked, 12 failed`, the twelve lines `FAIL C89: no
+  case` and `FAIL C89: no self-plant` to C94: the record holds together, and the six rows have no case yet.
+* **Read on paper against every P3c plant, before any code.** Four collisions, each settled in the rows before the code
+  (the deviation entries above): C90 compares outputs, so C63's and C66's plants leave it; C91's inputs pass by no
+  fall-back of C54's or C80's; C93 calls the own check directly, so C59's plant leaves it; C47's plant narrowed to the
+  tilde fence, since every fence untracked also failed C92 (`logs/mut-c47-original.txt`: under the original plant C47
+  fails, and so does C92, `T 2 (got 3)` and no fence line).
+* **C90's row amended during the build, before its self-test.** The first form of C90's case (three absolute twins,
+  `--rev self=<third>`) took 5.6 s a run, 18 temporary clones; the row and the case now use `--rev self=<first>`, so one
+  checkout of `gofix` serves the region, `--deleted-at` and `--rev`, and one absolute run for all three relative runs:
+  8 clones, 2.8 s. The outcome is the same; the red was shown on the first form (`logs/red-c90.txt`) and on the second
+  by its plant (`logs/st-c90.txt`).
+
+**Step 3, the build, in item 9's order; one build item, one self-test** (`run-heavy -- python3 scripts/check_claims.py
+--self-test`, this Mac). Each case was written first and run alone against the code before its fix (`devrun.py`).
+
+| Item | Red first, against the code before the fix | The fix | Self-test after it |
+| :--- | :--- | :--- | :--- |
+| C89 | `logs/red-c89.txt`: `--repo self=<missing>`: exit 0, every cite `OTHER`, no stderr: the review's blocker | `repo_problem` and `symbol_options`, the normaliser, called where the symbol mode's options are built; `self_checkout` takes git's spelling of `self`'s top level from it | `st-c89.txt`: exit 0, `134 checks, 134 passed`, 136.9 s |
+| C90 | `logs/red-c90.txt`: the relative run's lines `cannot check out <rev> of self: fatal: repository 'gofix' does not exist` (and `of other`) on every read at a revision, where the absolute run prints only `Missing`'s line | `repo_path`: each `--repo` and `--search` path `Path(value).resolve()`, once | `st-c90.txt`: exit 0, `136 checks, 136 passed`, 141.0 s |
+| C91 | `logs/red-c91.txt`: each of the three cites `FAIL …: go doc: go: module lookup disabled by GOPROXY=off` | `go_doc` returns the whole standard error as the text its forms are read from, the first line kept for an unparsed failure; `judge` reads `no symbol`, `no method or field` and `no such package` from it. C54's and C80's plant anchors follow the rename (`in forms`), the plants unchanged | `st-c91.txt`: exit 0, `138 checks, 138 passed`, 142.2 s |
+| C92 | `logs/red-c92.txt`: exit 0, no line, `T 2 (got 1)`: the inline-code line opened a fence | the opener rule (a backtick fence's info string holds no backtick); the fence keeps its opening line; the end-of-record `FAIL`. C47's plant narrowed | `st-c92.txt`: exit 0, `140 checks, 140 passed`, 142.7 s |
+| C93 | `logs/red-c93.txt`: `[('pass', None), ('pass', None)]`: the marked-hung check passed by the `_test.go` search | `own()` searches the `_test.go` files only when `not tree.go_hung` | `st-c93.txt`: exit 0, `142 checks, 142 passed`, 149.0 s |
+| C94 | `logs/red-c94.txt`: exit 1, `names row: Helper in p is also on line 11 of <rec>` | `run_symbols` refuses a record whose `normcase(realpath)` it has seen (this folds no case on macOS; the follow-up below compares file identity) | `st-c94.txt`: exit 0, `144 checks, 144 passed`, 145.4 s |
+| C65 | the tightened case on the review's `mut65.py` (`logs/red-c65-mut65.txt`): `FAIL: ['--built', 'P1']: … stderr 'check_claims.py: a flag goes only with --symbols'`, where pass 2's case holds; each of the mutant's two edits applied alone to the current script (`logs/red-c65-edits.txt`) fails it on `--format` and on `--built`; on the current code it holds | none: the code names each flag; the case was the defect | `st-c65.txt`: exit 0, `144 checks, 144 passed`, 147.3 s |
+| C77 | the tightened case on the review's `mut77.py` (`logs/red-c77-mut77.txt`): `the third call served from the cache: False`, where pass 2's case holds; the lookup removed from the current script (`logs/red-c77-edit.txt`): the same | none: the seam serves the cache; the case was the defect | `st-c77.txt`: exit 0, `144 checks, 144 passed`, 146.9 s |
+
+Each new plant was also run against its neighbours before its self-test (`devplants.py`; `logs/devplants-c91.txt`,
+`-c92.txt`, `-c93.txt`, `-c94.txt`): each caught by its own case alone; C59's plant leaves C93 holding, and C54's and
+C80's leave C91. Then the script's docstring gained the new exits (no plant's anchor touched); every run below is at
+SHA-256 `387a7906…`.
+
+**C91's other forms under the warning, outside the self-test** (`evidence_c91.py`, `logs/evidence-c91.txt`): a scratch
+module requiring `example.com/dep`, `GOMODCACHE` empty: `p/w_windows.go` `WinOnly`, `p/p.go` `T.E` and `tagonly/t.go` `W`
+pass; `Missing`, `T.Nope` and `tagonly/t.go` `Nope` fail with their own forms (`… (no package for this system; its files
+searched)` for the last); `syntax/s.go` `S` is `FAIL …: go doc: go: module lookup disabled by GOPROXY=off`, the
+follow-up the deviation entries name.
+
+**Step 4, the full matrix** (`logs/full1.txt`, `run-heavy --timeout 14400 -- python3 scripts/check_claims.py --self-test
+--full`): exit 0, `took 2330.0 s`, `5256 case runs` (72 × 73), `144 checks, 144 passed, 0 failed`. Every one of the 72
+`ok self-plant` lines ends `71 other case(s) hold`. The rows this pass added or changed, under their own plants:
+
+| Row | Its case's report under its own plant (`full1.txt`) | Other cases holding |
+| :--- | :--- | :--- |
+| C47 | exit 1; want 0, no line, T 2 (got 3); FAIL lines ["FAIL <gofix>/c47.md: p/p.go Missing (line 11): no symbol Missing in p in self's working tree", 'FAIL <gofix>/c47.md: line 12: history region opened here is not closed', 'FAIL <gofix>/c47.md: p/p.go g (line 15): revision nosuch not in self'] | 71 |
+| C54 | exit 1; want 1, the record's summary line and the lines ["FAIL …: p/w_windows.go NotThere (line 7): no symbol NotThere in p in self's working tree"], got ["FAIL <gofix>/c54.md: p/w_windows.go WinOnly (line 3): no symbol WinOnly in p in self's working tree", "FAIL <gofix>/c54.md: p/tag.go Tagged (line 5): no symbol Tagged in p… | 71 |
+| C65 | ['--symbols', '--built', 'P1,phase2']: exit 1; want 2, stderr naming 'phase2', nothing checked; FAIL lines ['FAIL --built: P1 is no phase heading of the records named', 'FAIL --built: phase2 is no phase heading of the records named'] | 71 |
+| C77 | the stand-in ran 1 times (want 2); the real go's entries [60.0, 120.0] (want [60.0, 120.0]); the third call served from the cache: True (want True); FAIL lines [] | 71 |
+| C80 | exit 1; want 1, Nope's line, at most C55's syntax line, no leak (leaked 0); FAIL lines ['FAIL <gofix>/c80.md: tagonly/t.go W (line 3): go doc: doc: no such package: tagonly', 'FAIL <gofix>/c80.md: tagonly/gone.go W (line 5): go doc: doc: no such package: tagonly', 'FAIL <gofix>/c80.md: tagonly/t.go Nope (line 7): go doc: doc:… | 71 |
+| C89 | --repo self=<tmp>/c89-nosuch: exit 0; want 2, only 'check_claims.py: --repo self=<tmp>/c89-nosuch: no such directory', nothing checked; FAIL lines [] | 71 |
+| C90 | ['--repo', 'self=gofix', '--repo', 'other=other']: exit 1, the absolute run's 1; want its output, its FAIL lines ['FAIL <gofix>/c90.md: p/p.go Missing (line 27): no symbol Missing in p at self <rev>']; FAIL lines ["FAIL <gofix>/c90.md: line 11: names row: Package p: cannot check out <rev> of self: fatal: repository 'gofix' do… | 71 |
+| C91 | exit 1; want 1, the record's summary line and the lines ["FAIL …: p/p.go Missing (line 5): no symbol Missing in p in self's working tree", "FAIL …: p/p.go T.Nope (line 7): no method or field T.Nope in p in self's working tree"], got ['FAIL <gdep>/c91.md: p/p.go T.E (line 3): go doc: go: module lookup disabled by GOPROXY=off',… | 71 |
+| C92 | exit 0; want 1, only ['FAIL <gofix>/c92.md: line 9: code fence opened here is not closed'], T 2 (got 2), no line naming Missing; FAIL lines [] | 71 |
+| C93 | the own check, go marked hung and not: [('pass', None), ('pass', None)]; want [('fail', 'names row: helperOnlyInTest is built in P1, which is built, but not run: go doc timed out after 2 s earlier in this tree'), ('pass', None)]; FAIL lines [] | 71 |
+| C94 | <gofix>/c94.md after <gofix>/c94.md: exit 1; want 2, only 'check_claims.py: <gofix>/c94.md: named twice (the same file as <gofix>/c94.md)', nothing checked; FAIL lines ['FAIL <gofix>/c94.md: line 11: names row: Helper in p is also on line 11 of <gofix>/c94.md', 'FAIL <gofix>/c94.md: line 11: names row: Helper in p is also on … | 71 |
+
+**Step 5, G-st** (this Mac): `python3` 3.14.10, exit 0, `took 150.8 s`, `258 case runs`, `144 checks, 144 passed, 0
+failed` (`logs/gst-python3.txt`); `python3.12` 3.12.15, exit 0, `took 146.2 s`, the same counts (`logs/gst-312.txt`);
+`--self-test --budget B_claims` not run in pass 3: it waited for this Mac's T2, which was stopped (step 6); the follow-up's record carries it.
+
+**Step 6, T2, `B_claims`** (B2's procedure; `measure3.py`, `t2/`): three runs on each host, one host's runs at a time,
+the hosts in the order below, never two heavy runs on one host; the script's SHA-256 `387a7906…` throughout; every run
+exit 0, `5256 case runs`, `144 checks, 144 passed, 0 failed`.
+
+| Host | Runs (took) | `c` of the slowest run |
+| :--- | :--- | :--- |
+| the Linux machine (`run-on-host --need linux --no-wsl`, rsync) | 1,600.8, 1,603.3, 1,601.0 s | 1,603.3 / 5,256 = 0.305042 s |
+| the Windows laptop (`run-on-host --need windows`, scp+tar) | 5,302.8, 5,256.2, 5,267.0 s | 5,302.8 / 5,256 = 1.008904 s |
+| this macOS machine (`run-heavy`) | 2,285.1 s (run 1); runs 2 and 3 not made: the coordinator stopped the driver after run 1 | — |
+
+No `c_max` or `B_claims` is taken from these runs. The follow-up below changes the script, and T2 measures the committed
+script: all of this T2 is superseded by the follow-up's (its execution record).
+
+**Step 7, the consumer run (C74)** (`consumer3.py`, `consumer/`, `logs/consumer.txt`; a first run during step 4, at the
+same SHA, gave the same lines, `logs/consumer-early.txt`), read-only for gobble-cli's live checkout:
+
+* **6.1** a local clone of the checkout, detached at `1a9ae0f…` (its HEAD); `cat-file -e 938fd19^{commit}` exit 0; the
+  0089 pair `06c4ad99…` and `eae6ec80…`, as pass 2's.
+* **6.2 g10**, from the clone's root, `--symbols --built '' --deleted-at 5cc4f77` over both records: exit 0, no `FAIL`;
+  MADR `54 of 88 pass, 0 skipped, 34 other`, PLAN `18 of 21 pass, 3 skipped, 0 other`, as pass 2's.
+* **A relative `--repo self=`** (new): `--repo self=.` from the clone's root, and `--repo self=gobble-p3c` from its parent
+  with the records named relative to it: each exit 0, its output identical to the same run with the clone's absolute
+  path (`identical: True`).
+* **A missing `--repo self=`** (new): `--repo self=<scratch>/no-such-checkout`: exit 2, one stderr line,
+  `check_claims.py: --repo self=<…>/no-such-checkout: no such directory`, no `symbols:` line.
+* **6.3 the S7 plants**, `--built P0 --repo self=<the clone>`, in the clone and outside every tree (`rev-parse` exit
+  128 there): (a) exit 1 both times, `agent/agent.go runBatch (line 168)` and `(line 169)`: `no symbol runBatch in agent
+  in self's working tree`; (b) exit 1 both times, `subagent/budget.go CheckBudget (line 1479)` in the MADR copy and
+  `(line 315)` in the PLAN: `no symbol CheckBudget in subagent in self's working tree`. As pass 2's.
+* **6.4** the live checkout's `git status --porcelain` empty and no `.git/worktrees`, before and after the whole run; the
+  clone's and the live checkout's state the same around each run (`unchanged True` on each).
+
+**Step 8, the gates.**
+
+| Gate | Command | Host | Result |
+| :--- | :--- | :--- | :--- |
+| G-st | as step 5 | this Mac | exit 0, 144 of 144, under `python3` and `python3.12`; `--budget` not run (the follow-up's) |
+| G-cp (C48) | `run-heavy -- python3 gcp.py`: pass 2's `gcp-plants.json` (`        if rc == 0:` made `        if True:`, the anchor still unique) through `plant.py` on a scratch clone holding the phase's files | this Mac, scratch | exit 0, `CAUGHT go-doc-exit-unread [C48]: FAIL case C48: exit 1; want 1, the two lines, and 1 of 3 pass (got P 1); …`, `plants: 1 run, 1 caught, 0 not caught`, the clone's status unchanged (`gcp/gcp.txt`) |
+| Step 6 (consumer) | `consumer3.py` | this Mac, scratch | as step 7 above |
+| G-rows | `python3 tools/check_rows.py --madr docs/decisions/0004-MADR-house-the-plant-tool.md --phase P3c --output <plant.py's P2a pass 3 local output> --output logs/full1.txt` | this Mac | exit 0, `check_rows: 211 rows in the tables, 211 in the map, 149 case rows up to P3c checked, 0 failed` (`grows/grows.txt`); `scripts/plant.py` (`f7502a9d…`) and `tools/check_rows.py` unchanged |
+| G-rows' plant | the same on a scratch copy with C84 taken out of H1's P3c row | this Mac, scratch | exit 1, `FAIL C84: in a table, not in the phase map`, `211 rows in the tables, 210 in the map` |
+| C75's plant | the same on a scratch copy with H1's P2b row before P3c's | this Mac, scratch | exit 1, 16 `FAIL` lines (`no case` and `no self-plant` for P2b's eight case rows), `157 case rows up to P3c checked, 16 failed` |
+| G-rec | `python3 scripts/check_records.py --check-all` | this Mac | exit 0; its plant, a broken link appended to a scratch clone's `docs/README.md`: exit 1, `broken relative link: docs/README.md:38: no-such-file.md` |
+| G-lint | `npx --yes markdownlint-cli2@0.23.2` | this Mac | exit 0, `Linting: 5 files`, `Summary: 0 issues in 0 files`; its plant, a 213-character line in a scratch clone's `docs/architecture.md`: exit 1, `MD013/line-length … [Expected: 200; Actual: 213]` |
+| G-disc | `python3 scripts/check_disclosure.py --repo <scratch clone with the phase's files>` | this Mac, scratch | exit 0, `disclosure: 29 files scanned, 0 finding(s), 0 unreadable`; its plant, a home path appended to the clone's `scripts/check_claims.py`: exit 1, one finding, `macOS home path` |
+| G-red | `python3 ~/.global-git-hooks/github-disclosure.py redact`, no `--apply`, in that clone | this Mac, scratch | exit 0, `redact: would edit 0 file(s)`; its plant: `would edit 1 file(s)` |
+| Identifiers | `ident_scan.py`: the added lines of `git diff 313ca28` over the six files, searched for the local account name, this host's short name, the fleet's host aliases and home and temporary-directory prefixes, with a control word | this Mac | exit 0, no hit in 2,366 added lines, the control word in 61 (`logs/ident.txt`); its plant, the same scan of the G-disc plant clone: exit 1, 2 hits (`logs/ident-plant.txt`) |
+| G-rev | the coordinator's code review | — | not run by the builder |
+
+The first `gates.py` run was given a relative output directory, and G-disc and its plant exited 2 on a doubled path
+(`can't open file …/gates/gates-clone/gates/gates-clone/scripts/…`): a driver argument error, not a gate result. It was
+re-run with the absolute directory (`logs/gates.txt`, the lines above).
+
+**Docs rows:**
+
+* `docs/architecture.md:256-303` — fixed: the symbol mode's fences (an unclosed one fails; inline code in three
+  backticks opens no fence), go doc's verdict from every stderr line, a names row's timeout, the repository paths
+  resolved and checked, and the exits (1: a fence left open; 2: a `--repo` DIR that cannot be used, a record named
+  twice).
+* `docs/README.md:24-25` — fixed: the 0004 MADR row names rows C46 to C94 and P3c build pass 3; the PLAN row names pass 3.
+* `scripts/check_claims.py`'s docstring — fixed: the new exits, the resolved repository paths, go doc's stderr.
+* `AGENTS.md:119` — unchanged: its pre-add sentence states no count and no behaviour this pass moves.
+* docs: searched `README.md`, `AGENTS.md`, `docs/README.md`, `docs/architecture.md`.
+
+**Counts changed in the record this pass:** MADR AR13's new block (Amendment R rows 54 → 60; case rows 43 → 49; P3c's
+31 → 37; decided 47 → 53; H1 205 → 211; `check_claims.py` case rows 90 → 96; `R_final` `90 × 91` = 8,190 → `96 × 97` =
+9,312; P3c's matrix `31 × 32` → `37 × 38`; G-st after P3c 132 (133) → 144 (145), after P3d 156 (157) → 168 (169); a
+`--full` run after P3c 4,422 → 5,256 case runs); T2's row; H1's P3c row and note (211 rows, 96 case rows); AR17's
+counts; the Consequences' matrix; this PLAN's P3c Rows (31 → 37), G-st (144, 145), T2's `B_claims` formula (`96 × 97`),
+Size (37); P3d's step 0.1 (144), step 2 (144), G-st (168, 169), T2's formula (`96 × 97`); `docs/README.md`'s rows;
+`B_claims` not set in pass 3 (the follow-up's).
+
+**Not done in this pass:** G-rev (the coordinator's code review), staging and the commit are the coordinator's and the
+owner's. The three follow-ups outside the record are not built. P3d is not started.
+
+**Pass count:** P3c pass 3, the third and last build pass, under the owner's ruling. Built; its code review (G-rev)
+found no blocker and led to the follow-up below. The docs gates above ran before this record was appended; the
+follow-up's gates run over the final files.
+
+### P3c pass 3 follow-up entry (2026-12-18)
+
+* **The ruling.** The coordinator's code review of pass 3 (G-rev) found no blocker. Its Important finding 1: C93's case
+  only pre-marks the tree, so a guard keyed on the reason text passes it while a real go doc timeout becomes a pass. Its
+  Minor finding 3: C94 compares `os.path.normcase(os.path.realpath(…))`, which folds no case on macOS, so `--symbols
+  rec.md REC.md` on a case-insensitive file system exits 1, not 2. The owner ruled, 2026-12-18, the label exact: **"Fix
+  now; full re-runs (Recommended)"**, whose text was: "A short follow-up adds a C93 case where go doc really times out,
+  and makes C94 compare file identity rather than spelling. Each new case must catch a planted break. Then the full
+  planted-break run, three self-test runs on each machine, and the gobble 0089 records run again. … P3c then commits
+  with every row tested." This is a follow-up inside pass 3 under that ruling, not a fourth build pass.
+* **What it builds** (MADR C93's and C94's Test notes, AR17's follow-up paragraph): C93's third leg, go doc itself
+  timing out through a stand-in seam on an unmarked tree; C94's comparison by file identity (`os.stat`'s `st_dev` and
+  `st_ino`) and its third run, made where the file system folds case. Each leg is written first and seen red before its
+  fix: C94's against pass 3's code on this macOS machine; C93's, whose code is already right, against the review's
+  mutant (the guard keyed on the reason text) and against C93's own plant, on copies. Then the fix (C94 only), then one
+  `--self-test`.
+* **What it runs again:** the full matrix, every plant caught by its own case alone; G-st under `python3` and
+  `python3.12`; T2, three runs on each host, one host at a time, with `c_max` and `B_claims` by this phase's formula; the
+  budget plant and G-st with `--budget B_claims`; the consumer run (step 6); every gate with its plant. Pass 3's T2 is
+  superseded in full: T2 measures the committed script.
+* **Counts:** unchanged. Both legs belong to existing cases, so the cases (72), the self-plants (72), G-st `144 checks`
+  (145 with `--budget`) and a `--full` run's 5,256 case runs stand; AR13's pass-3 block stands.
+* **Follow-ups outside the record, not built:**
+  * A git timeout while `--repo self=DIR` is checked (`repo_problem`, `scripts/check_claims.py`) prints
+    `check_claims.py: --repo self=DIR: <git's timeout>, finding the record's top-level`, which names
+    the record's top level, not DIR. It fails closed (the review's Minor finding 4).
+  * `pairs()` keeps only the last of a repeated name, so `--repo self=<missing> --repo self=<good>` drops the first value
+    unchecked and runs. Pre-existing (the review's Minor finding 5).
+  * C91 pins two of its three forms. Its `no such package` form under go's warning is unpinned: an input that reaches it
+    passes by C80's fall-back, so C80's plant would fail C91 too, and a plant fails its own case alone (A10; the review's
+    Minor finding 2).
+  * C94 takes `st_ino` as the file system reports it. A file system that reports 0 for every file would make two
+    different records one, and the run would exit 2 naming the second. It fails closed (found in this follow-up).
+  * Pass 3's three stand: `ABS_PATH_RE` turns a bare `/` in a go message into `<abs>`; `SYMBOL_RE` reads `util.go` as
+    `TYPE.NAME`; an unparsed failure in a module whose dependency the cache lacks prints go's first warning line rather
+    than go doc's `doc:` line.
+
+### P3c pass 3 follow-up execution record (2026-12-18)
+
+**Approval.** The owner's ruling of 2026-12-18 on the code review of P3c pass 3, relayed by the coordinator, the label
+exact: **"Fix now; full re-runs (Recommended)"** (the follow-up entry above; MADR AR17's follow-up paragraph). A fresh
+builder, at go-shared `313ca28` with pass 3's uncommitted work kept. Every output named below is under
+`<scratch>/gs-p3c3f/`, this session's scratch directory, logs in `logs/`, each with its exit code captured before
+anything read it. The throwaway drivers there (`assemble3.py`, `fill3f.py`, `fillgates.py`, `measure3f.py`,
+`plants_table3f.py`, `waitfile.py`, the `spec-*.json` files) and the earlier ones reused (`mutrun.py`, `consumer3.py`, `grows3.py`, `ident_scan.py` from pass 3;
+`devrun.py`, `gates.py`, `gcp.py`, `consumer.py`, `plants_table.py` from pass 2) are not committed.
+
+**Step 1, the re-ground.** `git status --porcelain` named exactly `scripts/check_claims.py`, `AGENTS.md`,
+`docs/README.md`, `docs/architecture.md` and this pair, on `main` at HEAD `313ca28`; `scripts/check_claims.py`'s SHA-256
+began `387a7906`; `run-heavy --status` showed no run on this Mac. Pass 3's T2 driver on this Mac had been stopped by the
+coordinator after its first run. No stop.
+
+**Step 2, the records, before any code.**
+
+* The MADR: Amendment R's status gains a dated follow-up note; AR4's exits a note (C94's "the same file" is the same file
+  by identity); C93's Test cell a dated note (its third leg), the ruling quoted; C94's Outcome its "compared once
+  resolved" struck for "compared by identity", and its Test cell a dated note (the identity rule, its third run), the
+  ruling quoted; AR17's C93 bullet a note, and a follow-up paragraph quoting the ruling, with the counts unchanged.
+* This PLAN: pass 3's execution record appended from its builder's draft, its placeholders filled (its T2 marked
+  superseded; its `--budget` and `B_claims` the follow-up's), with C90's amendment from 18 clones to 8 in its step 2; the
+  follow-up entry; this record.
+* `G-rec` (`logs/s2-grec.txt`): exit 0.
+
+**Step 3, the two legs; each written first and seen red, then its fix, then one self-test** (`run-heavy --
+python3 scripts/check_claims.py --self-test`, this Mac).
+
+| Leg | Red first | The fix | Self-test after it |
+| :--- | :--- | :--- | :--- |
+| C93, go doc itself times out | the code is right, so the leg was run against copies (`mutrun.py`, `logs/red-c93.txt`): the review's mutant (the guard `not (why or "").startswith("not run")`) fails C93, `got [('fail', … not run: go doc timed out after 2 s earlier in this tree'), ('pass', None), ('pass', None)]`, while C64, C59 and C50 hold; C93's own plant (the guard removed) fails C93, `[('pass', None), ('pass', None), ('pass', None)]`; under C59's plant (the limit not passed) and C77's (store always) C93 holds; on the current code C93, C59 and C64 hold. Pass 3's case on the same mutant holds (`logs/red-c93-oldcase.txt`): the new leg is what catches it | none: the case swaps the seam (`tool_call`) for a stand-in that answers `doc` with `timed out after 2 s` on an unmarked tree, and puts it back | `logs/st-c93.txt`: exit 0, `144 checks, 144 passed`, 148.8 s |
+| C94, the upper-case name | `devrun.py C94` on the script with the new run and pass 3's comparison (`logs/red-c94.txt`): exit 1, `FAIL …/records/C94.MD: line 11: names row: Helper in p is also on line 11 of …/records/c94.md`, where 2 and one stderr line are wanted. This Mac's file system folds case, so the run was made | `run_symbols` compares each record's `os.stat` (`st_dev`, `st_ino`), not `os.path.normcase(os.path.realpath(…))`; C94's plant anchor unchanged. Then C94, C82 and C2 hold (`logs/dev-c94.txt`) | `logs/st-c94.txt`: exit 0, `144 checks, 144 passed`, 149.1 s; `ok case C94` with no note: the upper-case run made |
+
+`docs/architecture.md`'s exits gained "(the same file by identity, however it is spelled)". Every run below is at
+SHA-256 `cf33b307…`, the script's final bytes.
+
+**Step 4, the full matrix** (`logs/full1.txt`, `run-heavy --timeout 14400 -- python3 scripts/check_claims.py --self-test
+--full`): exit 0, `took 2301.4 s`, `5256 case runs`, `144 checks, 144 passed, 0 failed`; 72 `ok case` lines, and every
+one of the 72 `ok self-plant` lines ends `71 other case(s) hold`. The rows this follow-up touches, and the two plants
+its C93 leg was laid out against:
+
+| Row | Its case's report under its own plant (`full1.txt`) | Other cases holding |
+| :--- | :--- | :--- |
+| C59 | exit 1; want 1, F timed out, G not run, the region's F checked; FAIL lines ["FAIL <gofix>/c59.md: p/gone.go F (line 3): no symbol F in p in self's working tree"] | 71 |
+| C77 | the stand-in ran 1 times (want 2); the real go's entries [60.0, 120.0] (want [60.0, 120.0]); the third call served from the cache: True (want True); FAIL lines [] | 71 |
+| C93 | the own check, go marked hung, not, and go doc timing out: [('pass', None), ('pass', None), ('pass', None)], the last tree marked 'go doc timed out after 2 s'; want [('fail', 'names row: helperOnlyInTest is built in P1, which is built, but not run: go doc timed out after 2 s earlier in this tree'), ('pass', None), ('fail', 'n… | 71 |
+| C94 | <gofix>/c94.md after <gofix>/c94.md: exit 1; want 2, only 'check_claims.py: <gofix>/c94.md: named twice (the same file as <gofix>/c94.md)', nothing checked; FAIL lines ['FAIL <gofix>/c94.md: line 11: names row: Helper in p is also on line 11 of <gofix>/c94.md', 'FAIL <gofix>/c94.md: line 11: names row: Helper in p is also on … | 71 |
+
+**Step 5, G-st** (this Mac): `python3` 3.14.10, exit 0, `took 144.5 s`, `258 case runs`, `144 checks, 144 passed, 0
+failed` (`logs/gst-python3.txt`); `python3.12` 3.12.15, exit 0, `took 145.2 s`, the same counts (`logs/gst-312.txt`).
+T2's plant, `--self-test --budget 0.01` (`logs/t2-plant.txt`, after step 6): exit 1, `FAIL self-test: took 149.4 s,
+budget 0.01 s`, `145 checks, 144 passed, 1 failed`; G-st with `--budget 18461` (`logs/gst-budget.txt`): exit 0, `took
+150.8 s`, `145 checks, 145 passed, 0 failed`.
+
+**Step 6, T2, `B_claims`** (B2's procedure; `measure3f.py`, `t2/`): three runs on each host, one host's runs at a time,
+in the order below, never two heavy runs on one host. Before each run the driver checked the script's SHA-256
+(`cf33b307…`); before each remote host's runs, `git hash-object scripts/check_claims.py` there gave the local blob
+(`af577054…`; `logs/hash-linux.txt`, `logs/hash-windows.txt`). Every run exit 0, `5256 case runs`, `144 checks, 144
+passed, 0 failed`.
+
+| Host | Runs (took) | `c` of the slowest run |
+| :--- | :--- | :--- |
+| this macOS machine (`run-heavy`) | 2,307.8, 2,328.1, 2,375.0 s | 2,375.0 / 5,256 = 0.451865 s |
+| the Linux machine (`run-on-host --need linux --no-wsl`, rsync, landed on the Linux machine) | 1,590.3, 1,591.3, 1,592.9 s | 1,592.9 / 5,256 = 0.303063 s |
+| the Windows laptop (`run-on-host --need windows`, scp+tar, landed on the Windows laptop) | 5,205.1, 5,206.4, 5,209.8 s | 5,209.8 / 5,256 = 0.991210 s |
+
+`c_max` is the Windows laptop's, 5,209.8 s / 5,256 = 0.991210 s. **`B_claims = 2 × c_max × 96 × 97 = 2 × 0.991210 ×
+9,312 = 18,460.3 s`, taken as 18,461 s**, T2's P3c budget (pass 2's was 15,070 s; P4's CI step limit would be
+`ceil(18,461 / 60) = 308` minutes). No `"ran":false` line and no fall-back to another host in any run. Every run on every
+host was green, so the 72 cases and plants hold on all three systems, C93's stand-in seam and C94's identity rule
+included.
+
+C94's upper-case run was made on this Mac and the Windows laptop (`ok case C94`), and not on the Linux machine (`ok case
+C94: the upper-case run not made: this file system does not fold case`).
+
+**Step 7, the consumer run (C74)** (`consumer3.py`, `consumer/`, `logs/consumer.txt`), read-only for gobble-cli's live
+checkout:
+
+* **6.1** a local clone of the checkout, detached at `1a9ae0f…` (its HEAD); `cat-file -e 938fd19^{commit}` exit 0; the
+  0089 pair `06c4ad99…` and `eae6ec80…`.
+* **6.2 g10**, from the clone's root, `--symbols --built '' --deleted-at 5cc4f77` over both records: exit 0, no `FAIL`,
+  first line `check_claims.py: go-shared 313ca28-dirty`; MADR `54 of 88 pass, 0 skipped, 34 other`, PLAN `18 of 21 pass,
+  3 skipped, 0 other`, as pass 3's.
+* **A relative `--repo self=`**: `--repo self=.` from the clone's root, and `--repo self=gobble-p3c` from its parent with
+  the records named relative to it: each exit 0, its output identical to the same run with the clone's absolute path
+  (`identical True`).
+* **A missing `--repo self=`**: exit 2, one stderr line, `check_claims.py: --repo self=<…>/no-such-checkout: no such
+  directory`, no `symbols:` line.
+* **6.3 the S7 plants**, `--built P0 --repo self=<the clone>`, in the clone and outside every tree (`rev-parse` exit
+  128 there): (a) exit 1 both times, `agent/agent.go runBatch (line 168)` and `(line 169)`: `no symbol runBatch in agent
+  in self's working tree`; (b) exit 1 both times, `subagent/budget.go CheckBudget (line 1479)` in the MADR copy and
+  `(line 315)` in the PLAN: `no symbol CheckBudget in subagent in self's working tree`. As pass 3's.
+* **6.4** the live checkout's `git status --porcelain` empty and no `.git/worktrees`, before and after the whole run;
+  the clone's and the live checkout's state the same around each run (`unchanged True` on each).
+
+**Step 8, the gates** (over the final files, after this record and the README row were written).
+
+| Gate | Command | Host | Result |
+| :--- | :--- | :--- | :--- |
+| G-st | as step 5 | this Mac | exit 0, 144 of 144, under `python3` and `python3.12`; with `--budget 18461`, exit 0, 145 of 145 |
+| G-cp (C48) | `run-heavy -- python3 gcp.py`: pass 2's `gcp-plants.json` (`        if rc == 0:` made `        if True:`, the anchor still unique) through `plant.py` on a scratch clone holding the phase's files | this Mac, scratch | exit 0, `CAUGHT go-doc-exit-unread [C48]: FAIL case C48: exit 1; want 1, the two lines, and 1 of 3 pass (got P 1); …`, `plants: 1 run, 1 caught, 0 not caught`, the clone's status unchanged (`gcp/gcp.txt`) |
+| Step 6 (consumer) | `consumer3.py` | this Mac, scratch | as step 7 above |
+| G-rows | `python3 tools/check_rows.py --madr docs/decisions/0004-MADR-house-the-plant-tool.md --phase P3c --output <plant.py's P2a pass 3 local output> --output logs/full1.txt` | this Mac | exit 0, `check_rows: 211 rows in the tables, 211 in the map, 149 case rows up to P3c checked, 0 failed` (`grows/grows.txt`); `scripts/plant.py` (`f7502a9d…`) and `tools/check_rows.py` (`923bd393…`) unchanged |
+| G-rows' plant | the same on a scratch copy with C84 taken out of H1's P3c row | this Mac, scratch | exit 1, `FAIL C84: in a table, not in the phase map`, `211 rows in the tables, 210 in the map` |
+| C75's plant | the same on a scratch copy with H1's P2b row before P3c's | this Mac, scratch | exit 1, 16 `FAIL` lines (`no case` and `no self-plant` for P2b's eight case rows), `157 case rows up to P3c checked, 16 failed` |
+| G-rec | `python3 scripts/check_records.py --check-all` | this Mac | exit 0; its plant, a broken link appended to a scratch clone's `docs/README.md`: exit 1, `broken relative link: docs/README.md:38: no-such-file.md` |
+| G-lint | `npx --yes markdownlint-cli2@0.23.2` | this Mac | exit 0, `Linting: 5 files`, `Summary: 0 issues in 0 files`; its plant, a 213-character line in a scratch clone's `docs/architecture.md`: exit 1, `MD013/line-length … [Expected: 200; Actual: 213]` |
+| G-disc | `python3 scripts/check_disclosure.py --repo <scratch clone with the phase's files>` | this Mac, scratch | exit 0, `disclosure: 29 files scanned, 0 finding(s), 0 unreadable`; its plant, a home path appended to the clone's `scripts/check_claims.py`: exit 1, one finding, `macOS home path` |
+| G-red | `python3 ~/.global-git-hooks/github-disclosure.py redact`, no `--apply`, in that clone | this Mac, scratch | exit 0, `redact: would edit 0 file(s)`; its plant: `would edit 1 file(s)` |
+| Identifiers | `ident_scan.py`: the added lines of `git diff 313ca28` over the six files, searched for the local account name, this host's short name, the fleet's host aliases and home and temporary-directory prefixes, with a control word | this Mac | exit 0, no hit in 2,733 added lines, the control word in 84 (`logs/ident.txt`); its plant, the same scan of the G-disc plant clone: exit 1, 2 hits (`logs/ident-plant.txt`) |
+| G-rev | the coordinator's code review | — | not run by the builder |
+
+**Docs rows:**
+
+* `docs/architecture.md:298-299` — fixed: a record named twice is the same file by identity, however it is spelled.
+* `docs/README.md:25` — fixed: the 0004 PLAN row names the follow-up and `B_claims`.
+* `scripts/check_claims.py`'s docstring — unchanged: it names "a record named twice" and no comparison rule.
+* `AGENTS.md:119` — unchanged: its pre-add sentence states no count and no behaviour this follow-up moves.
+* docs: searched `README.md`, `AGENTS.md`, `docs/README.md`, `docs/architecture.md`.
+
+**Counts:** unchanged by the follow-up: 72 cases and 72 self-plants, G-st `144 checks` (145 with `--budget`), a `--full`
+run's 5,256 case runs, AR13's pass-3 block, H1's 211 rows. Set: `B_claims`, T2's P3c budget, 18,461 s (pass 2's: 15,070 s).
+
+**Not done:** G-rev (the coordinator's code review of the follow-up), staging and the commit are the coordinator's and
+the owner's. The follow-ups in the entry above are not built. P3d is not started.
+
+**Pass count:** P3c pass 3 and its follow-up under the owner's ruling "Fix now; full re-runs (Recommended)". Every P3c
+row has its case and its own self-plant, each plant caught by its own case alone. Built; awaiting the coordinator's
+review, staging, and the owner's commit.

@@ -116,7 +116,7 @@ docs/reports/NNNN-GATES-short-slug.md
 - Before every commit that touches `scripts/check_libs.py`, run `python3 scripts/check_libs.py --self-test` (offline; 0002-MADR D8).
 - Before every commit that touches `scripts/check_disclosure.py`, run `python3 scripts/check_disclosure.py --self-test` (offline; 0003-MADR D4).
 - Before every commit that touches `scripts/plant.py`, run `python3 scripts/plant.py --self-test` (needs `go` and `git`; offline; 0004-MADR D10).
-- Before every commit that touches `scripts/check_claims.py`, run `python3 scripts/check_claims.py --self-test` (needs `git`; offline; 0004-MADR A9).
+- Before every commit that touches `scripts/check_claims.py`, run `python3 scripts/check_claims.py --self-test` (needs `git` and `go`; offline; 0004-MADR A9 and Amendment R).
 - A file that fails is not committed.
 
 ## Identifiers

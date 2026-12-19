@@ -249,9 +249,55 @@ The first output line is `check_claims.py: go-shared <rev>`, or `unversioned`. E
 <record>: <id> (line N): <why>` and the check goes on; each record ends with `claims: <record>: P of T pass`. Exit
 0 is every row passing; 1 is a failing or malformed row, or a record with no evidence rows; 2 is a record that is
 not a file, cannot be read or is not UTF-8, a record holding both formats without `--format`, bad usage, or Python
-older than 3.12. `--self-test` needs `git` and runs offline, one case per row with a plant of the script for each,
-as `plant.py`'s does; without `git` on `PATH` it exits 2. The modes `--changed`, `--json`, `--fixes` and `--plants`
-arrive in the 0004 PLAN's phase P3b.
+older than 3.12. `--self-test` needs `git` and `go` and runs offline, one case per row with a plant of the script for
+each, as `plant.py`'s does; without `git` or `go` on `PATH` it exits 2. The modes `--changed`, `--json`, `--fixes` and
+`--plants` arrive in the 0004 PLAN's phase P3b.
+
+#### The symbol mode, `--symbols`
+
+`--symbols` checks the Go symbols a record cites, not lines: a code span holding a relative `.go` path, then a code
+span holding a symbol (`F`, `T.m`), with only white space between them, in prose, a table cell or a list item, and
+across a soft line break. Fenced blocks are skipped; a fence still open at the record's end fails, and a line of
+inline code in three backticks opens no fence, as CommonMark reads it. gobble-cli's 0089 runs it as its gate g10
+(MADR 0004, AR13):
+
+```bash
+python3 ../go-shared/scripts/check_claims.py --symbols --built <the built phases> --deleted-at 5cc4f77 \
+  docs/decisions/0089-MADR-<slug>.md docs/decisions/0089-PLAN-<slug>.md
+```
+
+Each cite runs `go doc -u -c ./<dir> <Symbol>` from the nearest `go.mod` at or above its directory, with `GOWORK=off`,
+`GOTOOLCHAIN=local`, `GOPROXY=off` and `GOFLAGS=-mod=readonly` replacing the caller's values, so nothing is fetched or
+written; every go call is limited to 120 s, and after one times out go is not run again in that tree. go doc's
+verdict is read from every line of its standard error, since go can print a module-lookup warning first. When the cited
+file exists, the symbol must also be declared in it, found by a search in gofmt's layout; a symbol in a file the
+host's build leaves out (another system's, a build tag's) is found by that search. A cite of a `_test.go` file is
+checked by the search alone. A missing directory under an existing top-level one fails; a directory holding no Go
+file, such as another repository's path, is `OTHER`, counted and not failing. go's messages are made
+repository-relative before they are printed. A module whose `go` line needs a newer go than the host's is exit 2
+before any cite is checked.
+
+Markers, each alone on its line: `<!-- symbols: at <rev> -->` opens a history region whose cites are read at that
+revision, in a temporary `git clone --shared` checkout, never a worktree; `<!-- symbols: at <rev> in <name> -->`
+opens one of another repository, found as above, its revision replaced by `--rev <name>=REV`;
+`<!-- symbols: end -->` closes it, and so does the next `at`. `<!-- symbols: names -->` marks the names table,
+`| Symbol | Package | Built in | Deleted in |`: a name built in a phase not in `--built` is `SKIP`, one built and
+deleted by the record is `SKIP` once its deleting phase is built, and one only deleted is read at `--deleted-at REV`.
+A row built in a built phase is checked itself, cited or not. A row's phases must be phase headings of the records
+named, and its Package a directory holding Go files. An unclosed region, a stray `end`, and a malformed or look-alike
+marker (`<!--symbols: end-->`, `<!-- Symbols: …`) each fail. A names row whose go doc timed out fails, whatever its
+`_test.go` files declare. `--rev self=REV` reads every working-tree cite at REV; `--repo self=DIR` names `self` for
+records outside any work tree. Every `--repo` and `--search` path is resolved once, against the directory the tool was
+started in; a `--repo` DIR must be a directory, and `self`'s the top level of a git work tree.
+
+Each failing cite prints `FAIL <record>: <path> <Symbol> (line N): <why>`, each skipped one `SKIP …`, each other
+repository's `OTHER …`; each record ends with `symbols: <record>: P of T pass, S skipped, O other`. Exit 0 is no
+`FAIL`; 1 is any `FAIL`, a `--built` phase that is no phase heading, a code fence left open, or a record with no
+symbol cite; 2 is a refused flag (`--format`, `--heading`, `--fetched`, `--placeholder`), a `--built` item that is not
+a phase, a `--repo` DIR that cannot be used, a missing `--deleted-at` that a cite needs, a record in no work tree or
+records in two without `--repo self=DIR`, a record named twice (the same file by identity, however it is spelled), a
+record that is not a file or not UTF-8, `go` not on `PATH`, or a module that needs a newer go. The Files mode, `--files`,
+arrives in the 0004 PLAN's phase P3d.
 
 ## What is not here
 

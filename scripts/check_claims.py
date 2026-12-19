@@ -12,7 +12,21 @@ Usage:
   python3 <go-shared>/scripts/check_claims.py RECORD... [--format marker|index] [--repo NAME=DIR]...
                    [--rev NAME=REV]... [--search DIR]... [--fetched DIR] [--placeholder NAME=VALUE]...
                    [--heading TEXT]
+  python3 <go-shared>/scripts/check_claims.py --symbols RECORD... [--built P0,P1,...] [--deleted-at REV]
+                   [--repo NAME=DIR]... [--rev NAME=REV]... [--search DIR]...
   python3 <go-shared>/scripts/check_claims.py --self-test [--full] [--budget SECONDS]
+
+The symbol mode, --symbols (0004-MADR Amendment R, AR4 to AR7; the PLAN's P3c), checks each cite of a Go symbol,
+`path.go` `Symbol`, with `go doc -u -c` from the nearest go.mod, and that the symbol is declared in the cited file;
+history regions (<!-- symbols: at REV [in NAME] --> ... <!-- symbols: end -->) are read at their revision in a
+temporary --shared clone, and the names table (<!-- symbols: names -->) skips names not built yet. It prints
+`FAIL <record>: <path> <Symbol> (line N): <why>`, `SKIP …` and `OTHER …` lines and `symbols: <record>: P of T pass,
+S skipped, O other`; it exits 0 with no FAIL, 1 with one (a code fence still open at a record's end is one), and 2 on
+bad usage, a record it cannot read, a record named twice, a --repo NAME=DIR whose DIR is missing or not a directory (or,
+for self, not the top level of a git work tree), a record in no work tree without --repo self=DIR, a missing
+--deleted-at, go not on PATH, or a module needing a newer go. Repository paths are resolved against the directory the
+tool was started in. Every go call runs with GOWORK=off, GOTOOLCHAIN=local, GOPROXY=off and GOFLAGS=-mod=readonly,
+limited to 120 s; go doc's verdict is read from every line of its standard error.
 
 Two formats, detected per record by their tables, not their headings (0004-MADR B5):
 
@@ -54,7 +68,7 @@ Exit status: 0 when every row of every record passes; 1 when a row fails or is m
 no evidence rows; 2 on bad usage (a --placeholder NAME not of the form <name> included, C45), a record that is not
 a file, cannot be read or is not UTF-8, a record holding
 both formats without --format, or a Python older than 3.12. --self-test exits 0 when every check holds, 1 when one
-does not, and 2 without git on PATH; it runs each self-plant against its own case and its declared neighbours,
+does not, and 2 without git or go on PATH; it runs each self-plant against its own case and its declared neighbours,
 and --full runs it against every case.
 """
 
@@ -782,14 +796,1028 @@ def check_record(shown: str, opts: Options, git: Git) -> int:
     print(f"claims: {shown}: {total - failed if total else 0} of {total} pass", flush=True)
     return 1 if failed else 0
 
+# --- the symbol mode (0004-MADR Amendment R, AR4 to AR7; the PLAN's P3c) ------------------------------------------
+
+GO = ["go"]  # how go is started; case C59 puts a stand-in that hangs in its place
+GO_TIMEOUT = 120.0  # seconds for each go call (0004-MADR AR7); case C59 lowers it
+TOOL_CACHE: dict[tuple, tuple[int | None, bytes, bytes, str | None]] | None = None  # set only by --self-test (AR10)
+TOOL_REAL: tuple[str, ...] | None = None  # set only by --self-test: GO as it was when the self-test started (C77)
+CHECKOUT_DIR: Path | None = None  # where temporary checkouts are made; case C60 sets it to see them removed
+PHASE_RE = re.compile(r"P\d+[a-z]?")
+IDENT = r"[^\W\d]\w*"
+SYMBOL_RE = re.compile(rf"{IDENT}(?:\.{IDENT})?")
+CITE_PATH_RE = re.compile(r"[A-Za-z0-9_./-]+\.go")
+NAME_BOUNDARY = r"(?=[ \t,=(\[]|$)"  # what may follow NAME on a block, field or name-list line: one constant (C78)
+NAMES_HEADER = ["Symbol", "Package", "Built in", "Deleted in"]
+AT_MARKER_RE = re.compile(r"<!-- symbols: at (?P<rev>\S+)(?: in (?P<name>\S+))? -->")
+LOOKALIKE_RE = re.compile(r"<!--\s*symbols", re.IGNORECASE)
+FENCE_RE = re.compile(r" {0,3}(?P<run>`{3,}|~{3,})")
+LIST_ITEM_RE = re.compile(r"\s*(?:[*+-]|\d+\.)\s")
+POSITION_RE = re.compile(r"(?P<file>[^\s:][^:]*?):(?P<line>\d+):(?P<col>\d+): (?P<msg>.*)")
+GO_VERSION_RE = re.compile(r"(?:go)?1\.(?P<minor>\d+)(?:(?P<pre>beta|rc)(?P<n>\d+)|\.(?P<patch>\d+))?")
+PATH_TAIL_RE = re.compile(r"(?:[^\s'\":]|:(?!\d))*")
+ABS_PATH_RE = re.compile(r"(?<![\w.~:<-])/(?=[^\s/])[^\s'\":]*|\b[A-Za-z]:[\\/][^\s'\":]*|\\\\[^\s'\":]+")
+METHOD_HEAD = r"^func \((?:" + IDENT + r" )?\*?(?P<recv>" + IDENT + r")(?:\[[^\]]*\])?\) "
+BLOCK_OPEN_RE = re.compile(r"(?:type|var|const) \(")
+
+
+class CannotRun(Exception):
+    """go could not be started: the run stops with exit 2 (0004-MADR AR4)."""
+
+
+class NeedDeletedAt(Exception):
+    """A cite needs --deleted-at, and it was not given: exit 2 (0004-MADR AR6)."""
+
+
+def tool_env(goos: str | None = None) -> dict[str, str]:
+    """The environment of every go call: the caller's, with the four pinned values each replaced on its own (0004-MADR
+    AR7, C84)."""
+    env = dict(os.environ)
+    env["GOWORK"] = "off"
+    env["GOTOOLCHAIN"] = "local"
+    env["GOPROXY"] = "off"
+    env["GOFLAGS"] = "-mod=readonly"
+    if goos:
+        env["GOOS"] = goos
+    return env
+
+
+def tool_call(argv: list[str], cwd: Path | None, timeout: float | None,
+              goos: str | None = None) -> tuple[int | None, bytes, bytes, str | None]:
+    """The seam every go call goes through, bounded (0004-MADR AR10). Under --self-test its results are cached by
+    (argument list, working directory, GOOS, limit); a call that timed out, or one whose tool is not the real one the
+    self-test started with, is never stored (C77)."""
+    key = (tuple(argv), str(cwd), goos or "", timeout)
+    if TOOL_CACHE is not None and key in TOOL_CACHE:
+        return TOOL_CACHE[key]
+    try:
+        result = run_bounded(argv, cwd, timeout, tool_env(goos))
+    except OSError as exc:
+        raise CannotRun(f"cannot run {Path(argv[0]).name}: {exc.strerror or exc}") from exc
+    real = TOOL_REAL is not None and tuple(argv[:len(TOOL_REAL)]) == TOOL_REAL
+    if TOOL_CACHE is not None and result[3] is None and real:
+        TOOL_CACHE[key] = result
+    return result
+
+
+def go_version_key(text: str | None) -> tuple[int, int, int, int] | None:
+    """A go version in Go's order, 1.N before 1.NrcK before 1.N.0 before 1.N.1; None when it cannot be read (0004-MADR
+    AR7, C83)."""
+    m = GO_VERSION_RE.fullmatch(text or "")
+    if not m:
+        return None
+    if m.group("pre"):
+        return 1, int(m.group("minor")), 1 if m.group("pre") == "beta" else 2, int(m.group("n"))
+    if m.group("patch") is not None:
+        return 1, int(m.group("minor")), 3, int(m.group("patch"))
+    return 1, int(m.group("minor")), 0, 0
+
+
+def single_spans(text: str) -> list[tuple[int, int, str]]:
+    """(start, end, text) of each single-backtick code span: a run of one backtick, closed by the next run of exactly one
+    (0004-MADR AR5). A longer run opens a span that is never part of a cite; a run with no closer is literal."""
+    out: list[tuple[int, int, str]] = []
+    i, size = 0, len(text)
+    while i < size:
+        if text[i] != "`":
+            i += 1
+            continue
+        j = i
+        while j < size and text[j] == "`":
+            j += 1
+        run, k, close = j - i, j, -1
+        while k < size:
+            if text[k] != "`":
+                k += 1
+                continue
+            m = k
+            while m < size and text[m] == "`":
+                m += 1
+            if m - k == run:
+                close = k
+                break
+            k = m
+        if close < 0:
+            i = j
+            continue
+        if run == 1:
+            out.append((i, close + 1, text[j:close]))
+        i = close + run
+    return out
+
+
+def cite_path(text: str) -> bool:
+    """Whether a span begins a cite: a relative, /-separated path of ASCII letters, digits, _, -, . and /, ending in .go,
+    with no .. component (0004-MADR AR5, C26's rule, O14)."""
+    return bool(CITE_PATH_RE.fullmatch(text)) and not text.startswith("/") and ".." not in text.split("/")
+
+
+@dataclass
+class Region:
+    rev: str
+    name: str  # "self", or the repository an `in <name>` marker names
+    line: int
+
+
+@dataclass
+class Cite:
+    path: str
+    symbol: str
+    line: int
+    region: Region | None
+
+
+@dataclass
+class NamesRow:
+    line: int
+    symbols: list[str]
+    package: str
+    built: str | None
+    deleted: str | None
+
+
+@dataclass
+class Reading:
+    """What one record holds for the symbol mode: its cites, its marker and table faults, its names rows, its headings."""
+    cites: list[Cite] = field(default_factory=list)
+    faults: list[tuple[int, str]] = field(default_factory=list)
+    rows: list[NamesRow] = field(default_factory=list)
+    headings: list[str] = field(default_factory=list)
+
+
+def unit_cites(unit: list[tuple[int, str]], region: Region | None, reading: Reading, seen: set) -> None:
+    """The cites of one unit, its lines joined with one space, each character keeping its line (0004-MADR AR5)."""
+    text, line_of = "", []
+    for k, (n, line) in enumerate(unit):
+        if k:
+            text += " "
+            line_of.append(n)
+        text += line
+        line_of.extend([n] * len(line))
+    spans = single_spans(text)
+    k = 0
+    while k + 1 < len(spans):
+        _, end, path = spans[k]
+        start, _, symbol = spans[k + 1]
+        if cite_path(path) and not text[end:start].strip() and SYMBOL_RE.fullmatch(symbol):
+            line = line_of[spans[k][0]]
+            if (path, symbol, line) not in seen:
+                seen.add((path, symbol, line))
+                reading.cites.append(Cite(path, symbol, line, region))
+            k += 2
+        else:
+            k += 1
+
+
+def symbol_cell(cell: str) -> tuple[list[str] | None, str | None]:
+    """A names row's Symbol cell: code spans, each pair separated by a comma and one space; the first other text ends
+    the list (0004-MADR AR6)."""
+    spans = single_spans(cell)
+    if not spans or spans[0][0] != 0:
+        return None, "the Symbol cell does not begin with a code span"
+    names = [spans[0][2]]
+    for prev, nxt in zip(spans, spans[1:]):
+        if cell[prev[1]:nxt[0]] != ", ":
+            break
+        names.append(nxt[2])
+    bad = [name for name in names if not SYMBOL_RE.fullmatch(name)]
+    if bad:
+        return None, f"`{bad[0]}` is not a Go identifier or TYPE.NAME"
+    return names, None
+
+
+def names_row(row: list[str], line: int) -> tuple[NamesRow | None, str | None]:
+    """One names row, or why it is malformed (0004-MADR AR6)."""
+    if len(row) != 4:
+        return None, f"{len(row)} cells, want 4"
+    symbols, why = symbol_cell(row[0])
+    if symbols is None:
+        return None, why
+    spans = single_spans(row[1])
+    if len(spans) != 1 or (spans[0][0], spans[0][1]) != (0, len(row[1])):
+        return None, f"the Package cell {row[1]!r} is not one code span"
+    package = spans[0][2]
+    if package.startswith("/") or "\\" in package or ".." in package.split("/"):
+        return None, f"Package {package} is not a relative directory"
+    phases: list[str | None] = []
+    for label, cell in (("Built in", row[2]), ("Deleted in", row[3])):
+        if cell == "—":
+            phases.append(None)
+        elif PHASE_RE.fullmatch(cell):
+            phases.append(cell)
+        else:
+            return None, f"{label} {cell!r} is not a phase or —"
+    if phases == [None, None]:
+        return None, "Built in and Deleted in are both —"
+    return NamesRow(line, symbols, package, phases[0], phases[1]), None
+
+
+def read_names(lines: list[str], marker: int, reading: Reading) -> None:
+    """The names table after the marker on line `marker`: the first table, with only blank lines between, under the exact
+    header (0004-MADR AR6, RD5)."""
+    i = marker
+    while i < len(lines) and not lines[i].strip():
+        i += 1
+    if not (i + 1 < len(lines) and is_row(lines[i]) and cells(lines[i]) == NAMES_HEADER and is_row(lines[i + 1])
+            and separator(cells(lines[i + 1]))):
+        reading.faults.append((marker, "no names table after the names marker"))
+        return
+    i += 2
+    while i < len(lines) and is_row(lines[i]):
+        row, why = names_row(cells(lines[i]), i + 1)
+        if row is None:
+            reading.faults.append((i + 1, f"names row: {why}"))
+        else:
+            reading.rows.append(row)
+        i += 1
+
+
+def read_symbols(lines: list[str]) -> Reading:
+    """A record's cites, markers and names rows (0004-MADR AR5, AR6): fences skipped, units joined, markers alone on
+    their lines, look-alikes failing."""
+    reading = Reading()
+    seen: set = set()
+    unit: list[tuple[int, str]] = []
+    region: Region | None = None
+    fence: tuple[str, int, int] | None = None  # (its character, its length, its opening line)
+
+    def flush() -> None:
+        if unit:
+            unit_cites(unit, region, reading, seen)
+            unit.clear()
+
+    for n, line in enumerate(lines, 1):
+        if fence:
+            closer = FENCE_RE.match(line)
+            if (closer and closer.group("run")[0] == fence[0] and len(closer.group("run")) >= fence[1]
+                    and not line[closer.end():].strip()):
+                fence = None
+            continue
+        opened = FENCE_RE.match(line)
+        if opened and opened.group("run")[0] == "`" and "`" in line[opened.end():]:
+            opened = None  # CommonMark: a backtick fence's info string holds no backtick, so this is inline code (C92)
+        if opened:
+            flush()
+            fence = (opened.group("run")[0], len(opened.group("run")), n)
+            continue
+        text = line.strip()
+        if LOOKALIKE_RE.match(text):
+            flush()
+            at = AT_MARKER_RE.fullmatch(text)
+            if at:
+                region = Region(at.group("rev"), at.group("name") or "self", n)
+            elif text == "<!-- symbols: end -->":
+                if region is None:
+                    reading.faults.append((n, "symbols: end with no region open"))
+                region = None
+            elif text == "<!-- symbols: names -->":
+                read_names(lines, n, reading)
+            else:
+                reading.faults.append((n, "malformed marker"))
+            continue
+        if not text:
+            flush()
+            continue
+        heading = heading_text(line)
+        if heading is not None or is_row(line) or LIST_ITEM_RE.match(line):
+            flush()
+            unit.append((n, line))
+            if heading is not None:
+                reading.headings.append(heading)
+            if heading is not None or is_row(line):
+                flush()
+            continue
+        unit.append((n, line))
+    flush()
+    if region is not None:
+        reading.faults.append((region.line, "history region opened here is not closed"))
+    if fence is not None:  # its lines stay skipped, as CommonMark renders an unclosed fence to the end (C92)
+        reading.faults.append((fence[2], "code fence opened here is not closed"))
+    return reading
+
+
+def phase_heading(phase: str, headings: list[str]) -> bool:
+    """Whether a heading's text begins with phase and then ., : or white space (0004-MADR AR6, AR8)."""
+    return any(h.startswith(phase) and (len(h) == len(phase) or h[len(phase)] in ".:" or h[len(phase)].isspace())
+               for h in headings)
+
+
+def struct_bodies(lines: list[str], typ: str) -> list[tuple[int, list[str], str]]:
+    """(index of the first member line, the member lines, their indent) of each struct or interface declaring typ: at the
+    top level, `type TYPE … struct {` up to the `}` at the line's start; in a `type (` block, one indent deeper, up to
+    `\\t}` (0004-MADR AR7, C79)."""
+    t = re.escape(typ)
+    top = re.compile(rf"^type {t}(?=[ \[]).*(?:struct|interface) \{{\s*$")
+    grouped = re.compile(rf"^\t{t}(?=[ \[]).*(?:struct|interface) \{{\s*$")
+    body_indent = "\t\t"  # a type ( block's struct: its fields one indent deeper (C79)
+    out: list[tuple[int, list[str], str]] = []
+    block = False
+    i = 0
+    while i < len(lines):
+        line = lines[i]
+        if block and line.startswith(")"):
+            block = False
+        elif not block and line.startswith("type ("):
+            block = True
+        elif not block and top.match(line):
+            j = i + 1
+            while j < len(lines) and not lines[j].startswith("}"):
+                j += 1
+            out.append((i + 1, lines[i + 1:j], "\t"))
+            i = j
+        elif block and grouped.match(line):
+            j = i + 1
+            while j < len(lines) and not lines[j].startswith("\t}"):
+                j += 1
+            out.append((i + 1, lines[i + 1:j], body_indent))
+            i = j
+        i += 1
+    return out
+
+
+def byte_col(line: str, index: int) -> int:
+    """A 1-based column counted in UTF-8 bytes, as gopls counts it (0004-MADR AR8, C69b)."""
+    return len(line[:index].encode("utf-8")) + 1
+
+
+def declares(lines: list[str], symbol: str) -> tuple[int, int] | None:
+    """Where a file's lines declare symbol, in gofmt's layout: (line, byte column of the name); else None (0004-MADR
+    AR7's declaration search). A file not in gofmt's layout can hide a declaration: a FAIL, the safe direction."""
+    if "." in symbol:
+        typ, name = symbol.split(".", 1)
+        return member_of(lines, typ, name)
+    n = re.escape(symbol)
+    rules = [re.compile(rf"^func ({n})[(\[]"), re.compile(METHOD_HEAD + rf"({n})[(\[]"),
+             re.compile(rf"^(?:type|var|const) ({n})[ \[,=]"),
+             re.compile(rf"^(?:var|const) (?:{IDENT}, )+({n})" + NAME_BOUNDARY)]
+    member = re.compile(rf"^\t(?:{IDENT}, )*({n})" + NAME_BOUNDARY)
+    block = False
+    for i, line in enumerate(lines, 1):
+        if block:
+            if line.startswith(")"):
+                block = False
+                continue
+            m = member.match(line)
+            if m:
+                return i, byte_col(line, m.start(1))
+            continue
+        if BLOCK_OPEN_RE.fullmatch(line.rstrip()):
+            block = True
+            continue
+        for rule in rules:
+            m = rule.match(line)
+            if m:
+                return i, byte_col(line, m.start(m.lastindex))
+    return None
+
+
+def member_of(lines: list[str], typ: str, name: str) -> tuple[int, int] | None:
+    """Where TYPE.NAME is declared: a method of that type, or a field, an embedded field or an interface method in its
+    struct or interface (0004-MADR AR7)."""
+    n = re.escape(name)
+    method = re.compile(METHOD_HEAD + rf"({n})[(\[]")
+    for i, line in enumerate(lines, 1):
+        m = method.match(line)
+        if m and m.group("recv") == typ:
+            return i, byte_col(line, m.start(2))
+    for first, body, indent in struct_bodies(lines, typ):
+        field_re = re.compile(rf"^{indent}(?:{IDENT}, )*({n})" + NAME_BOUNDARY)
+        embedded = re.compile(rf"^{indent}\*?(?:{IDENT}\.)?({n})(?:[ \t]|$)")
+        for k, line in enumerate(body):
+            m = field_re.match(line) or embedded.match(line)
+            if m:
+                return first + k + 1, byte_col(line, m.start(1))
+    return None
+
+
+def embedded_types(lines: list[str], typ: str, qualified: bool) -> list[str]:
+    """The types embedded in typ's struct, each by its last segment, a leading * and a package qualifier stripped; with
+    qualified False, only those of the same package (0004-MADR AR7, C79)."""
+    out = []
+    for _, body, indent in struct_bodies(lines, typ):
+        rule = re.compile(rf"^{indent}\*?(?:(?P<q>{IDENT})\.)?(?P<e>{IDENT})\s*(?:`[^`]*`)?\s*(?://.*)?$")
+        for line in body:
+            m = rule.match(line)
+            if m and (qualified or not m.group("q")):
+                out.append(m.group("e"))
+    return out
+
+
+def alias_of(lines: list[str], typ: str) -> str | None:
+    """X when typ is declared `type TYPE = X`, at the top level or in a `type (` block, with * and a package qualifier
+    stripped (0004-MADR AR7, C79)."""
+    rule = re.compile(rf"^(?:type |\t){re.escape(typ)} = \*?(?:{IDENT}\.)?(?P<x>{IDENT})")
+    for line in lines:
+        m = rule.match(line)
+        if m:
+            return m.group("x")
+    return None
+
+
+def relative_message(text: str, spellings: list[str], modules: list[tuple[str, str]]) -> str:
+    """A go message made repository-relative (0004-MADR C80): each absolute path under the tree read becomes relative,
+    the root `.`, printed with /; a module path becomes its package's directory; any other absolute path `<abs>`. On
+    Windows a root is matched in each of its spellings and without regard to case."""
+    nt = os.name == "nt"
+    seps = "/\\" if nt else "/"
+    for form in spellings:
+        out, i = [], 0
+        for m in re.finditer(re.escape(form), text, re.IGNORECASE if nt else 0):
+            if m.start() < i:
+                continue
+            k = m.end()
+            if k < len(text) and text[k] not in seps:
+                continue
+            tail = PATH_TAIL_RE.match(text, k).group(0)
+            out.append(text[i:m.start()] + (tail.replace("\\", "/").strip("/") or "."))
+            i = k + len(tail)
+        text = "".join(out) + text[i:]
+    for path, directory in modules:
+        def local(m: re.Match, directory: str = directory) -> str:
+            sub = m.group("sub").strip("/")
+            return (f"{directory}/{sub}" if directory != "." else sub) if sub else directory
+        text = re.sub(rf"(?<![\w./-]){re.escape(path)}(?P<sub>(?:/[\w.-]+)*)(?![\w./-])", local, text)
+    return ABS_PATH_RE.sub("<abs>", text)
+
+
+def remove_tree(path: Path) -> None:
+    """Remove a temporary checkout, read-only files included (plant.py's removal, 0004-MADR A4)."""
+    def writable(func, target, _exc) -> None:
+        with contextlib.suppress(OSError):
+            os.chmod(target, 0o700)
+            func(target)
+    shutil.rmtree(path, onexc=writable)
+
+
+@dataclass
+class Tree:
+    """Where a cite is read: a repository's working tree (rev None), or a temporary checkout of it at rev."""
+    name: str
+    rev: str | None
+    root: Path | None
+    problem: str | None = None
+    go_hung: str | None = None
+    spellings: list[str] = field(default_factory=list)
+
+    @property
+    def where(self) -> str:
+        return f" in {self.name}'s working tree" if self.rev is None else f" at {self.name} {self.rev}"
+
+
+@dataclass
+class SymbolOptions:
+    repos: dict[str, Path]
+    revs: dict[str, str]
+    search: list[Path]
+    built: list[str]
+    deleted_at: str | None
+    self_top: str | None = None  # git's spelling of --repo self=DIR's top level (C89)
+
+
+PASS: tuple[str, str | None] = ("pass", None)
+
+
+class Symbols:
+    """One run of the symbol mode over its records (0004-MADR AR6, AR7)."""
+
+    def __init__(self, opts: SymbolOptions, git: Git, self_dir: Path, self_top: str | None) -> None:
+        self.opts = opts
+        self.git = git
+        self.self_dir = self_dir
+        self.self_top = self_top
+        self.search = opts.search or [self_dir.parent, self_dir.parent.parent]
+        self.trees: dict[tuple[str, str | None], Tree] = {}
+        self.temps: list[Path] = []
+        self.texts: dict[tuple[str, str], list[str] | None] = {}
+        self.names: dict[tuple[str, str], tuple[str, NamesRow]] = {}
+
+    def close(self) -> None:
+        for holder in self.temps:
+            remove_tree(holder)
+
+    def git_step(self, repo: Path, args: list[str]) -> subprocess.CompletedProcess:
+        if repo in self.git.hung:
+            raise GitTimeout(f"not run: {self.git.hung[repo]} earlier in this checkout")
+        try:
+            return git_call(args)
+        except GitTimeout as exc:
+            self.git.hung[repo] = str(exc)
+            raise
+
+    def checkout(self, name: str, repo: Path, rev: str) -> tuple[Path | None, str | None]:
+        """A temporary checkout of repo at rev: a --shared clone, never a worktree, so nothing is written in the
+        repository's .git (0004-MADR AR7, RD1); or why not."""
+        known = self.git.has_commit(repo, rev)
+        if not known:
+            return None, f"revision {rev} not in {name}"
+        full = self.git.run(repo, "rev-parse", "--verify", "--quiet", f"{rev}^{{commit}}")
+        commit = full.stdout.decode("ascii", errors="replace").strip()
+        holder = Path(tempfile.mkdtemp(prefix="cc-sym-", dir=CHECKOUT_DIR))
+        self.temps.append(holder)
+        (holder / "no-hooks").mkdir()
+        dest = holder / "tree"
+        for args in (["-C", str(holder), "clone", "--shared", "--no-checkout", "--quiet", "-c", "core.autocrlf=false",
+                      "-c", f"core.hooksPath={holder / 'no-hooks'}", str(repo), str(dest)],
+                     ["-C", str(dest), "checkout", "--quiet", "--detach", commit]):
+            done = self.git_step(repo, args)
+            if done.returncode != 0:
+                why = first_line(done.stderr.decode("utf-8", errors="replace"))
+                return None, f"cannot check out {rev} of {name}: {why}"
+        return dest, None
+
+    def spellings(self, root: Path, top: str | None) -> list[str]:
+        """Each spelling of a tree's root that a go message may hold (0004-MADR AR7's C80 note)."""
+        forms = {str(root)}
+        with contextlib.suppress(OSError):
+            forms.add(os.path.realpath(root))
+        if os.name == "nt":
+            if top is None:
+                found, _ = toplevel(root)
+                top = str(found) if found else None
+            if top:
+                forms.add(top)
+            forms |= {f.replace("\\", "/") for f in forms} | {f.replace("/", "\\") for f in forms}
+        return sorted({f.rstrip("/\\") for f in forms if f.rstrip("/\\")}, key=len, reverse=True)
+
+    def tree(self, name: str, repo: Path, rev: str | None) -> Tree:
+        key = (str(repo), rev)
+        if key not in self.trees:
+            tree = Tree(name, rev, repo if rev is None else None)
+            if rev is not None:
+                try:
+                    tree.root, tree.problem = self.checkout(name, repo, rev)
+                except GitTimeout as exc:
+                    tree.problem = str(exc)
+            if tree.root is not None:
+                top = self.self_top if (rev is None and repo == self.self_dir) else None
+                tree.spellings = self.spellings(tree.root, top)
+            self.trees[key] = tree
+        return self.trees[key]
+
+    @property
+    def self_tree(self) -> Tree:
+        rev = self.opts.revs.get("self")
+        return self.tree("self", self.self_dir, rev)
+
+    def find_repo(self, name: str) -> Path | None:
+        """A region's repository, in B6's order: --repo, then each search directory."""
+        if name in self.opts.repos:
+            return self.opts.repos[name]
+        for base in self.search:
+            if (base / name / ".git").exists():
+                return base / name
+        return None
+
+    def lines(self, tree: Tree, rel: str) -> list[str]:
+        key = (str(tree.root), rel)
+        if key not in self.texts:
+            try:
+                blob = (tree.root / rel).read_bytes() if inside(tree.root, rel) else None
+            except OSError:
+                blob = None
+            self.texts[key] = split_lines(blob.decode("utf-8", errors="replace")) if blob is not None else None
+        return self.texts[key] or []
+
+    def is_file(self, tree: Tree, rel: str | None) -> bool:
+        return rel is not None and inside(tree.root, rel) and (tree.root / rel).is_file()
+
+    def go_files(self, tree: Tree, d: str, tests: bool | None = None) -> list[str]:
+        """The directory's .go files, repository-relative: test files only, none of them, or all (tests None)."""
+        try:
+            names = sorted(p.name for p in (tree.root / d).iterdir() if p.suffix == ".go" and p.is_file())
+        except OSError:
+            return []
+        if tests is not None:
+            names = [n for n in names if n.endswith("_test.go") == tests]
+        return [n if d == "." else f"{d}/{n}" for n in names]
+
+    def declared(self, tree: Tree, rel: str, symbol: str) -> bool:
+        return declares(self.lines(tree, rel), symbol) is not None
+
+    def classify(self, tree: Tree, d: str) -> str:
+        """package (it holds a .go file), missing (absent under a top-level directory of the tree), or other (0004-MADR
+        AR7, RD10)."""
+        here = tree.root / d
+        if inside(tree.root, d) and here.is_dir():
+            return "package" if self.go_files(tree, d) else "other"
+        first = d.split("/")[0]
+        if d != "." and inside(tree.root, first) and (tree.root / first).is_dir():
+            return "missing"
+        return "other"
+
+    def module_of(self, tree: Tree, d: str) -> str | None:
+        """The nearest directory at or above d, inside the tree, that holds a go.mod (0004-MADR AR7, RD3)."""
+        parts = [] if d == "." else d.split("/")
+        for k in range(len(parts), -1, -1):
+            cand = "/".join(parts[:k]) or "."
+            if inside(tree.root, cand) and (tree.root / cand / "go.mod").is_file():
+                return cand
+        return None
+
+    def module_path(self, tree: Tree, module: str) -> str | None:
+        for line in self.lines(tree, "go.mod" if module == "." else f"{module}/go.mod"):
+            m = re.match(r"^module\s+(\S+)", line)
+            if m:
+                return m.group(1).strip('"')
+        return None
+
+    def go_line(self, tree: Tree, module: str) -> str | None:
+        for line in self.lines(tree, "go.mod" if module == "." else f"{module}/go.mod"):
+            m = re.match(r"^go\s+(\S+)", line)
+            if m:
+                return m.group(1)
+        return None
+
+    def go_doc(self, tree: Tree, module: str, d: str, symbol: str) -> tuple[int | None, str, str, str | None]:
+        """go doc on d's package from its module: (exit, its first message line, the text its forms are read from, why
+        it did not run) (AR7, RD2, RD3). The forms are read from every line of standard error, since go may print other
+        lines before go doc's own (C91); the first line is the text of an unparsed failure."""
+        if tree.go_hung:
+            return None, "", "", f"not run: {tree.go_hung} earlier in this tree"
+        cwd = tree.root / module
+        rel = Path(os.path.relpath(tree.root / d, cwd)).as_posix()
+        argv = [*GO, "doc", "-u", "-c", "." if rel == "." else f"./{rel}", symbol]
+        rc, outb, errb, why = tool_call(argv, cwd, GO_TIMEOUT)
+        if why:
+            tree.go_hung = f"go doc {why}"
+            return None, "", "", tree.go_hung
+        stderr = errb.decode("utf-8", errors="replace")
+        message = first_line(stderr) or first_line(outb.decode("utf-8", errors="replace"))
+        forms = stderr or message
+        return rc, message, forms, None
+
+    def unparsed(self, tree: Tree, d: str, module: str, message: str) -> str:
+        """Any other go doc failure, its paths made relative (0004-MADR AR7, C80)."""
+        path = self.module_path(tree, module)
+        text = relative_message(message, tree.spellings, [(path, module)] if path else [])
+        body = text[len("doc: "):] if text.startswith("doc: ") else text
+        m = POSITION_RE.fullmatch(body)
+        if m:
+            return f"{d} does not parse{tree.where}: {m.group('file')}:{m.group('line')}:{m.group('col')}: {m.group('msg')}"
+        return f"go doc: {text}"
+
+    def search_files(self, tree: Tree, files: list[str], symbol: str, why: str) -> tuple[str, str | None]:
+        return PASS if any(self.declared(tree, f, symbol) for f in files) else ("fail", why)
+
+    def judge(self, tree: Tree, d: str, module: str, path: str | None, symbol: str) -> tuple[str, str | None]:
+        """A cite of path's symbol in package d, or with path None a names row's symbol (0004-MADR AR7)."""
+        where = tree.where
+        if path is not None and path.endswith("_test.go"):
+            files = [path] if self.is_file(tree, path) else self.go_files(tree, d, tests=True)
+            return self.search_files(tree, files, symbol, f"no declaration of {symbol} in {path}{where}")
+        rc, message, forms, why = self.go_doc(tree, module, d, symbol)
+        if why:
+            return "fail", why
+        exists = self.is_file(tree, path)
+        if rc == 0:
+            if not exists or self.declared(tree, path, symbol):
+                return PASS
+            hits = [f for f in self.go_files(tree, d) if self.declared(tree, f, symbol)]
+            found = f"declared in {', '.join(hits)}" if hits else f"go doc finds it in {d}"
+            return "fail", f"{symbol} is not declared in {path}{where}; {found}"
+        missing = "no symbol " in forms or "no method or field " in forms
+        fallback = "no such package" in forms
+        if not missing and not fallback:
+            return "fail", self.unparsed(tree, d, module, message)
+        if missing:
+            if exists and self.declared(tree, path, symbol):
+                return PASS
+            if "no method or field " in forms and "." in symbol:
+                return self.member(tree, d, path, symbol, exists)
+            return "fail", f"no symbol {symbol} in {d}{where}"
+        files = [path] if exists else self.go_files(tree, d, tests=False)
+        return self.search_files(tree, files, symbol,
+                                 f"no symbol {symbol} in {d}{where} (no package for this system; its files searched)")
+
+    def member(self, tree: Tree, d: str, path: str | None, symbol: str, exists: bool) -> tuple[str, str | None]:
+        """go doc's `no method or field TYPE.NAME`: an embedded field passes; an alias or a promoted member fails with
+        the name to cite (0004-MADR AR7, C79)."""
+        typ, name = symbol.split(".", 1)
+        texts = [self.lines(tree, f) for f in self.go_files(tree, d, tests=False)]
+        if not exists and any(name in embedded_types(lines, typ, qualified=True) for lines in texts):
+            return PASS
+        for lines in texts:
+            alias = alias_of(lines, typ)
+            if alias:
+                return "fail", f"{typ} is an alias of {alias}; cite {alias}.{name}"
+        for lines in texts:
+            for inner in embedded_types(lines, typ, qualified=False):
+                if any(declares(other, f"{inner}.{name}") for other in texts):
+                    return "fail", f"{name} is promoted into {typ} from {inner}; cite {inner}.{name}"
+        return "fail", f"no method or field {symbol} in {d}{tree.where}"
+
+    def row_for(self, d: str, symbol: str) -> NamesRow | None:
+        """The names row of (directory, symbol), or for TYPE.NAME with no row of its own, of (directory, TYPE)."""
+        found = self.names.get((d, symbol)) or (self.names.get((d, symbol.split(".")[0])) if "." in symbol else None)
+        return found[1] if found else None
+
+    def deleted_tree(self) -> Tree:
+        if self.opts.deleted_at is None:
+            raise NeedDeletedAt()
+        return self.tree("self", self.self_dir, self.opts.deleted_at)
+
+    def plan(self, cite: Cite) -> tuple:
+        """Where a cite is read and how it ends, as far as can be known before go runs (0004-MADR AR6, AR7)."""
+        d = cite.path.rpartition("/")[0] or "."
+        region, named = cite.region, None
+        if region is not None and region.name == "self":
+            tree = self.tree("self", self.self_dir, region.rev)
+        elif region is not None:
+            refused = repo_name_problem(region.name)
+            if refused:
+                return "fail", refused
+            repo = self.find_repo(region.name)
+            if repo is None:
+                return "fail", no_checkout(region.name)
+            rev = self.opts.revs.get(region.name, region.rev)
+            tree, named = self.tree(region.name, repo, rev), region.name
+        else:
+            tree = self.self_tree
+            row = self.row_for(d, cite.symbol)
+            if row is not None:
+                built = self.opts.built
+                if row.built and row.built not in built:
+                    return "skip", f"built in {row.built}, not built"
+                if row.built and row.deleted in built:
+                    return "skip", f"built in {row.built} and deleted in {row.deleted}"
+                if row.deleted in built and not row.built:
+                    tree = self.deleted_tree()
+        if tree.problem:
+            return "fail", tree.problem
+        kind = self.classify(tree, d)
+        if kind == "missing":
+            return "fail", f"{d} is not a directory{tree.where}"
+        if kind == "other":
+            return ("fail" if named else "other"), f"{d} holds no Go package{tree.where}"
+        module = self.module_of(tree, d)
+        if module is None:
+            return "fail", f"no go.mod above {d}{tree.where}"
+        return "check", tree, d, module, cite.path, cite.symbol
+
+    def plan_rows(self, rows: list[NamesRow]) -> list[tuple[int, tuple]]:
+        """Each names row's Package check, and the own check of each row built in a built phase and not deleted in one
+        (0004-MADR AR6, C81, RD8)."""
+        out: list[tuple[int, tuple]] = []
+        built = self.opts.built
+        for row in rows:
+            if (row.built and row.built not in built) or (row.built and row.deleted in built):
+                continue
+            if row.deleted in built and not row.built:
+                if self.opts.deleted_at is None:
+                    continue
+                tree = self.deleted_tree()
+            else:
+                tree = self.self_tree
+            if tree.problem:
+                out.append((row.line, ("fail", f"names row: Package {row.package}: {tree.problem}")))
+                continue
+            if self.classify(tree, row.package) != "package":
+                out.append((row.line, ("fail", f"names row: Package {row.package} is not a directory of self holding "
+                                                "Go files")))
+                continue
+            if row.built in built and row.deleted not in built:
+                module = self.module_of(tree, row.package)
+                out.extend((row.line, ("own", row, symbol, tree, module)) for symbol in row.symbols)
+        return out
+
+    def own(self, row: NamesRow, symbol: str, tree: Tree, module: str | None) -> tuple[str, str | None]:
+        """A names row's symbol, built in a built phase, checked at the tree, cited or not (0004-MADR AR6, RD8). The
+        _test.go search runs only when go doc ran: a timeout, or go marked hung in the tree, stays a FAIL (C93)."""
+        if module is None:
+            kind, why = "fail", f"no go.mod above {row.package}{tree.where}"
+        else:
+            kind, why = self.judge(tree, row.package, module, None, symbol)
+            if kind == "fail" and not tree.go_hung and any(self.declared(tree, f, symbol)
+                                                          for f in self.go_files(tree, row.package, True)):
+                kind = "pass"
+        if kind == "pass":
+            return PASS
+        return "fail", f"names row: {symbol} is built in {row.built}, which is built, but {why}"
+
+    def go_too_new(self, reached: list[tuple[Tree, str]]) -> list[str]:
+        """The refusal of each module whose go line needs a newer go than this one (0004-MADR AR7, C83)."""
+        rc, outb, _, why = tool_call([*GO, "env", "GOVERSION"], None, GO_TIMEOUT)
+        words = outb.decode("utf-8", errors="replace").split() if rc == 0 and not why else []
+        version = words[0] if words else ""
+        have = go_version_key(version)
+        if have is None:
+            return []
+        out: list[str] = []
+        for tree, module in reached:
+            need = self.go_line(tree, module)
+            key = go_version_key(need)
+            line = f"check_claims.py: {module}/go.mod needs go >= {need}; this go is {version} (GOTOOLCHAIN=local)"
+            if key is not None and key > have and line not in out:
+                out.append(line)
+        return out
+
+    def merge_names(self, readings: list[tuple[str, Reading]],
+                    headings: list[str]) -> tuple[dict[str, list[tuple[int, str]]], dict[str, list[NamesRow]]]:
+        """One names table for the run, each row's phases validated against the run's headings (0004-MADR AR6, C81):
+        the faults of each record, and the rows each record keeps."""
+        faults: dict[str, list[tuple[int, str]]] = {shown: [] for shown, _ in readings}
+        kept: dict[str, list[NamesRow]] = {shown: [] for shown, _ in readings}
+        for shown, reading in readings:
+            for row in reading.rows:
+                bad = [f"{label} {phase}, which is no phase heading of the records named"
+                       for label, phase in (("built in", row.built), ("deleted in", row.deleted))
+                       if phase and not phase_heading(phase, headings)]
+                if bad:
+                    faults[shown].extend((row.line, f"names row: {why}") for why in bad)
+                    continue
+                twice = next(((s, self.names[(row.package, s)]) for s in row.symbols
+                              if (row.package, s) in self.names), None)
+                if twice:
+                    symbol, (first, other) = twice
+                    faults[shown].append((row.line, f"names row: {symbol} in {row.package} is also on line "
+                                                     f"{other.line} of {first}"))
+                    continue
+                for symbol in row.symbols:
+                    self.names[(row.package, symbol)] = (shown, row)
+                kept[shown].append(row)
+        return faults, kept
+
+    def run(self, texts: list[tuple[str, list[str]]]) -> int:
+        readings = [(shown, read_symbols(lines)) for shown, lines in texts]
+        headings = [h for _, reading in readings for h in reading.headings]
+        bad_built = [p for p in self.opts.built if not phase_heading(p, headings)]
+        row_faults, kept = self.merge_names(readings, headings)
+        plans: dict[str, list] = {}
+        rows: dict[str, list] = {}
+        try:
+            for shown, reading in readings:
+                plans[shown] = [self.plan(cite) for cite in reading.cites]
+                rows[shown] = self.plan_rows(kept[shown])
+        except NeedDeletedAt:
+            print("check_claims.py: --deleted-at REV is needed: names deleted in a built phase are cited",
+                  file=sys.stderr, flush=True)
+            return 2
+        reached = [(p[1], p[3]) for ps in plans.values() for p in ps if p[0] == "check"]
+        reached += [(item[3], item[4]) for rs in rows.values() for _, item in rs
+                    if item[0] == "own" and item[4] is not None]
+        too_new = self.go_too_new(reached)
+        if too_new:
+            for line in too_new:
+                print(line, file=sys.stderr, flush=True)
+            return 2
+        failed = False
+        for phase in bad_built:
+            print(f"FAIL --built: {phase} is no phase heading of the records named", flush=True)
+            failed = True
+        for shown, reading in readings:
+            events: list[tuple[int, str]] = [(n, f"FAIL {shown}: line {n}: {why}") for n, why in reading.faults]
+            events += [(n, f"FAIL {shown}: line {n}: {why}") for n, why in row_faults[shown]]
+            for n, item in rows[shown]:
+                kind, why = self.own(*item[1:]) if item[0] == "own" else item
+                if kind != "pass":
+                    events.append((n, f"FAIL {shown}: line {n}: {why}"))
+            kinds = []
+            for cite, plan in zip(reading.cites, plans[shown]):
+                kind, why = self.judge(*plan[1:]) if plan[0] == "check" else plan
+                kinds.append(kind)
+                if kind != "pass":
+                    label = {"fail": "FAIL", "skip": "SKIP", "other": "OTHER"}[kind]
+                    events.append((cite.line, f"{label} {shown}: {cite.path} {cite.symbol} (line {cite.line}): {why}"))
+            events.sort(key=lambda event: event[0])
+            for _, text in events:
+                print(text, flush=True)
+            failed = failed or any(text.startswith("FAIL ") for _, text in events)
+            total = len(reading.cites)
+            if not reading.cites:
+                print(f"FAIL {shown}: no symbol cites", flush=True)
+                failed = True
+            passed = kinds.count("pass")
+            print(f"symbols: {shown}: {passed} of {total} pass, {kinds.count('skip')} skipped, {kinds.count('other')} "
+                  "other", flush=True)
+        return 1 if failed else 0
+
+
+def record_lines(shown: str) -> tuple[list[str] | None, str | None]:
+    """A record's lines, or the refusal (exit 2) for one that is not a file, cannot be read or is not UTF-8 (C2, C31)."""
+    where = Path(shown)
+    if not where.is_file():
+        return None, f"check_claims.py: {shown}: not a file"
+    try:
+        blob = where.read_bytes()
+    except OSError as exc:
+        return None, f"check_claims.py: {shown}: cannot read: {exc.strerror or exc}"
+    try:
+        return split_lines(blob.decode("utf-8")), None
+    except UnicodeDecodeError as exc:
+        return None, f"check_claims.py: {shown}: not UTF-8 at byte {exc.start}"
+
+
+def self_checkout(records: list[str], opts: SymbolOptions) -> tuple[Path | None, str | None, str | None]:
+    """`self` for every record of the run: --repo self=DIR, else the one work tree holding them all (C82); with git's
+    spelling of its top-level, when git gave one."""
+    if "self" in opts.repos:
+        return opts.repos["self"], opts.self_top, None
+    tops: dict[str, Path] = {}
+    for shown in records:
+        top, why = toplevel(Path(shown).resolve().parent)
+        if why:
+            return None, None, f"check_claims.py: {why}"
+        if top is None:
+            return None, None, f"check_claims.py: {shown} is in no git work tree: pass --repo self=DIR"
+        tops[str(top)] = top
+    if len(tops) > 1:
+        return None, None, "check_claims.py: the records are in two work trees: pass --repo self=DIR"
+    spelled = next(iter(tops))
+    return tops[spelled], spelled, None
+
+
+def repo_path(value: str) -> Path:
+    """A repository path the symbol mode is given, by --repo or --search, resolved once against the directory the tool was
+    started in, so every later read, a temporary checkout's clone included, sees an absolute path (0004-MADR AR7, C90)."""
+    return Path(value).resolve()
+
+
+def repo_problem(name: str, path: Path) -> tuple[str | None, str | None]:
+    """Why a --repo DIR cannot be used, or None; and, for self, git's spelling of its top level (0004-MADR AR7, C89):
+    it must be a directory, and self's must be the top level of a git work tree."""
+    if not path.exists():
+        return "no such directory", None
+    if not path.is_dir():
+        return "not a directory", None
+    if name != "self":
+        return None, None
+    top, why = toplevel(path)
+    if why:
+        return why, None
+    try:
+        same = top is not None and os.path.samefile(top, path)
+    except OSError:
+        same = False
+    if not same:
+        return "not the top level of a git work tree", None
+    return None, str(top)
+
+
+def symbol_options(args: argparse.Namespace, built: list[str]) -> tuple[SymbolOptions | None, str | None]:
+    """The symbol mode's options, every repository path through one normaliser (0004-MADR AR7, C89, C90); or the
+    refusal (exit 2) of a --repo DIR that cannot be used. Raises ValueError on a malformed NAME=VALUE."""
+    repos: dict[str, Path] = {}
+    self_top = None
+    for name, value in pairs(args.repo, "--repo").items():
+        path = repo_path(value)
+        unusable, top = repo_problem(name, path)
+        if unusable:
+            return None, f"check_claims.py: --repo {name}={value}: {unusable}"
+        repos[name] = path
+        if name == "self":
+            self_top = top
+    return SymbolOptions(repos=repos, revs=pairs(args.rev, "--rev"), search=[repo_path(s) for s in args.search],
+                         built=built, deleted_at=args.deleted_at, self_top=self_top), None
+
+
+def run_symbols(records: list[str], opts: SymbolOptions) -> int:
+    """The symbol mode: each record's cites checked by Go symbol, its exit status (0004-MADR AR4)."""
+    if shutil.which(GO[0]) is None:
+        print("check_claims.py: cannot run go: not on PATH", file=sys.stderr, flush=True)
+        return 2
+    texts = []
+    for shown in records:
+        lines, refusal = record_lines(shown)
+        if lines is None:
+            print(refusal, file=sys.stderr, flush=True)
+            return 2
+        texts.append((shown, lines))
+    first_of: dict[tuple[int, int], str] = {}
+    for shown in records:  # a record named twice, under any spelling, is refused: the same file by identity (C94)
+        found = os.stat(shown)
+        same = (found.st_dev, found.st_ino)
+        if same in first_of:
+            print(f"check_claims.py: {shown}: named twice (the same file as {first_of[same]})", file=sys.stderr, flush=True)
+            return 2
+        first_of[same] = shown
+    self_dir, self_top, refusal = self_checkout(records, opts)
+    if self_dir is None:
+        print(refusal, file=sys.stderr, flush=True)
+        return 2
+    checker = Symbols(opts, Git(), self_dir, self_top)
+    try:
+        return checker.run(texts)
+    except CannotRun as exc:
+        print(f"check_claims.py: {exc}", file=sys.stderr, flush=True)
+        return 2
+    except OSError as exc:  # git cannot be run where a revision is read
+        print(f"check_claims.py: cannot run git: {exc.strerror or exc}", file=sys.stderr, flush=True)
+        return 2
+    finally:
+        checker.close()
+
 
 def main(argv: list[str] | None = None) -> int:
     refusal = check_python(sys.version_info)
     if refusal:
         print(refusal, file=sys.stderr)
         return 2
-    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0], allow_abbrev=False)
     ap.add_argument("records", nargs="*", metavar="RECORD", help="a record whose evidence rows are checked")
+    ap.add_argument("--symbols", action="store_true",
+                    help="check the records' Go symbol cites with go doc (0004-MADR Amendment R)")
+    ap.add_argument("--built", metavar="P0,P1,...", help="with --symbols: the phases built ('' for none)")
+    ap.add_argument("--deleted-at", metavar="REV", help="with --symbols: the revision a deleted name is read at")
     ap.add_argument("--format", choices=("marker", "index"), help="the format to read, for a record holding both")
     ap.add_argument("--repo", action="append", default=[], metavar="NAME=DIR", help="a repository's checkout")
     ap.add_argument("--rev", action="append", default=[], metavar="NAME=REV",
@@ -810,15 +1838,46 @@ def main(argv: list[str] | None = None) -> int:
         print("check_claims.py: --full and --budget go with --self-test", file=sys.stderr)
         return 2
     if args.self_test and (args.records or args.format or args.repo or args.rev or args.search or args.fetched
-                           or args.placeholder or args.heading):
+                           or args.placeholder or args.heading or args.symbols or args.built is not None
+                           or args.deleted_at is not None):
         print("check_claims.py: --self-test takes only --full and --budget", file=sys.stderr)
         return 2
     if args.self_test:
         return self_test(args.budget, args.full)
+    built: list[str] = []
+    if not args.symbols:
+        alone = [flag for flag, value in (("--built", args.built), ("--deleted-at", args.deleted_at))
+                 if value is not None]
+        if alone:
+            print(f"check_claims.py: {alone[0]} goes only with --symbols", file=sys.stderr)
+            return 2
+    else:
+        refused = [flag for flag, value in (("--format", args.format), ("--heading", args.heading),
+                                            ("--fetched", args.fetched), ("--placeholder", args.placeholder))
+                   if value]
+        if refused:
+            print(f"check_claims.py: --symbols refuses {refused[0]}", file=sys.stderr)
+            return 2
+        built = args.built.split(",") if args.built else []
+        malformed_items = [item for item in built if not PHASE_RE.fullmatch(item)]
+        if malformed_items:
+            print(f"check_claims.py: --built item {malformed_items[0]!r} is not a phase: P, digits and an optional "
+                  "lower-case letter", file=sys.stderr)
+            return 2
     print(f"check_claims.py: go-shared {revision()}", flush=True)
     if not args.records:
         ap.print_usage(sys.stderr)
         return 2
+    if args.symbols:
+        try:
+            sym, refusal = symbol_options(args, built)
+        except ValueError as exc:
+            print(f"check_claims.py: {exc}", file=sys.stderr)
+            return 2
+        if sym is None:
+            print(refusal, file=sys.stderr, flush=True)
+            return 2
+        return run_symbols(args.records, sym)
     try:
         opts = Options(fmt=args.format, repos={k: Path(v) for k, v in pairs(args.repo, "--repo").items()},
                        revs=pairs(args.rev, "--rev"), search=[Path(s) for s in args.search],
@@ -884,6 +1943,62 @@ HANG_PY = ("import os, subprocess, sys, time\n"
            "sys.exit(subprocess.run(['git', *args]).returncode)\n")
 HEADER = "| Id | Claim | Location | Anchor | Revision | Mark |\n| :--- | :--- | :--- | :--- | :--- | :--- |\n"
 RUN_NOTE = "this host"
+# The symbol mode's fixtures (0004-MADR AR10): gofix, three commits (Old, then Mid, then New), every go.mod at go 1.22.
+P_BASE = ('package p\n\nimport "example.com/gofix/q"\n\n// F is the fixture\'s most cited function.\n'
+          "func F() int { return q.H() }\n\nfunc g() {}\n\nvar v = 1\n\nconst (\n\tC = 1\n\tD = 2\n)\n\n"
+          "type T struct {\n\tf int\n}\n\nfunc (T) M() {}\n\ntype t struct{}\n\nfunc (x t) m() {}\n\n"
+          "func (x *t) pm() {}\n\ntype I interface {\n\tDo()\n}\n\ntype G[K comparable] struct {\n\tkey K\n}\n\n"
+          "func (x G[K]) Get() K { return x.key }\n\nfunc Map[V any](v V) V { return v }\n")
+P_COMMITS = (P_BASE + "\nfunc Old() {}\n\nfunc Gone() {}\n", P_BASE + "\nfunc Mid() {}\n", P_BASE + "\nfunc New() {}\n")
+SHAPES_GO = ("package shapes\n\ntype E struct {\n\tX int\n}\n\nfunc (E) Promoted() {}\n\ntype Q struct{}\n\n"
+             "func (Q) QM() {}\n\ntype T struct {\n\tE\n\t*Q\n\tName  int\n\tNameX int\n}\n\ntype A = E\n\n"
+             "type (\n\tG struct {\n\t\tInner int\n\t}\n\tH int\n)\n\nconst (\n\tLong = iota\n\tLongerName\n)\n\n"
+             "var One, Two int\n")
+GOFIX_FILES = {
+    ".gitignore": "records/\n",
+    "go.mod": "module example.com/gofix\n\ngo 1.22\n",
+    "p/q.go": "package p\n\nfunc Helper() {}\n",
+    "p/tree.go": "package p\n\ntype Tree struct{}\n\nfunc (Tree) Admit() {}\n\nfunc (Tree) Stop() {}\n\nfunc (Tree) Wait() {}\n",
+    "p/p_test.go": ('package p\n\nimport "testing"\n\nfunc helperOnlyInTest() int { return F() }\n\n'
+                    'func TestF(t *testing.T) {\n\tif helperOnlyInTest() != 1 {\n\t\tt.Fatal("F")\n\t}\n}\n'),
+    "p/w_windows.go": "package p\n\nfunc WinOnly() int { return F() }\n",
+    "p/l_linux.go": "package p\n\nfunc linuxOnly() int { return F() }\n",
+    "p/tag.go": "//go:build integration\n\npackage p\n\nfunc Tagged() int { return F() }\n",
+    "q/q.go": "package q\n\n// H is called by p.F.\nfunc H() int {\n\treturn 1\n}\n",
+    "use/use.go": 'package use\n\nimport "example.com/gofix/p"\n\nfunc Use() int { return p.F() }\n',
+    "broken/b.go": "package broken\n\nfunc B() int { return undefinedName }\n",
+    "syntax/s.go": "package syntax\n\nfunc S( {\n}\n",
+    "nested/go.mod": "module example.com/nested\n\ngo 1.22\n",
+    "nested/n/n.go": "package n\n\nfunc N() {}\n",
+    "shapes/shapes.go": SHAPES_GO,
+    "tagonly/t.go": "//go:build integration\n\npackage tagonly\n\nfunc W() {}\n",
+    "docs/readme.md": "# docs\n\nNo Go here.\n",
+}
+O_COMMITS = ("package o\n\nfunc Alpha() {}\n\nfunc Beta() {}\n", "package o\n\nfunc Alpha() {}\n\nfunc Gamma() {}\n")
+# C91's module: it requires a dependency no module cache holds, so go prints its lookup warning before go doc's line.
+GDEP_FILES = {
+    ".gitignore": "records/\n",
+    "go.mod": "module example.com/gdep\n\ngo 1.22\n\nrequire example.com/dep v1.0.0\n",
+    "p/p.go": ('package p\n\nimport "example.com/dep"\n\nfunc F() { dep.X() }\n\ntype E struct {\n\tX int\n}\n\n'
+               "type T struct {\n\tE\n}\n"),
+}
+# C59's and C77's stand-in for go: `hanggo.py MARKS ROOT ARGS...` answers `env GOVERSION` with go1.22.0, hangs on
+# `doc` when run in ROOT (recording its process id and a count in MARKS), and otherwise runs the real go with ARGS.
+HANGGO_PY = ("import os, shutil, subprocess, sys, time\n"
+             "marks, root, args = sys.argv[1], sys.argv[2], sys.argv[3:]\n"
+             "if args[:2] == ['env', 'GOVERSION']:\n"
+             "    print('go1.22.0')\n"
+             "    sys.exit(0)\n"
+             "same = os.path.normcase(os.path.realpath(os.getcwd())) == os.path.normcase(os.path.realpath(root))\n"
+             "if args[:1] == ['doc'] and same:\n"
+             "    with open(os.path.join(marks, 'hang.pid'), 'w') as fh:\n"
+             "        fh.write(str(os.getpid()))\n"
+             "    with open(os.path.join(marks, 'hang.count'), 'a') as fh:\n"
+             "        fh.write('x')\n"
+             "    time.sleep(10)\n"
+             "    sys.stderr.write('doc: no symbol ' + args[-1] + ' in package example.com/gofix\\n')\n"
+             "    sys.exit(1)\n"
+             "sys.exit(subprocess.run([shutil.which('go'), *args]).returncode)\n")
 
 
 def write_bytes(path: Path, data: bytes) -> None:
@@ -937,6 +2052,54 @@ class Context:
         write_bytes(self.fetched / "protocol__v1__subagents" / "protocol__v1__subagents.md", W1_TEXT.encode())
         self.page_sha = hashlib.sha256(PAGE_TEXT.encode()).hexdigest()[:16]
         self.w1_sha = hashlib.sha256(W1_TEXT.encode()).hexdigest()[:16]
+        write_bytes(self.helpers / "hanggo.py", HANGGO_PY.encode())
+        self.tool_cache: dict[tuple, tuple] = {}  # the seam's cache, shared by every mutant of the run (AR10)
+        self.notes: dict[str, str] = {}  # what a case could not run on this host, printed on its ok line
+        self.symbol_trees()
+
+    def commit(self, repo: Path, files: dict[str, str], message: str) -> str:
+        for rel, text in files.items():
+            write_bytes(repo / rel, text.encode("utf-8"))
+        fixture_git(self, repo, "add", "-A")
+        fixture_git(self, repo, "commit", "-q", "-m", message)
+        return fixture_git(self, repo, "rev-parse", "HEAD")
+
+    def symbol_trees(self) -> None:
+        """The symbol mode's fixture repositories (0004-MADR AR10), written once, before any case: gofix, other, nomod
+        and newgo under trees/; a go.work naming no module in a sibling directory, outside every tree and its parents
+        (C84); and a directory in no work tree (C82)."""
+        trees = self.root / "trees"
+        self.gofix, self.other, self.nomod, self.newgo = (trees / n for n in ("gofix", "other", "nomod", "newgo"))
+        for repo in (self.gofix, self.other, self.nomod, self.newgo):
+            repo.mkdir(parents=True)
+            fixture_git(self, repo, "init", "-q")
+        self.g1 = self.commit(self.gofix, {**GOFIX_FILES, "p/p.go": P_COMMITS[0]}, "first: Old")
+        self.g2 = self.commit(self.gofix, {"p/p.go": P_COMMITS[1]}, "second: Old renamed Mid")
+        self.g3 = self.commit(self.gofix, {"p/p.go": P_COMMITS[2]}, "third: Mid renamed New")
+        write_bytes(self.gofix / "p" / "p.go", (P_COMMITS[2] + "\nfunc Dirty() {}\n").encode())  # uncommitted (C66)
+        write_bytes(self.gofix / "p" / "new.go", b"package p\n\nfunc Fresh() {}\n")  # untracked (C66)
+        mod = {".gitignore": "records/\n", "go.mod": "module example.com/other\n\ngo 1.22\n"}
+        self.o1 = self.commit(self.other, {**mod, "o/o.go": O_COMMITS[0]}, "first")
+        self.o2 = self.commit(self.other, {"o/o.go": O_COMMITS[1]}, "second: Beta renamed Gamma")
+        self.n1 = self.commit(self.nomod, {".gitignore": "records/\n", "x/x.go": "package x\n\nfunc X() {}\n"}, "one")
+        self.commit(self.newgo, {".gitignore": "records/\n", "go.mod": "module example.com/newgo\n\ngo 1.999\n",
+                                 "p/p.go": "package p\n\nfunc F() {}\n"}, "one")
+        self.gdep = trees / "gdep"  # C91: its module requires a dependency the empty module cache lacks
+        self.gdep.mkdir()
+        fixture_git(self, self.gdep, "init", "-q")
+        self.commit(self.gdep, GDEP_FILES, "one")
+        self.modcache = self.root / "modcache"
+        self.modcache.mkdir()
+        self.gowork = self.root / "gowork" / "go.work"
+        write_bytes(self.gowork, b"go 1.22\n")
+        self.notree = self.root / "notree"
+        self.notree.mkdir()
+
+    def srec(self, name: str, text: str, repo: Path | None = None) -> Path:
+        """A symbol-mode record, written in repo's ignored records/ directory (gofix by default), so `self` is repo."""
+        path = (repo or self.gofix) / "records" / f"{name}.md"
+        write_bytes(path, text.encode("utf-8"))
+        return path
 
     @property
     def at(self) -> str:
@@ -1469,6 +2632,590 @@ def case_c45(mod: ModuleType, ctx: Context) -> str | None:
     return None
 
 
+# --- the symbol mode's cases (0004-MADR AR10; the PLAN's P3c) -------------------------------------------------------
+
+SUMMARY_RE = re.compile(r"^symbols: (?P<rec>.+): (?P<p>\d+) of (?P<t>\d+) pass, (?P<s>\d+) skipped, (?P<o>\d+) other$")
+WT = " in self's working tree"
+
+
+def count(out: str, rec: Path, which: str) -> int | None:
+    """One count of a record's summary line: p, t, s or o. A case reads only the count its row names (AR15, FIX-4)."""
+    for line in out.splitlines():
+        m = SUMMARY_RE.match(line)
+        if m and m.group("rec") == str(rec):
+            return int(m.group(which))
+    return None
+
+
+def summarised(out: str, rec: Path) -> bool:
+    """Whether the record's summary line was printed, whatever its counts."""
+    return any((m := SUMMARY_RE.match(line)) and m.group("rec") == str(rec) for line in out.splitlines())
+
+
+def marked(out: str) -> list[str]:
+    return [line for line in out.splitlines() if line.startswith(("FAIL ", "SKIP ", "OTHER "))]
+
+
+def line_no(text: str, needle: str, nth: int = 1) -> int:
+    """The line number of the nth line of text holding needle."""
+    hits = [n for n, line in enumerate(text.split("\n"), 1) if needle in line]
+    return hits[nth - 1] if len(hits) >= nth else 0
+
+
+def cite_line(kind: str, rec: Path, text: str, path: str, symbol: str, why: str, nth: int = 1) -> str:
+    return f"{kind} {rec}: {path} {symbol} (line {line_no(text, f'`{path}` `{symbol}`', nth)}): {why}"
+
+
+def symbols_run(mod: ModuleType, ctx: Context, name: str, text: str, wants: list[str], *flags: object,
+                repo: Path | None = None) -> str | None:
+    """One record in one --symbols run: its FAIL, SKIP and OTHER lines must be exactly wants, in that order, its summary
+    line printed (its counts are not read: a case reads only a count its row names), and the exit 1 when one is a FAIL,
+    else 0."""
+    rec = ctx.srec(name, text, repo)
+    rc, out, err = run_main(mod, ["--symbols", rec, *flags])
+    want_rc = 1 if any(w.startswith("FAIL ") for w in wants) else 0
+    return expect(rc == want_rc and marked(out) == [w.replace("<rec>", str(rec)) for w in wants]
+                  and summarised(out, rec), f"exit {rc}; want {want_rc}, the record's summary line and the lines "
+                                            f"{[w.replace('<rec>', '…') for w in wants]}, got {marked(out)!r}", out, err)
+
+
+def case_c46(mod: ModuleType, ctx: Context) -> str | None:
+    text = ("# C46\n\nProse cites `p/p.go` `F` in a sentence.\n\n| Where | What |\n| :--- | :--- |\n"
+            "| a cell | `p/p.go` `G` |\n\n* a list item citing `p/p.go` `T.M`\n* the next item\n\n"
+            "A cite wrapped across a soft line break, `p/q.go`\n`Helper`, is read whole.\n\n"
+            "Not cites: `runtime.rs` `x`, `v1.38.0` `types_gen.go`, ``p/p.go`` `Map`, and the second name of\n\n"
+            "`p/p.go` `F`, `Missing`.\n")
+    rec = ctx.srec("c46", text)
+    bare = ctx.srec("c46-none", "# C46, no cite\n\nOnly `p/p.go` alone, and `F`, `G` with no path.\n")
+    rc, out, err = run_main(mod, ["--symbols", rec, bare])
+    ok = (rc == 1 and count(out, rec, "t") == 5 and "Missing" not in out
+          and marked(out) == [f"FAIL {bare}: no symbol cites"])
+    if not ok:
+        return expect(False, f"exit {rc}; want 1, T 5 (got {count(out, rec, 't')}), no line naming Missing, and "
+                             "only the second record's no symbol cites", out, err)
+    crlf = ctx.srec("c46-crlf", text.replace("\n", "\r\n"))
+    runs = [run_main(mod, ["--symbols", r]) for r in (rec, crlf)]
+    same = [(rc, out.replace(str(r), "<rec>")) for (rc, out, _), r in zip(runs, (rec, crlf))]
+    return expect(same[0] == same[1] and same[0][0] == 0, f"LF and CRLF: {same!r}; want the same output, exit 0")
+
+
+def case_c47(mod: ModuleType, ctx: Context) -> str | None:
+    text = ("# C47\n\nOutside: `p/p.go` `F`.\n\n```\n`p/p.go` `Missing`\n<!-- symbols: at nosuch -->\n```\n\n"
+            "~~~go title\n`p/p.go` `Missing`\n<!-- symbols: at nosuch -->\n~~~\n\nAfter: `p/p.go` `g`.\n")
+    rec = ctx.srec("c47", text)
+    rc, out, err = run_main(mod, ["--symbols", rec])
+    return expect(rc == 0 and not marked(out) and count(out, rec, "t") == 2,
+                  f"exit {rc}; want 0, no line, T 2 (got {count(out, rec, 't')})", out, err)
+
+
+def case_c48(mod: ModuleType, ctx: Context) -> str | None:
+    text = "# C48\n\n`p/p.go` `Missing`\n\n`p/p.go` `T.Missing`\n\n`p/p.go` `F`\n"
+    rec = ctx.srec("c48", text)
+    rc, out, err = run_main(mod, ["--symbols", rec])
+    wants = [cite_line("FAIL", rec, text, "p/p.go", "Missing", "no symbol Missing in p" + WT),
+             cite_line("FAIL", rec, text, "p/p.go", "T.Missing", "no method or field T.Missing in p" + WT)]
+    return expect(rc == 1 and marked(out) == wants and count(out, rec, "p") == 1 and count(out, rec, "t") == 3,
+                  f"exit {rc}; want 1, the two lines, and 1 of 3 pass (got P {count(out, rec, 'p')})", out, err)
+
+
+def case_c49(mod: ModuleType, ctx: Context) -> str | None:
+    text = (f"# C49\n\n<!-- symbols: at {ctx.g1} -->\n\n`p/p.go` `Old`\n\n<!-- symbols: end -->\n\n"
+            "Outside: `p/p.go` `Old`\n\n`p/p.go` `New`\n\n`p/gone.go` `f`\n")
+    return symbols_run(mod, ctx, "c49", text, [cite_line("FAIL", Path("<rec>"), text, "p/p.go", "Old",
+                                                         "no symbol Old in p" + WT, 2),
+                                               cite_line("FAIL", Path("<rec>"), text, "p/gone.go", "f",
+                                                         "no symbol f in p" + WT)])
+
+
+def case_c50(mod: ModuleType, ctx: Context) -> str | None:
+    text = ("# C50\n\n`p/p_test.go` `helperOnlyInTest`\n\n`p/p_test.go` `TestGone`\n\n`p/p.go` `helperOnlyInTest`\n\n"
+            "`p/gone_test.go` `helperOnlyInTest`\n")
+    rec = Path("<rec>")
+    return symbols_run(mod, ctx, "c50", text, [
+        cite_line("FAIL", rec, text, "p/p_test.go", "TestGone", "no declaration of TestGone in p/p_test.go" + WT),
+        cite_line("FAIL", rec, text, "p/p.go", "helperOnlyInTest", "no symbol helperOnlyInTest in p" + WT)])
+
+
+def case_c51(mod: ModuleType, ctx: Context) -> str | None:
+    names = ["t", "t.m", "t.pm", "m", "T.f", "I.Do", "g", "v", "C"]
+    text = "# C51\n\n" + "".join(f"`p/p.go` `{n}`\n\n`p/gone.go` `{n}`\n\n" for n in names)
+    return symbols_run(mod, ctx, "c51", text, [])
+
+
+def case_c52(mod: ModuleType, ctx: Context) -> str | None:
+    return symbols_run(mod, ctx, "c52", "# C52\n\n`p/p.go` `G`\n\n`p/p.go` `G.Get`\n\n`p/p.go` `Map`\n", [])
+
+
+def case_c53(mod: ModuleType, ctx: Context) -> str | None:
+    text = "# C53\n\n`p/p.go` `Helper`\n\n`p/gone.go` `F`\n"
+    return symbols_run(mod, ctx, "c53", text, [cite_line(
+        "FAIL", Path("<rec>"), text, "p/p.go", "Helper", f"Helper is not declared in p/p.go{WT}; declared in p/q.go")])
+
+
+def case_c54(mod: ModuleType, ctx: Context) -> str | None:
+    text = "# C54\n\n`p/w_windows.go` `WinOnly`\n\n`p/tag.go` `Tagged`\n\n`p/w_windows.go` `NotThere`\n"
+    return symbols_run(mod, ctx, "c54", text, [cite_line("FAIL", Path("<rec>"), text, "p/w_windows.go", "NotThere",
+                                                         "no symbol NotThere in p" + WT)])
+
+
+C55_LINE = "syntax does not parse in self's working tree: syntax/s.go:3:9: expected ')', found '{'"
+
+
+def case_c55(mod: ModuleType, ctx: Context) -> str | None:
+    text = "# C55\n\n`broken/b.go` `B`\n\n`syntax/s.go` `S`\n"
+    rec = ctx.srec("c55", text)
+    rc, out, err = run_main(mod, ["--symbols", rec])
+    lines = marked(out)
+    head = f"FAIL {rec}: syntax/s.go S (line {line_no(text, '`S`')}): "
+    return expect(rc == 1 and len(lines) == 1 and lines[0].startswith(head + C55_LINE),
+                  f"exit {rc}; want 1 and one line beginning {C55_LINE!r}", out, err)
+
+
+def case_c56(mod: ModuleType, ctx: Context) -> str | None:
+    text = (f"# C56\n\n`nested/n/n.go` `N`\n\n<!-- symbols: at {ctx.n1} in nomod -->\n\n`x/x.go` `X`\n\n"
+            "<!-- symbols: end -->\n\n`nested/n/n.go` `Nope`\n")
+    rec = Path("<rec>")
+    return symbols_run(mod, ctx, "c56", text, [
+        cite_line("FAIL", rec, text, "x/x.go", "X", f"no go.mod above x at nomod {ctx.n1}"),
+        cite_line("FAIL", rec, text, "nested/n/n.go", "Nope", "no symbol Nope in nested/n" + WT)],
+        "--repo", f"nomod={ctx.nomod}")
+
+
+def case_c57(mod: ModuleType, ctx: Context) -> str | None:
+    text = (f"# C57\n\n`types_gen.go` `SubagentUpdate`\n\n`vendorx/x.go` `X`\n\n`docs/a.go` `X`\n\n`p/nosuch/x.go` `X`\n\n"
+            f"<!-- symbols: at {ctx.o1} in other -->\n\n`zz/x.go` `X`\n\n<!-- symbols: end -->\n")
+    rec = ctx.srec("c57", text)
+    rc, out, err = run_main(mod, ["--symbols", rec, "--repo", f"other={ctx.other}"])
+    wants = [cite_line("OTHER", rec, text, "types_gen.go", "SubagentUpdate", ". holds no Go package" + WT),
+             cite_line("OTHER", rec, text, "vendorx/x.go", "X", "vendorx holds no Go package" + WT),
+             cite_line("OTHER", rec, text, "docs/a.go", "X", "docs holds no Go package" + WT),
+             cite_line("FAIL", rec, text, "p/nosuch/x.go", "X", "p/nosuch is not a directory" + WT),
+             cite_line("FAIL", rec, text, "zz/x.go", "X", f"zz holds no Go package at other {ctx.o1}")]
+    return expect(rc == 1 and marked(out) == wants and count(out, rec, "o") == 3,
+                  f"exit {rc}; want 1, the five lines and O 3 (got {count(out, rec, 'o')})", out, err)
+
+
+def case_c58(mod: ModuleType, ctx: Context) -> str | None:
+    rec = ctx.srec("c58", "# C58\n\n`p/p.go` `F`\n")
+    env = {**os.environ, "PATH": str(ctx.scratch("c58-empty-path"))}
+    proc = subprocess.run([sys.executable, str(mod.__file__), "--symbols", str(rec)], cwd=ctx.scratch("c58"),
+                          env=env, capture_output=True, text=True, timeout=120)
+    if not (proc.returncode == 2 and "check_claims.py: cannot run go: not on PATH" in proc.stderr.splitlines()
+            and "Traceback" not in proc.stderr and "symbols:" not in proc.stdout):
+        return expect(False, f"no go for --symbols: exit {proc.returncode}; want 2 and the PATH line",
+                      proc.stdout, proc.stderr)
+    git_dir = Path(shutil.which("git")).parent
+    if shutil.which("go", path=str(git_dir)):
+        ctx.notes["C58"] = "the --self-test input not run: git's directory holds go on this host"
+        return None
+    env = {**os.environ, "PATH": str(git_dir), SELFTEST_CHILD: "1"}
+    proc = subprocess.run([sys.executable, str(mod.__file__), "--self-test"], cwd=ctx.scratch("c58b"), env=env,
+                          capture_output=True, text=True, timeout=120)
+    return expect(proc.returncode == 2 and "FAIL self-test: go must be on PATH" in proc.stdout.splitlines()
+                  and "Traceback" not in proc.stderr,
+                  f"--self-test with git and no go: exit {proc.returncode}; want 2 and the go line",
+                  proc.stdout, proc.stderr)
+
+
+def case_c59(mod: ModuleType, ctx: Context) -> str | None:
+    marks = ctx.scratch("c59")  # a fresh stand-in argument list each run, so no cache entry is ever shared (C77)
+    text = (f"# C59\n\n`p/gone.go` `F`\n\n`p/p.go` `G`\n\n<!-- symbols: at {ctx.g3} -->\n\n`p/p.go` `F`\n\n"
+            "<!-- symbols: end -->\n")
+    rec = ctx.srec("c59", text)
+    saved = mod.GO, mod.GO_TIMEOUT
+    try:
+        mod.GO, mod.GO_TIMEOUT = [sys.executable, str(ctx.helpers / "hanggo.py"), str(marks), str(ctx.gofix)], 2.0
+        rc, out, err = run_main(mod, ["--symbols", rec])
+    finally:
+        mod.GO, mod.GO_TIMEOUT = saved
+    wants = [cite_line("FAIL", rec, text, "p/gone.go", "F", "go doc timed out after 2 s"),
+             cite_line("FAIL", rec, text, "p/p.go", "G", "not run: go doc timed out after 2 s earlier in this tree")]
+    problem = expect(rc == 1 and marked(out) == wants, f"exit {rc}; want 1, F timed out, G not run, the region's "
+                                                       "F checked", out, err)
+    return problem or process_gone(marks / "hang.pid", "hanggo.py")
+
+
+def git_state(repo: Path) -> tuple[bytes, bool]:
+    proc = subprocess.run(["git", "-C", str(repo), "status", "--porcelain"], capture_output=True, check=False)
+    return proc.stdout, (repo / ".git" / "worktrees").exists()
+
+
+def case_c60(mod: ModuleType, ctx: Context) -> str | None:
+    unknown = "0123456789abcdef0123456789abcdef01234567"
+    text = (f"# C60\n\n<!-- symbols: at {ctx.g1} -->\n\n`p/p.go` `Old`\n\n<!-- symbols: at {ctx.g2} -->\n\n"
+            f"`p/p.go` `Mid`\n\n<!-- symbols: end -->\n\n`p/p.go` `New`\n\n<!-- symbols: at {unknown} -->\n\n"
+            "`p/p.go` `F`\n\n<!-- symbols: end -->\n")
+    before = git_state(ctx.gofix)
+    holders = ctx.scratch("c60-checkouts")
+    saved = mod.CHECKOUT_DIR
+    try:
+        mod.CHECKOUT_DIR = holders
+        problem = symbols_run(mod, ctx, "c60", text, [cite_line("FAIL", Path("<rec>"), text, "p/p.go", "F",
+                                                                f"revision {unknown} not in self")])
+    finally:
+        mod.CHECKOUT_DIR = saved
+    left = sorted(p.name for p in holders.iterdir())
+    return problem or expect(git_state(ctx.gofix) == before and not before[1] and not left,
+                             f"after the run: status and worktrees {git_state(ctx.gofix)!r}, before {before!r}; "
+                             f"checkouts left {left}")
+
+
+def case_c61(mod: ModuleType, ctx: Context) -> str | None:
+    text = (f"# C61\n\n<!-- symbols: end -->\n\n`p/p.go` `F`\n\n<!-- symbols: at -->\n<!-- symbols: maybe -->\n"
+            f"<!-- symbols: at x\n\nThe marker `<!-- symbols: end -->` in a code span is prose.\n\n"
+            f"<!-- symbols: at {ctx.g1} -->\n\n`p/p.go` `Old`\n")
+    at = line_no(text, f"at {ctx.g1}")
+    wants = [f"FAIL <rec>: line {line_no(text, 'end -->')}: symbols: end with no region open",
+             f"FAIL <rec>: line {line_no(text, 'at -->')}: malformed marker",
+             f"FAIL <rec>: line {line_no(text, 'maybe')}: malformed marker",
+             f"FAIL <rec>: line {line_no(text, 'at x')}: malformed marker",
+             f"FAIL <rec>: line {at}: history region opened here is not closed"]
+    return symbols_run(mod, ctx, "c61", text, wants)
+
+
+def case_c61b(mod: ModuleType, ctx: Context) -> str | None:
+    looks = ["<!--symbols: end-->", "<!-- Symbols: at x -->", "<!--  symbols: names -->", "<!-- symbolsx -->"]
+    text = ("# C61b\n\n`p/p.go` `F`\n\n" + "".join(f"{look}\n\n" for look in looks)
+            + "In a sentence, `<!--symbols: end-->` is prose.\n")
+    wants = [f"FAIL <rec>: line {line_no(text, look)}: malformed marker" for look in looks]
+    return symbols_run(mod, ctx, "c61b", text, wants)
+
+
+PHASES = "### P1. First\n\n### P2. Second\n\n"
+NAMES = "<!-- symbols: names -->\n\n| Symbol | Package | Built in | Deleted in |\n| :--- | :--- | :--- | :--- |\n"
+
+
+def case_c62(mod: ModuleType, ctx: Context) -> str | None:
+    text = (f"# C62\n\n{PHASES}{NAMES}| `Tree` | `p` | P1 | — |\n"
+            "| `Tree.Admit`, `Tree.Stop` (see `NotAName`) | `p` | P1 | — |\n\n"
+            "`p/tree.go` `Tree.Admit`\n\n`p/tree.go` `Tree.Wait`\n\n`p/p.go` `NotAName`\n")
+    rec = ctx.srec("c62", text)
+    second = ctx.srec("c62-second", "# C62, a second record\n\n`p/tree.go` `Tree.Stop`\n")
+    rc, out, err = run_main(mod, ["--symbols", rec, second, "--built", ""])
+    not_built = "built in P1, not built"
+    wants = [cite_line("SKIP", rec, text, "p/tree.go", "Tree.Admit", not_built),
+             cite_line("SKIP", rec, text, "p/tree.go", "Tree.Wait", not_built),
+             cite_line("FAIL", rec, text, "p/p.go", "NotAName", "no symbol NotAName in p" + WT),
+             f"SKIP {second}: p/tree.go Tree.Stop (line 3): {not_built}"]
+    if not (rc == 1 and marked(out) == wants):
+        return expect(False, f"--built '': exit {rc}; want 1, three SKIP lines and NotAName failing", out, err)
+    rc, out, err = run_main(mod, ["--symbols", rec, second, "--built", "P1"])
+    return expect(rc == 1 and marked(out) == [wants[2]], f"--built P1: exit {rc}; want 1, NotAName alone failing",
+                  out, err)
+
+
+def case_c63(mod: ModuleType, ctx: Context) -> str | None:
+    text = (f"# C63\n\n{PHASES}{NAMES}| `Gone` | `p` | — | P2 |\n| `Temp` | `p` | P1 | P2 |\n\n"
+            "`p/p.go` `Gone`\n\n`p/p.go` `Temp`\n")
+    problem = symbols_run(mod, ctx, "c63", text, [cite_line("SKIP", Path("<rec>"), text, "p/p.go", "Temp",
+                                                            "built in P1 and deleted in P2")],
+                          "--built", "P1,P2", "--deleted-at", ctx.g1)
+    if problem:
+        return problem
+    rc, out, err = run_main(mod, ["--symbols", ctx.gofix / "records" / "c63.md", "--built", "P1,P2"])
+    want = "check_claims.py: --deleted-at REV is needed: names deleted in a built phase are cited"
+    return expect(rc == 2 and want in err.splitlines() and not marked(out),
+                  f"no --deleted-at: exit {rc}; want 2 and {want!r}", out, err)
+
+
+def case_c64(mod: ModuleType, ctx: Context) -> str | None:
+    text = f"# C64\n\n{PHASES}{NAMES}| `Never` | `p` | P1 | — |\n\n`p/p.go` `F`\n"
+    row = line_no(text, "`Never`")
+    return symbols_run(mod, ctx, "c64", text, [f"FAIL <rec>: line {row}: names row: Never is built in P1, which is "
+                                               f"built, but no symbol Never in p{WT}"], "--built", "P1")
+
+
+def case_c65(mod: ModuleType, ctx: Context) -> str | None:
+    rec = ctx.srec("c65", "# C65\n\n`p/p.go` `F`\n")
+    # Each input passes only when stderr names its own flag or value (P3c build pass 3, AR17): the tool's refusals by
+    # their text; the flags argparse refuses in P3c by argparse's own line, which names the flag and not its value.
+    named = [(["--symbols", "--built", "P1,phase2"], "phase2"), (["--built", "P1"], "--built"),
+             (["--symbols", "--format", "index"], "--format"), (["--symbols", "--placeholder", "<a>=b"], "--placeholder")]
+    unknown = [(["--symbol", "p/p.go:F"], "--symbol"), (["--phase", "P1"], "--phase"), (["--files"], "--files")]
+    unknown += [(["--symbol", value], "--symbol") for value in ("/abs/p.go:F", "../p.go:F", "p\\p.go:F", "p/p.go")]
+    for flags, name in named + unknown:
+        rc, out, err = run_main(mod, [*flags, rec])
+        if (flags, name) in unknown:
+            names = any(line.endswith(f"error: unrecognized arguments: {name}") for line in err.splitlines())
+        else:
+            names = name in err
+        if not (rc == 2 and names and "symbols:" not in out and "claims:" not in out):
+            return expect(False, f"{flags}: exit {rc}; want 2, stderr naming {name!r}, nothing checked", out, err)
+    return None
+
+
+def case_c66(mod: ModuleType, ctx: Context) -> str | None:
+    text = "# C66\n\n`p/p.go` `Dirty`\n\n`p/new.go` `Fresh`\n"
+    files = [ctx.gofix / "p" / "p.go", ctx.gofix / "p" / "new.go"]
+    before = ([f.read_bytes() for f in files], git_state(ctx.gofix))
+    problem = symbols_run(mod, ctx, "c66", text, [])
+    rec = Path("<rec>")
+    problem = problem or symbols_run(mod, ctx, "c66", text, [
+        cite_line("FAIL", rec, text, "p/p.go", "Dirty", "no symbol Dirty in p at self HEAD"),
+        cite_line("FAIL", rec, text, "p/new.go", "Fresh", "no symbol Fresh in p at self HEAD")], "--rev", "self=HEAD")
+    after = ([f.read_bytes() for f in files], git_state(ctx.gofix))
+    return problem or expect(after == before and not before[1][1], "the working tree, its status or .git/worktrees "
+                                                                   "changed")
+
+
+def case_c67(mod: ModuleType, ctx: Context) -> str | None:
+    text = (f"# C67\n\n{PHASES}{NAMES}| `Alpha` | `o` | P1 | — |\n\n<!-- symbols: at {ctx.o1} in other -->\n\n"
+            f"`o/o.go` `Alpha`\n\n`o/o.go` `Beta`\n\n<!-- symbols: end -->\n\n<!-- symbols: at {ctx.o1} in missing -->\n\n"
+            "Missing: `o/o.go` `Alpha`\n\n<!-- symbols: end -->\n")
+    rec = Path("<rec>")
+    gone = cite_line("FAIL", rec, text, "o/o.go", "Alpha", "no checkout of missing (pass --repo missing=DIR)", 2)
+    for flags in (["--repo", f"other={ctx.other}"], []):
+        problem = symbols_run(mod, ctx, "c67", text, [gone], *flags)
+        if problem:
+            return f"{flags or 'found by the search'}: {problem}"
+    return symbols_run(mod, ctx, "c67", text, [
+        cite_line("FAIL", rec, text, "o/o.go", "Beta", f"no symbol Beta in o at other {ctx.o2}"), gone],
+        "--rev", f"other={ctx.o2}")
+
+
+def case_c77(mod: ModuleType, ctx: Context) -> str | None:
+    marks = ctx.scratch("c77")
+    stand = [sys.executable, str(ctx.helpers / "hanggo.py"), str(marks), str(ctx.gofix), "doc", "-u", "-c", "./p", "F"]
+    real = [*mod.GO, "env", "GOVERSION"]
+    saved = mod.TOOL_CACHE, mod.TOOL_REAL
+    cache: dict = {}  # a fresh cache: this case's own, never the run's shared one (AR15; ratified, AR17)
+    try:
+        mod.TOOL_CACHE, mod.TOOL_REAL = cache, tuple(mod.GO)
+        for _ in range(2):
+            mod.tool_call(stand, ctx.gofix, 2.0)
+        ran = len((marks / "hang.count").read_text()) if (marks / "hang.count").exists() else 0
+        got = [mod.tool_call(real, ctx.gofix, limit) for limit in (120.0, 60.0, 120.0)]
+    finally:
+        mod.TOOL_CACHE, mod.TOOL_REAL = saved
+    stored = sorted(key[3] for key in cache if list(key[0]) == real)
+    # The third call is served from the cache: it returns the very tuple the first stored (P3c build pass 3, AR17).
+    served = got[2] is got[0] and got[1] is not got[0]
+    problem = expect(ran == 2 and stored == [60.0, 120.0] and served and not any(list(key[0]) == stand for key in cache),
+                     f"the stand-in ran {ran} times (want 2); the real go's entries {stored} (want [60.0, 120.0]); the "
+                     f"third call served from the cache: {served} (want True)")
+    return problem or process_gone(marks / "hang.pid", "hanggo.py")
+
+
+def case_c78(mod: ModuleType, ctx: Context) -> str | None:
+    names = ["Long", "LongerName", "Lon", "T.Name", "T.NameX", "T.Nam", "Two", "Tw"]
+    text = "# C78\n\n" + "".join(f"`shapes/shapes.go` `{n}`\n\n" for n in names)
+    rec = Path("<rec>")
+    return symbols_run(mod, ctx, "c78", text, [
+        cite_line("FAIL", rec, text, "shapes/shapes.go", "Lon", "no symbol Lon in shapes" + WT),
+        cite_line("FAIL", rec, text, "shapes/shapes.go", "T.Nam", "no method or field T.Nam in shapes" + WT),
+        cite_line("FAIL", rec, text, "shapes/shapes.go", "Tw", "no symbol Tw in shapes" + WT)])
+
+
+def case_c79(mod: ModuleType, ctx: Context) -> str | None:
+    names = ["G.Inner", "H", "T.E", "T.Q", "A"]
+    text = ("# C79\n\n" + "".join(f"`shapes/shapes.go` `{n}`\n\n" for n in names) + "`shapes/gone.go` `T.E`\n\n"
+            + "".join(f"`shapes/shapes.go` `{n}`\n\n" for n in ("T.X", "T.Promoted", "A.Promoted")))
+    rec, path = Path("<rec>"), "shapes/shapes.go"
+    return symbols_run(mod, ctx, "c79", text, [
+        cite_line("FAIL", rec, text, path, "T.X", "X is promoted into T from E; cite E.X"),
+        cite_line("FAIL", rec, text, path, "T.Promoted", "Promoted is promoted into T from E; cite E.Promoted"),
+        cite_line("FAIL", rec, text, path, "A.Promoted", "A is an alias of E; cite E.Promoted")])
+
+
+def case_c80(mod: ModuleType, ctx: Context) -> str | None:
+    text = "# C80\n\n`tagonly/t.go` `W`\n\n`tagonly/gone.go` `W`\n\n`tagonly/t.go` `Nope`\n\n`syntax/s.go` `S`\n"
+    rec = ctx.srec("c80", text)
+    rc, out, err = run_main(mod, ["--symbols", rec])
+    nope = cite_line("FAIL", rec, text, "tagonly/t.go", "Nope",
+                     f"no symbol Nope in tagonly{WT} (no package for this system; its files searched)")
+    syntax = f"FAIL {rec}: syntax/s.go S (line {line_no(text, '`S`')}): {C55_LINE}"
+    lines = marked(out)
+    # Laid out under A10: a syntax-error line, when there is one, must be C55's; under C55's plant there is none.
+    rest = [line for line in lines if line != nope]
+    leaks = [str(ctx.gofix), os.path.realpath(ctx.gofix), str(Path.home()), "example.com/gofix"]
+    shown = (out + err).replace(str(rec), "<rec>")  # the record's own path is the caller's, not go's
+    leaked = [leak for leak in leaks for line in shown.splitlines()
+              if leak in line and not line.startswith("check_claims.py: go-shared")]
+    return expect(rc == 1 and nope in lines and all(line.startswith(syntax) for line in rest) and len(rest) <= 1
+                  and not leaked, f"exit {rc}; want 1, Nope's line, at most C55's syntax line, no leak (leaked "
+                                  f"{len(leaked)})", out, err)
+
+
+def case_c81(mod: ModuleType, ctx: Context) -> str | None:
+    text = (f"# C81\n\n{PHASES}{NAMES}| `Helper` | `p` | P15 | — |\n| `Map` | `p` | — | P16 |\n"
+            "| `X1` | `pp` | — | P2 |\n| `X2` | `docs` | — | P2 |\n\n`p/q.go` `Helper`\n\n`p/p.go` `Map`\n")
+    rows = [f"FAIL <rec>: line {line_no(text, '`Helper` |')}: names row: built in P15, which is no phase heading of the "
+            "records named",
+            f"FAIL <rec>: line {line_no(text, '`Map` |')}: names row: deleted in P16, which is no phase heading of the "
+            "records named",
+            f"FAIL <rec>: line {line_no(text, '`pp`')}: names row: Package pp is not a directory of self holding Go files",
+            f"FAIL <rec>: line {line_no(text, '`docs`')}: names row: Package docs is not a directory of self holding Go "
+            "files"]
+    problem = symbols_run(mod, ctx, "c81", text, rows)
+    if problem:
+        return f"no --built: {problem}"
+    return symbols_run(mod, ctx, "c81", text, ["FAIL --built: P15 is no phase heading of the records named", *rows],
+                       "--built", "P1,P15")
+
+
+def case_c82(mod: ModuleType, ctx: Context) -> str | None:
+    probe = subprocess.run(["git", "-C", str(ctx.notree), "rev-parse", "--show-toplevel"], capture_output=True)
+    if probe.returncode == 0:
+        return f"the scratch directory is in a work tree ({first_line(probe.stdout.decode())}): the case cannot run here"
+    text = "# C82\n\n`p/p.go` `F`\n\n`p/p.go` `Missing`\n"
+    orig = ctx.srec("c82", text)
+    copy = ctx.notree / "c82.md"
+    write_bytes(copy, text.encode())
+    rc_a, out_a, _ = run_main(mod, ["--symbols", orig])
+    rc_b, out_b, err_b = run_main(mod, ["--symbols", copy, "--repo", f"self={ctx.gofix}"])
+    if not (rc_a == rc_b == 1 and out_a.replace(str(orig), "<rec>") == out_b.replace(str(copy), "<rec>")):
+        return expect(False, f"with --repo self=: exit {rc_b}; want the original's output (exit {rc_a})", out_b, err_b)
+    rc, out, err = run_main(mod, ["--symbols", copy])
+    want = f"check_claims.py: {copy} is in no git work tree: pass --repo self=DIR"
+    if not (rc == 2 and want in err.splitlines()):
+        return expect(False, f"no --repo self=: exit {rc}; want 2 and {want!r}", out, err)
+    theirs = ctx.srec("c82", "# C82, other\n\n`o/o.go` `Alpha`\n", ctx.other)
+    rc, out, err = run_main(mod, ["--symbols", orig, theirs])
+    want = "check_claims.py: the records are in two work trees: pass --repo self=DIR"
+    return expect(rc == 2 and want in err.splitlines(), f"two work trees: exit {rc}; want 2 and {want!r}", out, err)
+
+
+def case_c83(mod: ModuleType, ctx: Context) -> str | None:
+    rec = ctx.srec("c83", "# C83\n\n`p/p.go` `F`\n\nAgain: `p/p.go` `F`\n", ctx.newgo)
+    rc, out, err = run_main(mod, ["--symbols", rec])
+    lines = [line for line in err.splitlines() if line.strip()]
+    want = re.compile(r"check_claims\.py: \./go\.mod needs go >= 1\.999; this go is go\S+ \(GOTOOLCHAIN=local\)")
+    return expect(rc == 2 and len(lines) == 1 and want.fullmatch(lines[0]) is not None and not marked(out)
+                  and "symbols:" not in out, f"exit {rc}; want 2 and the one go.mod line on stderr", out, err)
+
+
+def case_c84(mod: ModuleType, ctx: Context) -> str | None:
+    text = "# C84\n\n`p/p.go` `F`\n\n`p/gone.go` `Tagged`\n"
+    rec = ctx.srec("c84", text)
+    base = {k: v for k, v in os.environ.items() if k not in ("GOWORK", "GOFLAGS")}
+    runs = []
+    for env in ({**base, "GOWORK": str(ctx.gowork), "GOFLAGS": "-tags=integration"}, base):
+        proc = subprocess.run([sys.executable, str(mod.__file__), "--symbols", str(rec)], cwd=ctx.scratch("c84"),
+                              env=env, capture_output=True, text=True, timeout=120)
+        runs.append((proc.returncode, proc.stdout))
+    want = [cite_line("FAIL", rec, text, "p/gone.go", "Tagged", "no symbol Tagged in p" + WT)]
+    return expect(runs[0] == runs[1] and runs[1][0] == 1 and marked(runs[1][1]) == want,
+                  f"with the caller's GOWORK and GOFLAGS: {runs[0][0]} {marked(runs[0][1])}; with neither: "
+                  f"{runs[1][0]} {marked(runs[1][1])}; want the same, exit 1, Tagged alone failing")
+
+
+def case_c89(mod: ModuleType, ctx: Context) -> str | None:
+    rec = ctx.srec("c89", "# C89\n\n`p/p.go` `F`\n\n`p/p.go` `Missing`\n")
+    missing, afile = ctx.root / "c89-nosuch", ctx.gofix / "go.mod"
+    top = "not the top level of a git work tree"
+    inputs = [("self", missing, "no such directory"), ("self", afile, "not a directory"), ("self", ctx.gofix / "p", top),
+              ("self", ctx.notree, top), ("other", missing, "no such directory"), ("other", afile, "not a directory")]
+    for name, value, why in inputs:
+        rc, out, err = run_main(mod, ["--symbols", rec, "--repo", f"{name}={value}"])
+        want = f"check_claims.py: --repo {name}={value}: {why}"
+        if not (rc == 2 and [line for line in err.splitlines() if line.strip()] == [want] and not marked(out)
+                and "symbols:" not in out):
+            return expect(False, f"--repo {name}={value}: exit {rc}; want 2, only {want!r}, nothing checked", out, err)
+    return None
+
+
+def case_c90(mod: ModuleType, ctx: Context) -> str | None:
+    text = (f"# C90\n\n{PHASES}{NAMES}| `Gone` | `p` | — | P2 |\n\n<!-- symbols: at {ctx.g1} -->\n\n`p/p.go` `Old`\n\n"
+            f"<!-- symbols: end -->\n\n<!-- symbols: at {ctx.o1} in other -->\n\n`o/o.go` `Beta`\n\n<!-- symbols: end -->\n\n"
+            "`p/p.go` `Gone`\n\n`p/p.go` `Missing`\n")
+    rec = ctx.srec("c90", text)
+    trees = ctx.gofix.parent
+    # One checkout of gofix at <first> serves the region, --deleted-at and --rev; one of other serves `in other`.
+    common = ["--symbols", rec, "--built", "P1,P2", "--deleted-at", ctx.g1, "--rev", f"self={ctx.g1}"]
+    twin = run_main(mod, [*common, "--repo", f"self={ctx.gofix}", "--repo", f"other={ctx.other}"])
+    if not summarised(twin[1], rec):
+        return expect(False, f"the absolute run: exit {twin[0]}; want its summary line", twin[1], twin[2])
+    here = os.getcwd()
+    try:
+        os.chdir(trees)  # the relative paths are read from the directory holding the trees (AR10)
+        for relative in (["--repo", "self=gofix", "--repo", "other=other"], ["--repo", "self=gofix", "--search", "."],
+                         ["--repo", "self=gofix"]):
+            got = run_main(mod, [*common, *relative])
+            if got[:2] != twin[:2]:
+                return expect(False, f"{relative}: exit {got[0]}, the absolute run's {twin[0]}; want its output, its "
+                                     f"FAIL lines {fails(twin[1])!r}", got[1], got[2])
+    finally:
+        os.chdir(here)
+    return None
+
+
+def case_c91(mod: ModuleType, ctx: Context) -> str | None:
+    text = "# C91\n\n`p/p.go` `T.E`\n\n`p/p.go` `Missing`\n\n`p/p.go` `T.Nope`\n"
+    rec = Path("<rec>")
+    saved = os.environ.get("GOMODCACHE")
+    os.environ["GOMODCACHE"] = str(ctx.modcache)  # empty: go prints its lookup warning first, and fetches nothing
+    try:
+        return symbols_run(mod, ctx, "c91", text, [
+            cite_line("FAIL", rec, text, "p/p.go", "Missing", "no symbol Missing in p" + WT),
+            cite_line("FAIL", rec, text, "p/p.go", "T.Nope", "no method or field T.Nope in p" + WT)], repo=ctx.gdep)
+    finally:
+        if saved is None:
+            os.environ.pop("GOMODCACHE", None)
+        else:
+            os.environ["GOMODCACHE"] = saved
+
+
+def case_c92(mod: ModuleType, ctx: Context) -> str | None:
+    text = ("# C92\n\n`p/p.go` `F`\n\n```x``` is inline code, not a fence.\n\n`p/p.go` `g`\n\n```go\n`p/p.go` `Missing`\n\n"
+            "Still in the open fence.\n")
+    rec = ctx.srec("c92", text)
+    rc, out, err = run_main(mod, ["--symbols", rec])
+    want = [f"FAIL {rec}: line {line_no(text, '```go')}: code fence opened here is not closed"]
+    return expect(rc == 1 and marked(out) == want and count(out, rec, "t") == 2 and "Missing" not in out,
+                  f"exit {rc}; want 1, only {want!r}, T 2 (got {count(out, rec, 't')}), no line naming Missing", out, err)
+
+
+def case_c93(mod: ModuleType, ctx: Context) -> str | None:
+    """A names row's own check called directly (as C68 calls the parser): with the tree marked hung; unmarked; and with
+    go doc itself timing out through a stand-in seam that takes no limit, so C59's plant (the limit not passed) leaves
+    this case holding (A10)."""
+    opts = mod.SymbolOptions(repos={}, revs={}, search=[], built=["P1"], deleted_at=None)
+    row = mod.NamesRow(line=11, symbols=["helperOnlyInTest"], package="p", built="P1", deleted=None)
+    real = mod.tool_call
+
+    def timing_out(argv: list[str], cwd: Path | None, timeout: float | None,
+                   goos: str | None = None) -> tuple[int | None, bytes, bytes, str | None]:
+        if "doc" in argv:
+            return None, b"", b"", "timed out after 2 s"  # as run_bounded reports a timeout (AR7)
+        return real(argv, cwd, timeout, goos)
+
+    got, marks = [], []
+    for hung, seam in (("go doc timed out after 2 s", real), (None, real), (None, timing_out)):
+        checker = mod.Symbols(opts, mod.Git(), ctx.gofix, None)
+        try:
+            tree = checker.self_tree
+            tree.go_hung = hung  # as AR7's bound marks a tree whose go doc timed out
+            mod.tool_call = seam
+            got.append(checker.own(row, "helperOnlyInTest", tree, "."))
+            marks.append(tree.go_hung)
+        finally:
+            mod.tool_call = real
+            checker.close()
+    head = "names row: helperOnlyInTest is built in P1, which is built, but "
+    want = [("fail", head + "not run: go doc timed out after 2 s earlier in this tree"), ("pass", None),
+            ("fail", head + "go doc timed out after 2 s")]
+    return expect(got == want and marks[2] == "go doc timed out after 2 s",
+                  f"the own check, go marked hung, not, and go doc timing out: {got!r}, the last tree marked "
+                  f"{marks[2]!r}; want {want!r}, marked 'go doc timed out after 2 s'")
+
+
+def case_c94(mod: ModuleType, ctx: Context) -> str | None:
+    rec = ctx.srec("c94", f"# C94\n\n{PHASES}{NAMES}| `Helper` | `p` | P1 | — |\n\n`p/q.go` `Helper`\n")
+    seconds = [rec, rec.parent / ".." / "records" / rec.name]
+    upper = rec.with_name(rec.name.upper())  # the same file where the file system folds case, probed here (C94)
+    if upper.exists() and os.path.samefile(upper, rec):
+        seconds.append(upper)
+    else:
+        ctx.notes["C94"] = "the upper-case run not made: this file system does not fold case"
+    for second in seconds:
+        rc, out, err = run_main(mod, ["--symbols", rec, second, "--built", "P1"])
+        want = f"check_claims.py: {second}: named twice (the same file as {rec})"
+        if not (rc == 2 and [line for line in err.splitlines() if line.strip()] == [want] and not marked(out)
+                and "symbols:" not in out):
+            return expect(False, f"{second} after {rec}: exit {rc}; want 2, only {want!r}, nothing checked", out, err)
+    return None
+
+
 CASES = {
     "C1": case_c1, "C2": case_c2, "C3": case_c3, "C3b": case_c3b, "C4": case_c4, "C9": case_c9, "C10": case_c10,
     "C11": case_c11, "C12": case_c12, "C13": case_c13, "C14": case_c14, "C20": case_c20, "C21": case_c21,
@@ -1476,6 +3223,13 @@ CASES = {
     "C29": case_c29, "C30": case_c30, "C31": case_c31, "C32": case_c32, "C33": case_c33, "C34": case_c34,
     "C35": case_c35, "C36": case_c36, "C37": case_c37, "C38": case_c38, "C39": case_c39, "C41": case_c41,
     "C42": case_c42, "C43": case_c43, "C44": case_c44, "C45": case_c45,
+    "C46": case_c46, "C47": case_c47, "C48": case_c48, "C49": case_c49, "C50": case_c50, "C51": case_c51,
+    "C52": case_c52, "C53": case_c53, "C54": case_c54, "C55": case_c55, "C56": case_c56, "C57": case_c57,
+    "C58": case_c58, "C59": case_c59, "C60": case_c60, "C61": case_c61, "C61b": case_c61b, "C62": case_c62,
+    "C63": case_c63, "C64": case_c64, "C65": case_c65, "C66": case_c66, "C67": case_c67, "C77": case_c77,
+    "C78": case_c78, "C79": case_c79, "C80": case_c80, "C81": case_c81, "C82": case_c82, "C83": case_c83,
+    "C84": case_c84, "C89": case_c89, "C90": case_c90, "C91": case_c91, "C92": case_c92,
+    "C93": case_c93, "C94": case_c94,
 }
 
 # Each row's plant: one change to a copy of this script, after which that row's case, and no other, must report a
@@ -1537,6 +3291,62 @@ SELF_PLANTS = [
     ("C44", "run_bounded([*GIT, *args], None, " + "GIT_TIMEOUT, env)", "run_bounded([*GIT, *args], None, None, env)",
      ["C9", "C23"]),
     ("C45", "    if bad_" + "names:", "    if False:", ["C27", "C28"]),
+    # The symbol mode's plants (0004-MADR Amendment R, AR10). C67's differs from its row's Plant cell, swapped under
+    # A10 because "`in <name>` ignored" also failed C56 and C57 (the PLAN's P3c pass 2 entries). C47's is narrowed to
+    # the tilde fence under A10, because every fence untracked also failed C92 (the PLAN's P3c pass 3 entries).
+    ("C46", "        unit.append((n, " + "line))\n    flush()\n",
+     "        flush()\n        unit.append((n, line))\n    flush()\n", ["C47", "C61"]),
+    ("C47", "FENCE_RE = re.compile(r\" {0,3}(?P<run>`{3,}|" + "~{3,})\")", "FENCE_RE = re.compile(r\" {0,3}(?P<run>`{3,})\")",
+     ["C46", "C61"]),
+    ("C48", "            passed = kinds." + "count(\"pass\")\n",
+     "            passed = total - kinds.count(\"skip\") - kinds.count(\"other\")\n", ["C46", "C47", "C57"]),
+    ("C49", "\"-u\", \"-c\", \"." + "\" if rel", "\"-u\", \".\" if rel", ["C51", "C53"]),
+    ("C50", "        if path is not None and path." + "endswith(\"_test.go\"):\n", "        if False:\n", ["C53"]),
+    ("C51", "[*GO, \"doc\", \"-u\", " + "\"-c\",", "[*GO, \"doc\", \"-c\",", ["C49", "C52"]),
+    ("C52", "r\")(?:\\[[^\\]]*\\])?" + "\\) \"", "r\")\\) \"", ["C51"]),
+    ("C53", "            if not exists or self." + "declared(tree, path, symbol):\n", "            if True:\n",
+     ["C50", "C54"]),
+    ("C54", "            if exists and self." + "declared(tree, path, symbol):\n",
+     "            if exists and \"no symbol \" not in forms and self.declared(tree, path, symbol):\n",
+     ["C48", "C53"]),
+    ("C55", "        if not missing and " + "not fallback:\n", "        if False:\n", ["C54", "C80"]),
+    ("C56", "        cwd = tree.root " + "/ module\n", "        cwd = tree.root\n", ["C80"]),
+    ("C57", "        if d != \".\" and inside(tree.root, " + "first) and (tree.root / first).is_dir():\n",
+     "        if False:\n", ["C56"]),
+    ("C58", "    if shutil.which(GO[0]) " + "is None:\n", "    if False:\n", []),
+    ("C59", "tool_call(argv, cwd, " + "GO_TIMEOUT)", "tool_call(argv, cwd, None)", ["C77"]),
+    ("C60", "                region = Region(at.group(\"rev\"), " + "at.group(\"name\") or \"self\", n)\n",
+     "                region = region or Region(at.group(\"rev\"), at.group(\"name\") or \"self\", n)\n", ["C49", "C61"]),
+    ("C61", "    if region is not " + "None:\n        reading.faults.append((region.line",
+     "    if False:\n        reading.faults.append((region.line", ["C60"]),
+    ("C61b", "        if LOOKALIKE_RE." + "match(text):\n", "        if text.startswith(\"<!-- symbols\"):\n", ["C61"]),
+    ("C62", "self.names.get((d, symbol)) or (self.names.get((d, symbol." + "split(\".\")[0])) if \".\" in symbol else None)",
+     "self.names.get((d, symbol))", ["C63"]),
+    ("C63", "                if row.deleted in built and " + "not row.built:\n                    tree = self.deleted_tree()",
+     "                if False:\n                    tree = self.deleted_tree()", ["C62", "C64"]),
+    ("C64", "            if row.built in built and " + "row.deleted not in built:\n", "            if False:\n",
+     ["C62", "C81"]),
+    ("C65", "        if malformed_" + "items:\n", "        if False:\n", ["C81"]),
+    ("C66", "        rev = self.opts.revs." + "get(\"self\")\n", "        rev = None\n", ["C60"]),
+    ("C67", "            rev = self.opts.revs." + "get(region.name, region.rev)\n", "            rev = region.rev\n",
+     ["C56", "C57"]),
+    ("C77", "    if TOOL_CACHE is not None and " + "result[3] is None and real:\n",
+     "    if TOOL_CACHE is not None:\n", ["C59"]),
+    ("C78", "NAME_BOUNDARY = r\"(?=[ \\t,=(\\[]" + "|$)\"", "NAME_BOUNDARY = r\"\"", ["C79"]),
+    ("C79", "    body_indent = " + "\"\\t\\t\"", "    body_indent = \"\\t\"", ["C78"]),
+    ("C80", "        fallback = \"no such " + "package\" in forms\n", "        fallback = False\n", ["C55", "C56"]),
+    ("C81", "                       if phase and not " + "phase_heading(phase, headings)]\n",
+     "                       if False]\n", ["C62", "C63", "C64"]),
+    ("C82", "    if \"self\" in " + "opts.repos:\n", "    if False:\n", []),
+    ("C83", "        too_new = self." + "go_too_new(reached)\n", "        too_new = []\n", []),
+    ("C84", "    env[\"GOWORK\"] = " + "\"off\"\n", "    pass\n", []),
+    # P3c build pass 3 (0004-MADR AR17).
+    ("C89", "        if " + "unusable:\n", "        if False:\n", []),
+    ("C90", "    return Path(value)." + "resolve()\n", "    return Path(value)\n", []),
+    ("C91", "        forms = stderr " + "or message\n", "        forms = message\n", ["C54", "C79", "C80"]),
+    ("C92", "    if fence is " + "not None:  #", "    if False:  #", ["C47", "C61"]),
+    ("C93", "if kind == \"fail\" and not " + "tree.go_hung and", "if kind == \"fail\" and", ["C64", "C59"]),
+    ("C94", "        if same in " + "first_of:\n", "        if False:\n", ["C82"]),
 ]
 
 
@@ -1579,6 +3389,9 @@ def self_test(budget: float | None, full: bool = False) -> int:
     if shutil.which("git") is None:
         print("FAIL self-test: git must be on PATH", flush=True)
         return 2
+    if shutil.which("go") is None:  # the symbol mode's cases need go (0004-MADR AR10, C58)
+        print("FAIL self-test: go must be on PATH", flush=True)
+        return 2
     if os.environ.get(SELFTEST_CHILD):
         print("check_claims.py: --self-test does not run inside C21's child", file=sys.stderr)
         return 3
@@ -1589,10 +3402,13 @@ def self_test(budget: float | None, full: bool = False) -> int:
     with tempfile.TemporaryDirectory(prefix="cc-st-") as tmp:
         ctx = Context(Path(tmp))
         names = list(CASES)
-        results = run_cases(sys.modules[__name__], ctx, names)
+        me = sys.modules[__name__]
+        me.TOOL_CACHE, me.TOOL_REAL = ctx.tool_cache, tuple(me.GO)  # one cache for the run, every mutant's (AR10)
+        results = run_cases(me, ctx, names)
         runs += len(names)
         for name, problem in results.items():
-            print(f"{'FAIL' if problem else 'ok'} case {name}" + (f": {problem}" if problem else ""), flush=True)
+            note = f": {ctx.notes[name]}" if name in ctx.notes and not problem else ""
+            print(f"{'FAIL' if problem else 'ok'} case {name}" + (f": {problem}" if problem else note), flush=True)
             bad += bool(problem)
             checks += 1
         source = Path(__file__).read_text(encoding="utf-8")
@@ -1609,6 +3425,7 @@ def self_test(budget: float | None, full: bool = False) -> int:
             chosen = names if full else [n for n in names if n == row_id or n in neighbours]
             try:
                 mod = load_mutant(source, old, new, mutants, i)
+                mod.TOOL_CACHE, mod.TOOL_REAL = ctx.tool_cache, tuple(mod.GO)
                 planted = run_cases(mod, ctx, chosen)
             except Exception as exc:
                 bad += 1
