@@ -249,9 +249,9 @@ The first output line is `check_claims.py: go-shared <rev>`, or `unversioned`. E
 <record>: <id> (line N): <why>` and the check goes on; each record ends with `claims: <record>: P of T pass`. Exit
 0 is every row passing; 1 is a failing or malformed row, or a record with no evidence rows; 2 is a record that is
 not a file, cannot be read or is not UTF-8, a record holding both formats without `--format`, bad usage, or Python
-older than 3.12. `--self-test` needs `git` and `go` and runs offline, one case per row with a plant of the script for
-each, as `plant.py`'s does; without `git` or `go` on `PATH` it exits 2. The modes `--changed`, `--json`, `--fixes` and
-`--plants` arrive in the 0004 PLAN's phase P3b.
+older than 3.12. `--self-test` needs `git`, `go` and `gopls` v0.23.0 and runs offline, one case per row with a plant
+of the script for each, as `plant.py`'s does; without `git` or `go` on `PATH`, or without `gopls` at that version, it
+exits 2. The modes `--changed`, `--json`, `--fixes` and `--plants` arrive in the 0004 PLAN's phase P3b.
 
 #### The symbol mode, `--symbols`
 
@@ -296,8 +296,51 @@ repository's `OTHER …`; each record ends with `symbols: <record>: P of T pass,
 symbol cite; 2 is a refused flag (`--format`, `--heading`, `--fetched`, `--placeholder`), a `--built` item that is not
 a phase, a `--repo` DIR that cannot be used, a missing `--deleted-at` that a cite needs, a record in no work tree or
 records in two without `--repo self=DIR`, a record named twice (the same file by identity, however it is spelled), a
-record that is not a file or not UTF-8, `go` not on `PATH`, or a module that needs a newer go. The Files mode, `--files`,
-arrives in the 0004 PLAN's phase P3d.
+record that is not a file or not UTF-8, `go` not on `PATH`, or a module that needs a newer go.
+
+#### The Files mode, `--files`
+
+`--files` lists the files a phase touches through the symbols it changes, and compares them with the phase's Files
+list. gobble-cli's 0089 runs it as its step 0 (MADR 0004, AR13), from its repository's root:
+
+```bash
+python3 ../go-shared/scripts/check_claims.py --files --symbol acpserver/minion.go:linkFor \
+  --against docs/decisions/0089-PLAN-<slug>.md --phase P3
+```
+
+Each `--symbol PATH:SYMBOL`, split at its last colon, names a repository-relative `.go` path and a symbol (`F`, `T.m`).
+Its position is its declaration in that file, found by the symbol mode's search in gofmt's layout, its column counted
+in UTF-8 bytes as gopls counts it; a symbol not declared there fails. At that position `gopls references -d` runs three
+times, under `GOOS` `linux`, `darwin` and `windows`, and the files of the union are listed, the declaration's own
+included; files under another build tag (`integration`) are not, and the caller's `GOFLAGS` never reaches gopls. For a
+function or a method, `gopls call_hierarchy` runs once, and the repository's files holding its callees are listed and
+never compared.
+gopls's locations are read from the right, so a Windows drive letter's colon stays in the path, and made
+repository-relative under each spelling of the root, case and separator folded on Windows; a gopls line of neither
+location form fails its symbol, printed relative.
+
+With `--against PLAN --phase PN`, the section is the first heading whose text begins with `PN` and then `.`, `:` or
+white space, up to the next heading of its level or higher, and its Files block runs from a line beginning `**Files**`
+to the next line beginning `**`. Of the block's code spans, one ending in `/` is a directory entry, covering every file
+under it; a `.go` span holding `/` a path entry, covering its own path; a `.go` span without `/` a base name, covering a
+file of that name only in a directory the same block names, a path entry's directory or a directory entry itself. Any
+other span (`Tree.Admit`, `docs/x.md`) is no entry. A scanned file no entry covers fails; an entry no file matches does
+not.
+
+`gopls` must be on `PATH` at the pin, v0.23.0, read from `gopls version` before any scan; install it with
+`go install golang.org/x/tools/gopls@v0.23.0`. Every gopls call has the symbol mode's environment and is limited to
+300 s; after one times out, gopls is not run again in that tree. The mode writes nothing in the tree; gopls keeps its
+cache outside it. `--repo self=DIR` names the repository, else the work tree holding the current directory, and
+`--rev self=REV` scans a temporary checkout at REV.
+
+The output is the revision line, `gopls: <version>`, then `file <path>`, `callee <path>` and `outside <path>` lines,
+sorted, repository-relative with `/`; with `--against`, `FAIL <plan>: <PN>: <path> is not in the Files list (from
+PATH:SYMBOL)` for each file the list lacks; a symbol that cannot be scanned is `FAIL --symbol PATH:SYMBOL: <why>`; last,
+`files: F files from K symbols`, with `, M not in <PN>'s Files list` under `--against`. Exit 0 is no `FAIL`; 1 is any
+`FAIL`; 2 is bad usage (`--files` with `--symbols`, a claims-mode or symbol-mode flag, a record, a `--repo` or `--rev`
+other than `self`, no `--symbol`, `--phase` without `--against` or the reverse, a malformed `--symbol`), a PLAN that
+cannot be read, a phase with no heading or no Files block, `go` or `gopls` not on `PATH`, or a gopls whose version is not
+the pin.
 
 ## What is not here
 

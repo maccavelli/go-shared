@@ -2283,7 +2283,8 @@ C87's self-plants; T2 by the measurement below.
 * **T2:** as P3c's, on the three hosts, one at a time, with the Files cases now in the matrix. `B_claims = 2 × c_max × 90 × 91` (record pass 3; was `89 × 90`;
   P3c build pass 3, MADR AR17: `96 × 97`),
   recorded here as T2's P3d budget; it
-  stands for P2b and P4.
+  stands for P2b and P4. *(2026-12-21, "Commit on one host; three hosts at push (Recommended)": the three-host leg, `c_max`, `B_claims` and G-st with `--budget`
+  are deferred to the pre-push run; see "P3d pass 2 deviation entries", below.)*
 * **G-rev:** the coordinator's code review of the diff, no open blocker.
 
 **Exit.** No blocker. Every case row has its case and its own self-plant, each plant failing its own case and holding its declared neighbours. C73 is met by step 6 and
@@ -3073,3 +3074,284 @@ the owner's. The follow-ups in the entry above are not built. P3d is not started
 **Pass count:** P3c pass 3 and its follow-up under the owner's ruling "Fix now; full re-runs (Recommended)". Every P3c
 row has its case and its own self-plant, each plant caught by its own case alone. Built; awaiting the coordinator's
 review, staging, and the owner's commit.
+
+### P3d pass 1 deviation entries (2026-12-19)
+
+Each is recorded under P3d's "Below the record" rule (MADR AR16). No decided outcome changes: each is a case's layout, a
+plant's swap under A10, an order of work, or a reading of the rows where they are silent.
+
+* **Step 0.3's order of hosts.** The step lists this macOS machine first. Its heavy queue was five runs deep (other
+  streams' work), so the Linux machine ran first, then the Windows laptop, then this Mac, still one host at a time.
+* **C71's plant swapped under A10 (step 5).** The Plant cell, "directory entries not honoured", also fails C85: C85's
+  block lists `p/`, so with no directory entry honoured each scanned `p/` file fails beside `use/use.go`
+  (`logs/mut-c71-original.txt`: C71 and C85 fail, C72 holds). The self-plant is the other change in C71's own row that
+  its Outcome names, "nothing is read from P17's section": the section not ended at the next heading of its level. P7's
+  section then runs on into P17's, whose prose names `use/use.go`, so the copy without `use.go` passes and C71 fails;
+  C85 and C72 hold. The plan fixture's P7 Files block runs to its section's end, so the plant reaches P17's prose. A
+  dated note on C71's Plant cell in the MADR.
+* **C65's case, from P3d** (step 3.1). Its Files-mode inputs are the tool's own refusals now, replacing argparse's
+  `unrecognized arguments` that the case read in P3c: `--symbol p/p.go:F` with a record names `--symbol` (it goes only
+  with `--files`); `--files --symbol p/p.go:F --phase P1` names `--phase` (it needs `--against`); `--files` alone names
+  `--files` (it needs `--symbol`). The four `--symbol` values run with `--files` and no record, since a value is the
+  Files mode's to refuse, and each stderr must name the value. A flag or value is matched as a word, so `--symbol`
+  inside `--symbols` does not count (AR17's finding 4, kept), and no input may print the Files mode's summary.
+* **C58b's inputs without gopls.** The Test cell runs its second input only where git's and go's directories hold no
+  `gopls`. The first input's child has the same two directories on `PATH`, so it is held to the same condition; the
+  case's `ok` line says when neither ran. The third input runs on every host.
+* **C72's gopls exiting 2.** The Outcome's line names `GOOS=<os>`: the case asks for one such line per `GOOS`, in AR8's
+  order, since each run's failure is its own; the other runs go on, and no `file` line is printed.
+* **Readings where the rows are silent, below the record.** `--against` without `--phase` is refused like `--phase`
+  without `--against` (AR4's usage writes them as a pair). `--files` refuses a RECORD, the claims and symbol modes'
+  flags, `--search`, and a `--repo` or `--rev` other than `self` (AR4's usage names only `self`). A callee outside the
+  repository prints no line: AR4's `callee` lines are repository-relative and its `outside` lines are references'. An
+  `outside` line's path is made relative by C80's rule, so a path outside every root prints `<abs>`. After a gopls call
+  times out, the symbol stops, and each later symbol is `FAIL --symbol …: not run: <the timeout> earlier in this tree`.
+  A heading inside a fenced block is no heading for the comparison. The seam stores a real gopls call's result as it
+  stores go's: AR10's store rule names `GO` and `GOPLS`, so the self-test records `GOPLS` as it started
+  (`GOPLS_REAL`).
+* **The order of the work.** The Files mode's code was drafted before step 2. Step 2's skeleton and the stage before
+  each step 3 item were then cut from it (`stages.py`, each item removed by edits whose anchors are asserted), so each
+  item's cases were run red against the stage before the item, and each item's stage self-tested, in step 3's order, as
+  P3c pass 3 ran its items under "Ratify both; pass 3 follows the order (Recommended)". Item 2's position reads
+  `byte_col`, which P3c built with the declaration search; item 2 adds the Files mode's use of it.
+
+### P3d build pass 1 execution record (2026-12-19)
+
+**Approval.** The owner's word of 2026-12-19, relayed by the coordinator, the label exact: **"Start P3d (Recommended)"**,
+whose text was: "A fresh builder: step 0 checks gopls on each machine and installs v0.23.0 where missing (network), then
+builds the 12 cases red first with plants, the full runs on all three machines, the consumer run, then a code review and
+your commit."; with DN7's standing ruling **"Required; install v0.23.0 where missing (Recommended)"**. P3d build pass 1,
+a fresh builder, at go-shared `8c381df` (P3c's commit, equal to `origin/main`, the tree clean). Every output named below
+is under `<scratch>/gs-p3d/`, this session's scratch directory, logs in `logs/`, each with its exit code captured before
+anything read it. The throwaway drivers there (`runlog.py`, `probe_gopls.py`, `dev.py`, `stages.py`, `reds.py`,
+`stagerun.py`, `finalruns.py`, `consumer4.py`, `gcp3d.py`, `grows4.py`, `measure4.py`, `waitrc.py`, the `spec-*.json`
+and `gcp-plants.json` files) and P3c's reused ones (`gates.py`, `consumer.py`, `ident_scan.py`) are not committed.
+
+**Step 0, the re-ground.**
+
+* **0.1** `8c381df` is `HEAD`, so P3c's commit is its own ancestor; `scripts/check_claims.py`'s SHA-256 began
+  `cf33b307`. `run-heavy -- python3 scripts/check_claims.py --self-test` at the base (`logs/s0-base-selftest.txt`): exit
+  0, `took 146.6 s`, `258 case runs`, `144 checks, 144 passed, 0 failed`. The MADR's cites of `judge_plant` at
+  `scripts/check_claims.py:1563-1575` (AR15, AR16) moved with P3c's code; the function stands, now after the case table.
+* **0.2** the gopls probes, this macOS machine, go1.27.5, gopls v0.23.0, the pinned environment, in a scratch module
+  written from the self-test's own `gofix` files with P3d's `p/pos.go` and `use/use.go` (`probe_gopls.py`,
+  `logs/s0-gopls-probes.txt`, exit 0): `gopls references -d` at `F` lists `p/l_linux.go`, `p/p.go`, `p/p_test.go` and
+  `use/use.go` under `GOOS=linux`, the last three under `darwin`, and `p/p.go`, `p/p_test.go`, `p/w_windows.go` and
+  `use/use.go` under `windows`; without `-d` the declaration's own file is not listed; with `GOFLAGS=-tags=integration`
+  `p/tag.go` is listed. `gopls call_hierarchy` on `F` exits 0 with `caller[0]`, `caller[1]`, `identifier` and a
+  `callee[0]` whose target is `q/q.go`; on the type `T`, exit 2, `gopls: T is not a function`. `gofmt -l` on `p/pos.go`,
+  `use/use.go` and `p/p.go` lists nothing. `gopls references -d` at `Pos.M` 7:12, `Pos.Fld` 4:2, `B2` 9:9 and
+  `NonASCII` 11:9 (its byte column) each exit 0 listing `p/pos.go` and `use/use.go`; at `NonASCII`'s rune column, 11:8,
+  exit 2, `gopls: no identifier found`. Every line in the one-line form. As the record says; no stop.
+* **0.3** gopls on the three hosts (C76), one host at a time, in the order of the deviation entry above: the Linux
+  machine (`run-on-host --need linux --no-wsl -- gopls version`, landed on the Linux machine, `logs/s0-gopls-linux.txt`),
+  the Windows laptop (`run-on-host --need windows -- gopls version`, `logs/s0-gopls-windows.txt`), and this macOS machine
+  (`run-heavy -- gopls version`, `logs/s0-gopls-mac.txt`): each exit 0, `golang.org/x/tools/gopls v0.23.0`. gopls was
+  present at the pin on all three, on the `PATH` the self-test runs with, so no host was installed and no host change is
+  recorded.
+* **0.4** gobble-cli's 0089 pair at its commit `1a9ae0f` (gobble-cli's `HEAD`): MADR SHA-256 `06c4ad99…`, PLAN
+  `eae6ec80…`, the same as at P3c's step 0. S3, MR11, step 0's rule (its item 3 spells the scan `--files --symbol
+  <path>:<Symbol>… --against docs/decisions/0089-PLAN-….md --phase <Pn>`) and P3's and P4's Files blocks read as
+  before. No stop.
+
+**What pass 1 changed.**
+
+* `scripts/check_claims.py`: the Files mode, `--files` with `--symbol`, `--against`, `--phase`, `--repo self=DIR` and
+  `--rev self=REV`, and its refusals; `GOPLS`, `GOPLS_TIMEOUT` (300 s) and the pin `GOPLS_VERSION`, with the version
+  check; the position from the declaration search, in byte columns; `gopls references -d` under three `GOOS` values and
+  their union; callees from one `call_hierarchy`; the location reader, matched from the right, with Windows' case and
+  separator rule, and the unreadable-line `FAIL`; the section, Files block and entry rules of the comparison; the
+  output and exits; the seam storing real gopls calls (`GOPLS_REAL`); the self-test's gopls requirement. The self-test
+  gains `p/pos.go`, a `use/use.go` that refers to it, the plan fixture and its C71 copy, the stand-ins
+  `goplsstand.py`, `goplsc86.py` (written with `gofix`'s resolved root) and C58b's `gopls`/`gopls.cmd`, 12 cases and 12
+  `SELF_PLANTS` entries, and C65's Files-mode inputs (the entry above). The docstring names the mode.
+* `docs/architecture.md`, `AGENTS.md`: below. The MADR: the dated note on C71's Plant cell. This PLAN: the deviation
+  entries above and this record.
+
+**Step 2, red first** (`logs/red-stage0.txt`; the skeleton `stages/stage0.py`, written by `stages.py` from the finished
+script). `run-heavy -- python3 stage0.py --self-test`: exit 1, `168 checks, 144 passed, 24 failed`. Every one of the 12
+new cases failed (for instance `FAIL case C69: exit 0; want 0 and the file lines […], got []`; `FAIL case C68: … references
+read as [None, None, None]`), and so did C65, on its Files-mode inputs (`['--symbol', 'p/p.go:F', <rec>]: exit 1; want 2`).
+Five new self-plants reported their anchors absent (C58b, C69, C72, C86, C87); six others (C59b, C68, C69b, C70, C71, C85)
+found their anchors but also failed a declared neighbour that the skeleton fails anyway; C88's held, its anchor being
+P3c's pinned `GOFLAGS`. The 71 other P3c and P3a cases and the 72 existing self-plants held.
+
+**Step 3, the build, in step 3's order; one build item, one self-test** (`run-heavy -- python3 stage<k>.py --self-test`
+on this Mac for items 1 to 5, and in the tree for item 6). Each item's cases were run first against the stage before it
+(`reds.py`, `dev.py`): `logs/red-item<k>.txt`, then `logs/green-item<k>.txt` on its own stage.
+
+| Item | Red first, against the stage before | Self-test after it |
+| :--- | :--- | :--- |
+| 1. flags and refusals; the gopls check (C58b); the pin and its check (C87) | C65 (`--symbol` with a record: exit 1, want 2), C58b (exit 0, want 2 and the `PATH` line), C87 (exit 0, want 2 and the version line); all three `ok` on stage 1 | `logs/st-item1.txt`: exit 1, `168 checks, 149 passed, 19 failed`, 150.2 s |
+| 2. the position, in byte columns (C69b) | C69b: no `file` line; on stage 2 still none, since the references are item 3's | `st-item2.txt`: exit 1, `149 passed, 19 failed`, 150.8 s |
+| 3. references under three `GOOS` values, callees (C69, C70); the seam's gopls leg and bound (C59b); `GOFLAGS` (C88) | C69 `got []`, C70, C59b (`the stand-in run 0` times), C88 (`files []`); on stage 3 the files are right and the cases wait for item 6's exits and summary | `st-item3.txt`: exit 1, `150 passed, 18 failed`, 254.2 s |
+| 4. the location reader, Windows forms included; the unreadable-line `FAIL` (C68, C86) | C68 `references read as [None, None, None]`; C86 exit 0, no line; C68 `ok` on stage 4 | `st-item4.txt`: exit 1, `151 passed, 17 failed`, 254.8 s |
+| 5. the comparison and its entry rules (C71, C85); the Files faults (C72) | C71, C85 and C72 each without their `FAIL` lines | `st-item5.txt`: exit 1, `151 passed, 17 failed`, 249.7 s |
+| 6. the output and exits | C69, C70, C71, C72, C85, C86 without the summary line or exit 1; every case `ok` on stage 6 (`logs/green-item6.txt`) | `logs/st-item6.txt`, in the tree: exit 0, `took 262.0 s`, `296 case runs`, `168 checks, 168 passed, 0 failed` |
+
+Before the stages were cut, each new plant was run against the new cases and C84 and C65 in one `Context`
+(`dev.py plants`, `logs/devplants1.txt`, `logs/devplants2.txt`): each caught by its own case alone, once C71's case read
+its summary's tail and not its file count (the first form failed under C69's plant, whose file count drops to four while
+C71's Outcome holds). C71's Plant cell's own change failed C85 too (`logs/mut-c71-original.txt`): the swap above. Every
+run below is at SHA-256 `1a6a6b27…`, the script's final bytes.
+
+**Step 4, G-cp** (`run-heavy -- python3 gcp3d.py`: `plant.py --repo <a scratch clone holding the phase's files>
+gcp-plants.json`, `gcp/gcp.txt`): exit 0, `plants: 2 run, 2 caught, 0 not caught`, the clone's status unchanged.
+`CAUGHT location-split-at-first-colon [C68]` (`    return text[:m.start()]` made `    return text.split(":")[0]`):
+`FAIL case C68: root C:\W\gofix: references read as [None, None, None]`; `CAUGHT messages-not-made-relative [C86]`
+(`relative_message` returning its text): `FAIL case C86: exit 1; want 1, one line per GOOS […]`.
+
+**Step 5, the full matrix** (`logs/full1.txt`, `run-heavy --timeout 21600 -- python3 scripts/check_claims.py
+--self-test --full`): exit 0, `took 4123.5 s`, `7140 case runs` (84 × 85), `168 checks, 168 passed, 0 failed`; 84 `ok
+case` lines, and every one of the 84 `ok self-plant` lines ends `83 other case(s) hold`. No plant was swapped at step 5;
+C71's swap was made before it.
+
+**G-st** (this Mac): `python3` 3.14.10, item 6's run above; `python3.12` 3.12.15 (`logs/gst-312.txt`): exit 0, `took
+256.9 s`, `296 case runs`, `168 checks, 168 passed, 0 failed`. With `--budget B_claims` and T2's plant: below, after T2.
+
+**Step 6, the consumer run (C73)** (`consumer4.py`, `consumer/`, `logs/consumer.txt`), read-only for gobble-cli's live
+checkout:
+
+* **6.1** a fresh local clone of the checkout, detached at `1a9ae0f…` (its `HEAD`); `cat-file -e 938fd19^{commit}` exit
+  0; the 0089 pair `06c4ad99…` and `eae6ec80…`.
+* **6.2**, from the clone's root: `--files --symbol acpserver/minion.go:linkFor --against <the 0089 PLAN> --phase P3`:
+  exit 0, `gopls: golang.org/x/tools/gopls v0.23.0`, the `file` lines `acpserver/minion.go`,
+  `acpserver/minion_0076_test.go`, `acpserver/minionbg.go`, `acpserver/minionbg5_0076_test.go` and
+  `acpserver/minionsession.go`, the `callee` lines `acpserver/minionclient.go`, `acpserver/peer.go` and
+  `subagent/pool.go`, `files: 5 files from 1 symbols, 0 not in P3's Files list`. `--files --symbol
+  acpserver/minion.go:takeMinions --symbol acpserver/peer.go:refuseMinion … --phase P4`: exit 0, `acpserver/agent.go`,
+  `acpserver/minion.go`, `acpserver/modes.go` and `acpserver/peer.go`, the callee `acpserver/minionsession.go`, `files: 4
+  files from 2 symbols, 0 not in P4's Files list`. As AR3's stand-in found, five files and four. No `FAIL` line, so
+  nothing is carried to gobble-cli's writer. g10 again at this script: exit 0, first line `check_claims.py: go-shared
+  8c381df-dirty`, MADR `54 of 88 pass, 0 skipped, 34 other`, PLAN `18 of 21 pass, 3 skipped, 0 other`, as P3c's.
+* **6.3** C73's plant, a copy of the PLAN in the clone with `acpserver/minionbg.go` taken out of P3's Files block: the P3
+  run exits 1 with exactly one `FAIL` line, `FAIL <copy>: P3: acpserver/minionbg.go is not in the Files list (from
+  acpserver/minion.go:linkFor)`, and `1 not in P3's Files list`.
+* **6.4** the live checkout's `git status --porcelain` and the absence of `.git/worktrees` the same before and after the
+  whole run, and the clone's and the live checkout's state the same around each run (`unchanged True` on each). The
+  live checkout's status is not empty: another stream's uncommitted edits, untouched.
+
+**G-rows** (`grows4.py`, `grows/`): `python3 tools/check_rows.py --madr docs/decisions/0004-MADR-house-the-plant-tool.md
+--phase P3d --output <plant.py's local self-test, run again for this pass, logs/plantpy-local.txt: exit 0, 156 of 156>
+--output logs/full1.txt`: exit 0, `check_rows: 211 rows in the tables, 211 in the map, 161 case rows up to P3d checked, 0
+failed`. Its plant, a scratch copy with C87 taken out of H1's P3d row: exit 1, `FAIL C87: in a table, not in the phase
+map`, `211 rows in the tables, 210 in the map`. `scripts/plant.py` and `tools/check_rows.py` unchanged.
+
+**T2, stopped on the Linux machine (a stop under the "Below the record" rule).** `measure4.py`, `t2/`: the Linux
+machine's runs 1 and 2 (`run-on-host --need linux --no-wsl`, rsync, landed on the Linux machine, the script's SHA-256
+`1a6a6b27…`) each exit 1, `took 2897.6 s` and `2881.5 s`, `7140 case runs`, `168 checks, 167 passed, 1 failed`: `FAIL
+self-plant C58b: case C58b still holds`, with `ok case C58b: the inputs without gopls not run: git's or go's directory
+holds gopls on this host`. On the Linux machine `git`, `go` and `gopls` are all in one directory (the user's local
+`bin`, read with `command -v` over ssh), so a child `PATH` of "the directories of git and go", which C58b's Test cell
+names for its first two inputs, always holds gopls there: neither input can be made, and C58b's plant (the Files mode's
+`shutil.which("gopls")` check removed) is seen only by the first input. The third input runs and holds under the plant.
+This macOS machine and the Windows laptop keep the three in separate directories, so C58b and its plant hold there (the
+full matrix above). A decided row's test cannot meet its plant on one of the three hosts: the brief's stop. No case,
+assertion or plant was changed for it, and the Windows laptop's and this Mac's T2 runs were not started. Run 3 on the
+Linux machine was left to end on its own. `c_max`, `B_claims`, G-st with `--budget` and T2's plant wait for the ruling.
+
+**The decision needed (C58b's Test cell).**
+
+1. **The child's `PATH` is a scratch directory holding only `git` and `go` (Recommended).** The case writes links to the
+   two tools `shutil.which` finds (on Windows, `.cmd` shims, as C58b's third input already writes one for its
+   stand-in) into a directory of its own, and its first two inputs run with that directory alone on `PATH`, so gopls
+   is absent on every host and the "not run" note never applies. A dated note on C58b's Test cell; C58's inputs are
+   unchanged. Cost: one case's layout and one MADR note, then the full matrix on this Mac and T2 on the three hosts
+   again (about 9 hours of host time, the Windows laptop's three runs the longest).
+2. **Move gopls out of the Linux machine's shared directory** (a host change: `go install` into another `GOBIN` on the
+   self-test's `PATH`). Cost: no code change, but the case still depends on where each host keeps its tools, and the
+   next host that shares a directory hits the same stop.
+3. **Leave C58b's first two inputs host-dependent and accept the Linux machine's `FAIL self-plant C58b`.** Not offered:
+   it leaves a failing check in G-st on one host, a workaround.
+
+Doing nothing leaves P3d without a three-host T2, so its commit, the one gobble-cli's 0089 P0 pins, waits.
+
+**Not run yet, waiting for the ruling:** T2 on the Windows laptop and on this Mac; `c_max` and `B_claims`; G-st with
+`--budget`; T2's plant; G-rec, G-lint, G-disc, G-red and the identifier scan over the final files (run once over these
+files, below); G-rev, staging and the commit.
+
+**The docs gates, over this pass's files** (this Mac; `gates.py` on scratch clones, `gates/`, and `ident_scan.py`):
+G-rec exit 0, its plant (a broken link in `docs/README.md`) exit 1; G-lint (`npx --yes markdownlint-cli2@0.23.2`) exit
+0, `Linting: 5 files`, `0 issues`, its plant (a 213-character line) exit 1, `MD013`; G-disc exit 0, `29 files scanned, 0
+finding(s)`, its plant (a home path in the script) exit 1, one finding; G-red `would edit 0 file(s)`, its plant `would
+edit 1 file(s)`; the identifier scan of `git diff 8c381df` over the six files (the local account name, this host's short
+name, the fleet's host aliases, home and temporary-directory prefixes) exit 0, no hit in 961 added lines, the control
+word in 36; its plant, the G-disc plant clone, exit 1, 2 hits.
+
+**Docs rows:** `docs/architecture.md:252-254` and `300-342` — fixed: the self-test needs `gopls` v0.23.0; "The Files mode,
+`--files`" (0089's step 0 invocation, the position and the three `GOOS` runs, callees, the location reader, the
+comparison and its entry rules, the gopls pin and its install line, the bounds, the output and exits). `AGENTS.md:119` —
+fixed: step 7's sentence. `docs/README.md:24-25` — fixed: the 0004 rows. `scripts/check_claims.py`'s docstring — fixed:
+the `--files` usage and a paragraph; `--self-test` exits 2 without gopls v0.23.0. docs: searched `README.md`,
+`AGENTS.md`, `docs/README.md`, `docs/architecture.md`.
+
+**Pass count:** P3d build pass 1 of at most 2, stopped before T2 completed.
+
+### P3d pass 2 deviation entries (2026-12-21)
+
+Both rulings are the owner's, 2026-12-21, the labels exact. Pass 1's stop above ("The decision needed (C58b's Test cell)") is
+resolved by the first; the second changes where P3d's three-host measurement runs.
+
+* **C58b's Test cell, under "Scratch PATH with only git and go (Recommended)".** Found: on the Linux machine `git`, `go` and `gopls`
+  share one directory, so C58b's first two inputs (`PATH` = "the directories of `git` and `go`") could not be made there, and its
+  plant was seen only by the first input (pass 1, T2). Decided: the case writes a link to each of the two tools `shutil.which` finds,
+  `git` and `go` (on Windows a `.cmd` shim), into a scratch directory of its own, and those two inputs run with that directory alone
+  on `PATH`, so gopls is absent on every host and the "not run" note never applies. The third input, C58's inputs and C58b's plant
+  are unchanged. Files added to the phase's scope: none (`scripts/check_claims.py`, C58b's case, and the MADR's dated note on C58b's
+  Test cell). Step 2's red-first rule: the layout changes a case's inputs, not its decided outcome; the plant is re-seen below.
+* **T2's three-host leg, under "Commit on one host; three hosts at push (Recommended)".** Found: T2 as P3c's runs the full self-test
+  matrix on this Mac, the Linux machine and the Windows laptop, three runs each (about 9 hours of host time, the Windows laptop's
+  the longest). Decided: P3d is committed after its gates pass on this Mac. **Deferred to the one pre-push run, before go-shared is
+  pushed:** T2's three-host leg (the full matrix, `--self-test --full`, on this Mac, the Linux machine and the Windows laptop);
+  `c_max` and `B_claims = 2 × c_max × 90 × 91`, which take the slowest host's per-case time; G-st with `--budget B_claims`, which
+  needs `B_claims`; and step 0.3's versions on the three hosts (done at pass 1, all v0.23.0, and unchanged by this pass; it is
+  re-read on each host by the pre-push run). **Measured on this Mac alone, in this pass:** ~~the full self-test~~ the self-test in local mode (*corrected 2026-12-21, G-rev: no `--full` run exists at the final bytes on any host; the pre-push `--full` closes it*), G-st under `python3`
+  and `python3.12`, G-cp, G-rows, step 6's consumer run (pass 1's record stands, re-run only if the pre-push run changes the
+  script), G-rec, G-lint, G-disc, G-red, the identifier scan and T2's plant (`--self-test --budget 0.01`). The pre-push run must
+  also close the Linux machine's pass-1 failure with a full self-test there, not the single case run in this pass. P3d's commit is
+  the one gobble-cli's 0089 P0 pins; the pin's run is the self-test on that commit, and its three-host T2 evidence arrives with the
+  pre-push run.
+
+### P3d, pass 2 (2026-12-21)
+
+**Approval.** The owner's rulings of 2026-12-21, the labels exact: **"Scratch PATH with only git and go (Recommended)"** and **"Commit on one host; three hosts at push (Recommended)"**
+(the deviation entries above). Build pass 2 of at most 2, a fresh builder, at go-shared `8c381df` (equal to `origin/main`), pass 1's work in the tree. Outputs are
+under `<scratch>/goshared-p3d-p2/`, each exit captured before anything read it; the throwaway drivers there (`clone/onecase.py`, `heavy.py`) are not committed.
+Nothing is staged or committed.
+
+**What pass 2 changed.** `scripts/check_claims.py`, `case_c58b` only: its first two inputs run with a scratch directory alone on `PATH`, holding a
+link (a `.cmd` shim on Windows) to the `git` and the `go` that `shutil.which` found; the "not run" note and its skip are removed; the third input
+is unchanged. The MADR: the dated note on C58b's Test cell. This PLAN: the deviation entries above, the T2 line's annotation and this record.
+
+**C58b's plant, seen on the new layout** (`clone/onecase.py C58b --plant`, a scratch copy of the tree holding pass 2's files, one case and its plant, not the matrix):
+this macOS machine, exit 0, `case C58b: ok`, then the plant (the Files mode's `shutil.which("gopls")` check removed) `plant caught`: C58b fails with
+`['--files', '--symbol', 'p/p.go:F'] with PATH without gopls: exit 2; want 2 and 'check_claims.py: cannot run gopls: not on PATH (install
+golang.org/x/tools/gopls@v0.23.0)' on stderr; … stderr 'check_claims.py: cannot run gopls: No such file or directory'`, and C87 holds. The Linux machine
+(`run-on-host --need linux --no-wsl --timeout 900 -- python3 onecase.py C58b --plant`, landed on the Linux machine, one case, exit 0, `logs/c58b-linux.txt`):
+the same output, `case C58b: ok` (where pass 1's layout failed) and `plant caught`. The Windows laptop was not run (its `.cmd` shim branch is read, not run, until the pre-push run).
+
+**G-st, this Mac** (`run-heavy -- python3 scripts/check_claims.py --self-test`, `logs/selftest-mac.txt`): exit 0, `took 265.3 s`, `296 case runs`, `168 checks,
+168 passed, 0 failed`; no `FAIL` line, 84 `ok case` and 84 `ok self-plant`, `ok case C58b` with no "not run" note. Under `python3.12`
+(`logs/gst312.txt`): exit 0, `took 263.0 s`, `296 case runs`, `168 checks, 168 passed, 0 failed`.
+
+**T2's plant** (`--self-test --budget 0.01`, this Mac, `logs/t2plant.txt`): exit 1, `FAIL self-test: took 259.4 s, budget 0.01 s`, `169 checks, 168 passed, 1 failed`.
+
+**G-cp** (`run-heavy -- python3 gcp3d.py`, `plant.py` on a scratch clone holding the phase's files; `gcp/`, `logs/gcp.txt`): exit 0, `plants: 2 run, 2 caught,
+0 not caught`, the clone's status unchanged. `CAUGHT location-split-at-first-colon [C68]`: `FAIL case C68: root C:\W\gofix: references read as [None, None, None], the callee
+as None; …`; `CAUGHT messages-not-made-relative [C86]`: `FAIL case C86: exit 1; want 1, one line per GOOS […]`.
+
+**G-rows** (`tools/check_rows.py --madr <MADR> --phase P3d --output <plant.py's local self-test, logs/plantpy-local.txt: exit 0, 156 of 156> --output logs/selftest-mac.txt`):
+exit 0, `check_rows: 211 rows in the tables, 211 in the map, 161 case rows up to P3d checked, 0 failed`. Its plant, a scratch copy of the MADR with C87 taken out of H1's P3d
+row: exit 1, `FAIL C87: in a table, not in the phase map`, `211 rows in the tables, 210 in the map`. Pass 1's `--output` of the full matrix is not reused, since the script changed.
+
+**The docs gates, over the final files** (this Mac; `gates.py` on scratch clones, `gates/`, run again after this record was written, and `ident_scan.py`): G-rec exit 0, its plant
+(a broken link in `docs/README.md`) exit 1, `1 broken relative link(s)`; G-lint exit 0, `Linting: 5 files`, `0 issues`, its plant (a 213-character line) exit 1, `MD013`; G-disc exit 0,
+`29 files scanned, 0 finding(s)`, its plant (a home path in the script) exit 1, `1 finding(s)`; G-red `would edit 0 file(s)`, its plant `would edit 1 file(s)`; the identifier scan of
+`git diff 8c381df` over the six files (the local account name, this host's short name, the fleet's host aliases, home and temporary-directory prefixes) exit 0, no hit in 1,046
+added lines, the control word in 43. A first G-disc run in this pass exited 2 on a relative output path given to the driver; it was re-run with an absolute one, and no gate was changed.
+
+**Step 6, the consumer run:** not re-run. Pass 1's record stands at the script before pass 2; pass 2 changed only C58b's case, which the consumer run does not touch.
+**Not run, deferred to the pre-push run (the deviation entry above):** T2's three-host leg (`--self-test --full` on this Mac, the Linux machine and the Windows laptop); `c_max`
+and `B_claims`; G-st with `--budget B_claims`; step 0.3's versions on the three hosts, re-read; the full self-test on the Linux machine.
+
+*G-rev, 2026-12-21 (`code-reviewer`): READY, no blocker in P3d's rows. Follow-ups, not built: (1) important, a record gap for the owner: in Files mode a bare NAME matches a method of any type (AR7's search, `scripts/check_claims.py:2008`), so `p/p.go:F` with `func (T) F()` above `func F()` scans the method and misses the function's callers with no FAIL; amend AR8 so a bare NAME matches only `func NAME(`, `type`, `var` or `const`, or so two candidates FAIL (0089's three symbols unaffected); (2) the greedy `.* in ` split at `:1835` and the relative-path resolution at `:1979` (cosmetic; callees never compared); (3) `--against ""` / `--phase ""` without `--files` silently ignored at `:2208-2209`; (4) open: `gopls references -d` exiting 0 with no output passes as "0 files" (`:1996`); (5) the Files mode has not yet run on Windows; the pre-push run is its first; (7) 0089 P0 quotes a fresh first line from a clean checkout at this commit (C73).*

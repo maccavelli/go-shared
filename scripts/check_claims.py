@@ -14,6 +14,8 @@ Usage:
                    [--heading TEXT]
   python3 <go-shared>/scripts/check_claims.py --symbols RECORD... [--built P0,P1,...] [--deleted-at REV]
                    [--repo NAME=DIR]... [--rev NAME=REV]... [--search DIR]...
+  python3 <go-shared>/scripts/check_claims.py --files --symbol PATH:SYMBOL... [--against PLAN --phase PN]
+                   [--repo self=DIR] [--rev self=REV]
   python3 <go-shared>/scripts/check_claims.py --self-test [--full] [--budget SECONDS]
 
 The symbol mode, --symbols (0004-MADR Amendment R, AR4 to AR7; the PLAN's P3c), checks each cite of a Go symbol,
@@ -27,6 +29,18 @@ for self, not the top level of a git work tree), a record in no work tree withou
 --deleted-at, go not on PATH, or a module needing a newer go. Repository paths are resolved against the directory the
 tool was started in. Every go call runs with GOWORK=off, GOTOOLCHAIN=local, GOPROXY=off and GOFLAGS=-mod=readonly,
 limited to 120 s; go doc's verdict is read from every line of its standard error.
+
+The Files mode, --files (0004-MADR Amendment R, AR4 and AR8; the PLAN's P3d), finds each --symbol's declaration in its
+file (its column counted in UTF-8 bytes) and runs `gopls references -d` there under GOOS linux, darwin and windows, and
+`gopls call_hierarchy` once for a function or a method. It prints `gopls: <version>`, then `file <path>`, `callee
+<path>` and `outside <path>` lines, sorted and repository-relative with /; with --against PLAN --phase PN, `FAIL
+<plan>: <PN>: <path> is not in the Files list (from PATH:SYMBOL)` for each scanned file the phase's Files block does
+not cover (a directory entry ending in / covers the files under it; a .go path entry its own path; a .go base name a
+file of that name only in a directory the block names); and `files: F files from K symbols`. A symbol that cannot be
+scanned, or a gopls line of neither location form, is `FAIL --symbol PATH:SYMBOL: <why>`. It exits 0 with no FAIL, 1
+with one, and 2 on bad usage, a PLAN it cannot read, a phase with no heading or no Files block, go or gopls not on PATH,
+or a gopls whose version is not the pinned v0.23.0. Every gopls call has the symbol mode's environment and is limited to
+300 s.
 
 Two formats, detected per record by their tables, not their headings (0004-MADR B5):
 
@@ -68,7 +82,8 @@ Exit status: 0 when every row of every record passes; 1 when a row fails or is m
 no evidence rows; 2 on bad usage (a --placeholder NAME not of the form <name> included, C45), a record that is not
 a file, cannot be read or is not UTF-8, a record holding
 both formats without --format, or a Python older than 3.12. --self-test exits 0 when every check holds, 1 when one
-does not, and 2 without git or go on PATH; it runs each self-plant against its own case and its declared neighbours,
+does not, and 2 without git, go or gopls v0.23.0 on PATH; it runs each self-plant against its own case and its declared
+neighbours,
 and --full runs it against every case.
 """
 
@@ -802,6 +817,7 @@ GO = ["go"]  # how go is started; case C59 puts a stand-in that hangs in its pla
 GO_TIMEOUT = 120.0  # seconds for each go call (0004-MADR AR7); case C59 lowers it
 TOOL_CACHE: dict[tuple, tuple[int | None, bytes, bytes, str | None]] | None = None  # set only by --self-test (AR10)
 TOOL_REAL: tuple[str, ...] | None = None  # set only by --self-test: GO as it was when the self-test started (C77)
+GOPLS_REAL: tuple[str, ...] | None = None  # set only by --self-test: GOPLS as it was when the self-test started (C77)
 CHECKOUT_DIR: Path | None = None  # where temporary checkouts are made; case C60 sets it to see them removed
 PHASE_RE = re.compile(r"P\d+[a-z]?")
 IDENT = r"[^\W\d]\w*"
@@ -830,8 +846,8 @@ class NeedDeletedAt(Exception):
 
 
 def tool_env(goos: str | None = None) -> dict[str, str]:
-    """The environment of every go call: the caller's, with the four pinned values each replaced on its own (0004-MADR
-    AR7, C84)."""
+    """The environment of every go and gopls call: the caller's, with the four pinned values each replaced on its own
+    (0004-MADR AR7, C84, C88)."""
     env = dict(os.environ)
     env["GOWORK"] = "off"
     env["GOTOOLCHAIN"] = "local"
@@ -844,9 +860,9 @@ def tool_env(goos: str | None = None) -> dict[str, str]:
 
 def tool_call(argv: list[str], cwd: Path | None, timeout: float | None,
               goos: str | None = None) -> tuple[int | None, bytes, bytes, str | None]:
-    """The seam every go call goes through, bounded (0004-MADR AR10). Under --self-test its results are cached by
-    (argument list, working directory, GOOS, limit); a call that timed out, or one whose tool is not the real one the
-    self-test started with, is never stored (C77)."""
+    """The seam every go and gopls call goes through, bounded (0004-MADR AR10). Under --self-test its results are cached
+    by (argument list, working directory, GOOS, limit); a call that timed out, or one whose tool is not the real go or
+    gopls the self-test started with, is never stored (C77)."""
     key = (tuple(argv), str(cwd), goos or "", timeout)
     if TOOL_CACHE is not None and key in TOOL_CACHE:
         return TOOL_CACHE[key]
@@ -854,7 +870,7 @@ def tool_call(argv: list[str], cwd: Path | None, timeout: float | None,
         result = run_bounded(argv, cwd, timeout, tool_env(goos))
     except OSError as exc:
         raise CannotRun(f"cannot run {Path(argv[0]).name}: {exc.strerror or exc}") from exc
-    real = TOOL_REAL is not None and tuple(argv[:len(TOOL_REAL)]) == TOOL_REAL
+    real = any(tool is not None and tuple(argv[:len(tool)]) == tool for tool in (TOOL_REAL, GOPLS_REAL))
     if TOOL_CACHE is not None and result[3] is None and real:
         TOOL_CACHE[key] = result
     return result
@@ -1257,6 +1273,7 @@ class Tree:
     root: Path | None
     problem: str | None = None
     go_hung: str | None = None
+    gopls_hung: str | None = None  # a gopls call timed out in this tree: gopls is not run here again (AR8)
     spellings: list[str] = field(default_factory=list)
 
     @property
@@ -1806,6 +1823,342 @@ def run_symbols(records: list[str], opts: SymbolOptions) -> int:
     finally:
         checker.close()
 
+# --- the Files mode (0004-MADR Amendment R, AR4 and AR8; the PLAN's P3d) --------------------------------------------
+
+GOPLS = ["gopls"]  # how gopls is started; cases C59b, C72, C86 and C87 put a stand-in in its place
+GOPLS_TIMEOUT = 300.0  # seconds for each gopls call (0004-MADR AR8); case C59b lowers it
+GOPLS_VERSION = "v0.23.0"  # the pin (0004-MADR C87, DN7): moving it is an amendment of the record
+GOPLS_INSTALL = f"go install golang.org/x/tools/gopls@{GOPLS_VERSION}"
+GOOS_RUNS = ("linux", "darwin", "windows")  # gopls references runs once under each, in this order (AR8, C69)
+GOPLS_VERSION_RE = re.compile(r"golang\.org/x/tools/gopls (?P<v>\S+)")
+LOCATION_TAIL_RE = re.compile(r":\d+:\d+-(?:\d+:)?\d+$")
+CALL_LINE_RE = re.compile(r"(?:caller|callee)\[\d+\]: .* in (?P<loc>.+)|identifier: .* in (?P<id>.+)")
+
+
+def host_goos() -> str:
+    """The GOOS a call made without one runs under: the caller's GOOS, else this system's."""
+    return os.environ.get("GOOS") or {"win32": "windows", "darwin": "darwin"}.get(sys.platform, "linux")
+
+
+def symbol_spec(value: str) -> tuple[str, str] | None:
+    """A --symbol PATH:SYMBOL split at its last colon, PATH by AR5's path rule and SYMBOL by its symbol rule; else None
+    (0004-MADR AR8, C65)."""
+    path, sep, symbol = value.rpartition(":")
+    return (path, symbol) if sep and cite_path(path) and SYMBOL_RE.fullmatch(symbol) else None
+
+
+def gopls_location(text: str) -> str | None:
+    """The file of a gopls location, `<file>:<line>:<col>-<end>` or `<file>:<line>:<col>-<line>:<col>`, matched from the
+    right so that a Windows drive letter's colon stays in the file; None for a text of neither form (0004-MADR AR8, C68)."""
+    m = LOCATION_TAIL_RE.search(text)
+    if not m or not m.start():
+        return None
+    return text[:m.start()]
+
+
+def call_target(line: str) -> str | None:
+    """The location a call_hierarchy line names last, a caller's, a callee's or the identifier's; None for any other line
+    (0004-MADR AR8, C86)."""
+    m = CALL_LINE_RE.fullmatch(line)
+    return (m.group("loc") or m.group("id")) if m else None
+
+
+def gopls_relative(path: str, roots: list[str], fold: bool) -> str | None:
+    """path relative to the first of roots that holds it, its parts joined with /; None when none holds it (0004-MADR
+    AR8, C68). With fold, as os.path.normcase compares on Windows, \\ and / are one separator and case is ignored."""
+    def parts(text: str) -> list[str]:
+        return [p for p in (text.replace("\\", "/") if fold else text).split("/") if p]
+
+    def key(items: list[str]) -> list[str]:
+        return [p.lower() for p in items] if fold else items
+
+    mine = parts(path)
+    for root in roots:
+        base = parts(root)
+        if base and len(mine) > len(base) and key(mine[:len(base)]) == key(base):
+            return "/".join(mine[len(base):])
+    return None
+
+
+def gopls_version(argv: list[str]) -> tuple[str, str | None]:
+    """The first line `gopls version` prints, and the refusal (exit 2) when it names another version than the pin or
+    cannot be read (0004-MADR AR8, C87); the self-test's requirement reads the same (C58b)."""
+    rc, outb, _, why = tool_call([*argv, "version"], None, GOPLS_TIMEOUT)
+    line = "" if why else first_line(outb.decode("utf-8", errors="replace"))
+    m = GOPLS_VERSION_RE.fullmatch(line)
+    if why or rc != 0 or not m:
+        return line, f"check_claims.py: cannot read gopls version: {line or why or f'exit {rc}'}"
+    if m.group("v") != GOPLS_VERSION:
+        return line, f"check_claims.py: gopls {m.group('v')} is not the pinned {GOPLS_VERSION} ({GOPLS_INSTALL})"
+    return line, None
+
+
+def phase_section(lines: list[str], phase: str) -> list[str] | None:
+    """The lines under the first heading whose text begins with phase and then ., : or white space, up to the next
+    heading of its level or higher; None when there is no such heading (0004-MADR AR8). A fenced line is no heading."""
+    out: list[str] = []
+    level: int | None = None
+    fence: tuple[str, int] | None = None
+    for line in lines:
+        opened = FENCE_RE.match(line)
+        if fence:
+            if (opened and opened.group("run")[0] == fence[0] and len(opened.group("run")) >= fence[1]
+                    and not line[opened.end():].strip()):
+                fence = None
+        elif opened and not (opened.group("run")[0] == "`" and "`" in line[opened.end():]):
+            fence = (opened.group("run")[0], len(opened.group("run")))
+        else:
+            text = heading_text(line)
+            if text is not None:
+                depth = len(line) - len(line.lstrip("#"))
+                if level is not None and depth <= level:
+                    break
+                if level is None and phase_heading(phase, [text]):
+                    level = depth
+                    continue
+        if level is not None:
+            out.append(line)
+    return out if level is not None else None
+
+
+def files_spans(section: list[str]) -> list[str] | None:
+    """The code spans of a section's Files block, from a line beginning **Files** to the next line beginning **, or to
+    the section's end; None when the section has no such block (0004-MADR AR8)."""
+    block: list[str] | None = None
+    for line in section:
+        if block is None:
+            if line.startswith("**Files**"):
+                block = [line]
+        elif line.startswith("**"):
+            break
+        else:
+            block.append(line)
+    return None if block is None else [text for _, _, text in single_spans(" ".join(block))]
+
+
+def covered(path: str, spans: list[str]) -> bool:
+    """Whether a Files block's spans cover a scanned file (0004-MADR AR8, C85). A directory entry, ending in /, covers every
+    file under it; a path entry, a .go entry holding /, its own path; a base name, a .go entry without /, a file of that
+    name only in a directory the block names: a path entry's directory, or a directory entry itself."""
+    dirs = [s.rstrip("/") for s in spans if s.endswith("/") and s.rstrip("/")]
+    paths = {s for s in spans if s.endswith(".go") and "/" in s}
+    bases = {s for s in spans if s.endswith(".go") and "/" not in s}
+    named = set(dirs) | {p.rpartition("/")[0] for p in paths}
+    if path in paths or any(path.startswith(d + "/") for d in dirs):
+        return True
+    folder, _, base = path.rpartition("/")
+    return base in bases and folder in named
+
+
+class Files:
+    """One run of the Files mode over its symbols, in one tree (0004-MADR AR8)."""
+
+    def __init__(self, checker: Symbols, tree: Tree) -> None:
+        self.checker = checker
+        self.tree = tree
+        self.fold = os.name == "nt"
+        self.files: dict[str, str] = {}  # each scanned file, and the first PATH:SYMBOL that named it
+        self.callees: set[str] = set()
+        self.outside: set[str] = set()
+        self.failed = False
+
+    def fail(self, label: str, why: str) -> None:
+        self.failed = True
+        print(f"FAIL --symbol {label}: {why}", flush=True)
+
+    def shown(self, text: str) -> str:
+        """A gopls message or line made repository-relative (0004-MADR C80, AR8's C86 note)."""
+        return relative_message(text, self.tree.spellings, [])
+
+    def where(self, path: str) -> str | None:
+        """A file gopls named, repository-relative; None outside the repository. The path is compared as given, then
+        resolved (0004-MADR AR8)."""
+        rel = gopls_relative(path, self.tree.spellings, self.fold)
+        if rel is None:
+            with contextlib.suppress(OSError, ValueError):
+                rel = gopls_relative(os.path.realpath(path), self.tree.spellings, self.fold)
+        return rel
+
+    def gopls(self, sub: str, loc: str, goos: str | None) -> tuple[list[str], str | None]:
+        """One bounded gopls call in the tree: its non-blank output lines, or why it gave none. A call past
+        GOPLS_TIMEOUT has its process tree killed, and gopls is not run in that tree again (0004-MADR AR8, C59b)."""
+        shown_os = goos or host_goos()
+        if sub == "references":
+            rc, outb, errb, why = tool_call([*GOPLS, "references", "-d", loc], self.tree.root, GOPLS_TIMEOUT, goos)
+        else:
+            rc, outb, errb, why = tool_call([*GOPLS, "call_hierarchy", loc], self.tree.root, GOPLS_TIMEOUT)
+        if why:
+            self.tree.gopls_hung = f"gopls {sub} {why} (GOOS={shown_os})"
+            return [], self.tree.gopls_hung
+        if rc != 0:
+            text = first_line(errb.decode("utf-8", errors="replace")) or first_line(outb.decode("utf-8", errors="replace"))
+            return [], f"gopls {sub} exited {rc} (GOOS={shown_os}): {self.shown(text)}"
+        return [ln.strip() for ln in outb.decode("utf-8", errors="replace").splitlines() if ln.strip()], None
+
+    def scan(self, path: str, symbol: str) -> None:
+        """One symbol: its position, the files of its references under each GOOS, and its callees (0004-MADR AR8)."""
+        label = f"{path}:{symbol}"
+        if self.tree.problem:
+            self.fail(label, self.tree.problem)
+            return
+        if self.tree.gopls_hung:
+            self.fail(label, f"not run: {self.tree.gopls_hung} earlier in this tree")
+            return
+        lines = self.checker.lines(self.tree, path)
+        pos = declares(lines, symbol)
+        if pos is None:
+            self.fail(label, f"no declaration of {symbol} in {path}")
+            return
+        loc = f"{path}:{pos[0]}:{pos[1]}"
+        found: set[str] = set()
+        for goos in GOOS_RUNS:
+            out, why = self.gopls("references", loc, goos)
+            if why:
+                self.fail(label, why)
+                if self.tree.gopls_hung:
+                    return
+                continue
+            seen: set[str] = set()
+            for line in out:
+                file = gopls_location(line)
+                if file is None:
+                    self.fail(label, f"gopls references printed a line the tool cannot read (GOOS={goos}): {self.shown(line)}")
+                    continue
+                rel = self.where(file)
+                if rel is None:
+                    self.outside.add(self.shown(file))
+                else:
+                    seen.add(rel)
+            found |= seen
+        for rel in found:
+            self.files.setdefault(rel, label)
+        if lines[pos[0] - 1].startswith("func "):  # a function or a method: its callees, never compared
+            self.callees_of(label, loc)
+
+    def callees_of(self, label: str, loc: str) -> None:
+        out, why = self.gopls("call_hierarchy", loc, None)
+        if why:
+            self.fail(label, why)
+            return
+        for line in out:
+            target = call_target(line)
+            file = gopls_location(target) if target else None
+            if file is None:
+                self.fail(label, f"gopls call_hierarchy printed a line the tool cannot read (GOOS={host_goos()}): "
+                                 f"{self.shown(line)}")
+                continue
+            if line.startswith("callee["):
+                rel = self.where(file)
+                if rel is not None:
+                    self.callees.add(rel)
+
+    def report(self) -> None:
+        """The scan's lines, each kind sorted, repository-relative with / (0004-MADR AR4)."""
+        for kind, items in (("file", self.files), ("callee", self.callees), ("outside", self.outside)):
+            for item in sorted(items):
+                print(f"{kind} {item}", flush=True)
+
+    def compare(self, spans: list[str] | None, against: str | None, phase: str | None) -> list[str]:
+        """With --against, each scanned file the phase's Files block does not cover, as a FAIL line (0004-MADR AR8)."""
+        lacking = [] if spans is None else [rel for rel in sorted(self.files) if not covered(rel, spans)]
+        for rel in lacking:
+            print(f"FAIL {against}: {phase}: {rel} is not in the Files list (from {self.files[rel]})", flush=True)
+        return lacking
+
+    def finish(self, symbols: int, spans: list[str] | None, lacking: list[str], phase: str | None) -> int:
+        """The summary line and the exit status: 1 on any FAIL line, else 0 (0004-MADR AR4)."""
+        tail = "" if spans is None else f", {len(lacking)} not in {phase}'s Files list"
+        print(f"files: {len(self.files)} files from {symbols} symbols{tail}", flush=True)
+        return 1 if self.failed or lacking else 0
+
+
+def run_files(specs: list[tuple[str, str]], against: str | None, phase: str | None, opts: SymbolOptions) -> int:
+    """The Files mode: the files gopls finds for each symbol, and with --against those its phase's Files list lacks; its
+    exit status (0004-MADR AR4, AR8)."""
+    spans: list[str] | None = None
+    if against is not None and phase is not None:
+        lines, refusal = record_lines(against)
+        if lines is None:
+            print(refusal, file=sys.stderr, flush=True)
+            return 2
+        section = phase_section(lines, phase)
+        if section is None:
+            print(f"check_claims.py: --phase {phase}: no heading for {phase} in {against}", file=sys.stderr, flush=True)
+            return 2
+        spans = files_spans(section)
+        if spans is None:
+            print(f"check_claims.py: {phase}: no Files block in {against}", file=sys.stderr, flush=True)
+            return 2
+    if not shutil.which(GO[0]):
+        print("check_claims.py: cannot run go: not on PATH", file=sys.stderr, flush=True)
+        return 2
+    if shutil.which(GOPLS[0]) is None:
+        print(f"check_claims.py: cannot run gopls: not on PATH (install golang.org/x/tools/gopls@{GOPLS_VERSION})",
+              file=sys.stderr, flush=True)
+        return 2
+    try:
+        version, refusal = gopls_version([*GOPLS])
+    except CannotRun as exc:
+        print(f"check_claims.py: {exc}", file=sys.stderr, flush=True)
+        return 2
+    if refusal:
+        print(refusal, file=sys.stderr, flush=True)
+        return 2
+    self_dir, self_top = opts.repos.get("self"), opts.self_top
+    if self_dir is None:
+        top, why = toplevel(Path.cwd())
+        if why or top is None:
+            print(f"check_claims.py: {why}" if why else "check_claims.py: the current directory is in no git work tree: "
+                  "pass --repo self=DIR", file=sys.stderr, flush=True)
+            return 2
+        self_dir, self_top = top, str(top)
+    checker = Symbols(opts, Git(), self_dir, self_top)
+    try:
+        print(f"gopls: {version}", flush=True)
+        scanner = Files(checker, checker.self_tree)
+        for path, symbol in specs:
+            scanner.scan(path, symbol)
+        scanner.report()
+        lacking = scanner.compare(spans, against, phase)
+        return scanner.finish(len(specs), spans, lacking, phase)
+    except CannotRun as exc:
+        print(f"check_claims.py: {exc}", file=sys.stderr, flush=True)
+        return 2
+    except OSError as exc:  # git cannot be run where a revision is read
+        print(f"check_claims.py: cannot run git: {exc.strerror or exc}", file=sys.stderr, flush=True)
+        return 2
+    finally:
+        checker.close()
+
+
+def files_refusal(args: argparse.Namespace) -> str | None:
+    """Why the Files mode refuses its command line (exit 2), or None (0004-MADR AR4, AR8, C65)."""
+    if args.symbols:
+        return "check_claims.py: --files and --symbols exclude each other"
+    other = [flag for flag, value in (("--format", args.format), ("--heading", args.heading),
+                                      ("--fetched", args.fetched), ("--built", args.built),
+                                      ("--deleted-at", args.deleted_at)) if value is not None]
+    other += [flag for flag, values in (("--placeholder", args.placeholder), ("--search", args.search)) if values]
+    if other:
+        return f"check_claims.py: --files refuses {other[0]}"
+    if args.records:
+        return f"check_claims.py: --files takes no RECORD, not {args.records[0]}"
+    for flag, values in (("--repo", args.repo), ("--rev", args.rev)):
+        named = [value for value in values if value.partition("=")[0] != "self"]
+        if named:
+            return f"check_claims.py: --files takes {flag} self=... only, not {named[0]}"
+    if not args.symbol:
+        return "check_claims.py: --files needs --symbol PATH:SYMBOL"
+    if args.phase is not None and args.against is None:
+        return "check_claims.py: --phase needs --against PLAN"
+    if args.against is not None and args.phase is None:
+        return "check_claims.py: --against needs --phase PN"
+    bad = [value for value in args.symbol if symbol_spec(value) is None]
+    if bad:
+        return (f"check_claims.py: --symbol {bad[0]}: want PATH:SYMBOL, PATH a relative /-separated path ending in .go "
+                "and SYMBOL a Go identifier or TYPE.NAME")
+    return None
+
 
 def main(argv: list[str] | None = None) -> int:
     refusal = check_python(sys.version_info)
@@ -1818,6 +2171,13 @@ def main(argv: list[str] | None = None) -> int:
                     help="check the records' Go symbol cites with go doc (0004-MADR Amendment R)")
     ap.add_argument("--built", metavar="P0,P1,...", help="with --symbols: the phases built ('' for none)")
     ap.add_argument("--deleted-at", metavar="REV", help="with --symbols: the revision a deleted name is read at")
+    ap.add_argument("--files", action="store_true",
+                    help="list the files gopls finds for each --symbol, compared with a phase's Files list "
+                         "(0004-MADR Amendment R)")
+    ap.add_argument("--symbol", action="append", default=[], metavar="PATH:SYMBOL",
+                    help="with --files: a symbol the phase changes, PATH relative to the repository")
+    ap.add_argument("--against", metavar="PLAN", help="with --files: the PLAN holding the phase's Files list")
+    ap.add_argument("--phase", metavar="PN", help="with --files and --against: the phase whose Files list is compared")
     ap.add_argument("--format", choices=("marker", "index"), help="the format to read, for a record holding both")
     ap.add_argument("--repo", action="append", default=[], metavar="NAME=DIR", help="a repository's checkout")
     ap.add_argument("--rev", action="append", default=[], metavar="NAME=REV",
@@ -1839,11 +2199,22 @@ def main(argv: list[str] | None = None) -> int:
         return 2
     if args.self_test and (args.records or args.format or args.repo or args.rev or args.search or args.fetched
                            or args.placeholder or args.heading or args.symbols or args.built is not None
-                           or args.deleted_at is not None):
+                           or args.deleted_at is not None or args.files or args.symbol or args.against is not None
+                           or args.phase is not None):
         print("check_claims.py: --self-test takes only --full and --budget", file=sys.stderr)
         return 2
     if args.self_test:
         return self_test(args.budget, args.full)
+    lone = [flag for flag, value in (("--symbol", args.symbol), ("--against", args.against), ("--phase", args.phase))
+            if value]
+    if lone and not args.files:
+        print(f"check_claims.py: {lone[0]} goes only with --files", file=sys.stderr)
+        return 2
+    if args.files:
+        refused = files_refusal(args)
+        if refused:
+            print(refused, file=sys.stderr)
+            return 2
     built: list[str] = []
     if not args.symbols:
         alone = [flag for flag, value in (("--built", args.built), ("--deleted-at", args.deleted_at))
@@ -1865,6 +2236,16 @@ def main(argv: list[str] | None = None) -> int:
                   "lower-case letter", file=sys.stderr)
             return 2
     print(f"check_claims.py: go-shared {revision()}", flush=True)
+    if args.files:
+        try:
+            opts, refusal = symbol_options(args, [])
+        except ValueError as exc:
+            print(f"check_claims.py: {exc}", file=sys.stderr)
+            return 2
+        if opts is None:
+            print(refusal, file=sys.stderr, flush=True)
+            return 2
+        return run_files([symbol_spec(value) for value in args.symbol], args.against, args.phase, opts)
     if not args.records:
         ap.print_usage(sys.stderr)
         return 2
@@ -1965,7 +2346,12 @@ GOFIX_FILES = {
     "p/l_linux.go": "package p\n\nfunc linuxOnly() int { return F() }\n",
     "p/tag.go": "//go:build integration\n\npackage p\n\nfunc Tagged() int { return F() }\n",
     "q/q.go": "package q\n\n// H is called by p.F.\nfunc H() int {\n\treturn 1\n}\n",
-    "use/use.go": 'package use\n\nimport "example.com/gofix/p"\n\nfunc Use() int { return p.F() }\n',
+    "use/use.go": ('package use\n\nimport "example.com/gofix/p"\n\nfunc Use() int { return p.F() }\n\n'
+                   "func UsePos() int {\n\tp.Pos{}.M()\n\treturn p.Pos{Fld: 1}.Fld + p.B2 + p.NonASCII\n}\n"),
+    # C69b's positions: a method, a field of a struct written across lines, a second name on a var line, and a name on
+    # a line holding non-ASCII text, each referenced from use/use.go (0004-MADR AR10, AR15).
+    "p/pos.go": ("package p\n\ntype Pos struct {\n\tFld int\n}\n\nfunc (Pos) M() {}\n\nvar A2, B2 int\n\n"
+                 "var ä, NonASCII = 1, 2\n"),
     "broken/b.go": "package broken\n\nfunc B() int { return undefinedName }\n",
     "syntax/s.go": "package syntax\n\nfunc S( {\n}\n",
     "nested/go.mod": "module example.com/nested\n\ngo 1.22\n",
@@ -1999,6 +2385,51 @@ HANGGO_PY = ("import os, shutil, subprocess, sys, time\n"
              "    sys.stderr.write('doc: no symbol ' + args[-1] + ' in package example.com/gofix\\n')\n"
              "    sys.exit(1)\n"
              "sys.exit(subprocess.run([shutil.which('go'), *args]).returncode)\n")
+# The Files mode's gopls stand-ins (0004-MADR AR10; the PLAN's P3d Files): `goplsstand.py MODE MARKS ARGS...` answers
+# `version` with v0.23.0, or with v0.22.0 (MODE v022) or `gopls: unknown` (MODE unknown); on `references` it hangs,
+# recording its process id and a count in MARKS (MODE hang, C59b), or exits 2 (MODE exit2, C72); else it prints nothing.
+GOPLSSTAND_PY = ("import os, sys, time\n"
+                 "mode, marks, args = sys.argv[1], sys.argv[2], sys.argv[3:]\n"
+                 "if args[:1] == ['version']:\n"
+                 "    print({'v022': 'golang.org/x/tools/gopls v0.22.0', 'unknown': 'gopls: unknown'}.get(\n"
+                 "        mode, 'golang.org/x/tools/gopls v0.23.0'))\n"
+                 "    sys.exit(0)\n"
+                 "if args[:1] == ['references'] and mode == 'hang':\n"
+                 "    with open(os.path.join(marks, 'hang.pid'), 'w') as fh:\n"
+                 "        fh.write(str(os.getpid()))\n"
+                 "    with open(os.path.join(marks, 'hang.count'), 'a') as fh:\n"
+                 "        fh.write('x')\n"
+                 "    time.sleep(10)\n"
+                 "    sys.exit(0)\n"
+                 "if args[:1] == ['references'] and mode == 'exit2':\n"
+                 "    sys.stderr.write('gopls: the stand-in exits 2 at this position\\n')\n"
+                 "    sys.exit(2)\n"
+                 "sys.exit(0)\n")
+
+
+def unreadable_py(root: str) -> str:
+    """C86's stand-in, written after the fixture with its resolved absolute root: on `references` one well-formed line, in
+    gopls's one-line form, and one line of neither form holding the root, its path built with the host's separator."""
+    return ("import os, sys\n"
+            f"ROOT = {root!r}\n"
+            "path = os.path.join(ROOT, 'p', 'p.go')\n"
+            "args = sys.argv[1:]\n"
+            "if args[:1] == ['version']:\n"
+            "    print('golang.org/x/tools/gopls v0.23.0')\n"
+            "elif args[:1] == ['references']:\n"
+            "    print(path + ':3:6-7')\n"
+            "    print('something else in ' + path)\n"
+            "sys.exit(0)\n")
+
+
+# The PLAN fixture of C71, C72 and C85: P5 and P7 with Files blocks, P17 (whose prose names use/use.go, read only if
+# P7's section ran on past its heading), and P8 with no Files block. P7's block runs to its section's end.
+PLAN_MD = ("# The Files mode's plan fixture\n\n### P5. Fifth\n\n**Files**: `p/` and `use.go`; spans that are no entries: "
+           "`Tree.Admit`, `a.links`.\n\n**Rows.** C85.\n\n### P7. Seventh\n\n**Files**:\n\n"
+           "* `p/` (a directory), `use/gone.go` (a path entry), `use.go` (a base name)\n"
+           "* `docs/x.md` (a document the phase names)\n\n### P17. Seventeenth\n\nTouches `use/use.go`.\n\n"
+           "**Files**: `use/`.\n\n### P8. Eighth, with no Files block\n\nNothing to list.\n")
+PLAN_C71_MD = PLAN_MD.replace(", `use.go` (a base name)\n", "\n")
 
 
 def write_bytes(path: Path, data: bytes) -> None:
@@ -2056,6 +2487,29 @@ class Context:
         self.tool_cache: dict[tuple, tuple] = {}  # the seam's cache, shared by every mutant of the run (AR10)
         self.notes: dict[str, str] = {}  # what a case could not run on this host, printed on its ok line
         self.symbol_trees()
+        self.files_fixtures()
+
+    def files_fixtures(self) -> None:
+        """The Files mode's additions (the PLAN's P3d Files), written once, before any case: the plan fixture and its C71
+        copy in gofix's ignored records/; the gopls stand-ins; C86's, holding gofix's resolved root; and C58b's directory
+        holding only a `gopls` (on Windows a `gopls.cmd`) whose version is v0.22.0."""
+        if PLAN_C71_MD == PLAN_MD:
+            raise RuntimeError("C71's plan copy is the plan fixture: its anchor moved")
+        self.plan = self.gofix / "records" / "plan.md"
+        self.plan_c71 = self.gofix / "records" / "plan-c71.md"
+        write_bytes(self.plan, PLAN_MD.encode("utf-8"))
+        write_bytes(self.plan_c71, PLAN_C71_MD.encode("utf-8"))
+        write_bytes(self.helpers / "goplsstand.py", GOPLSSTAND_PY.encode())
+        self.unreadable = self.helpers / "goplsc86.py"
+        write_bytes(self.unreadable, unreadable_py(os.path.realpath(self.gofix)).encode("utf-8"))
+        self.v022 = self.root / "gopls-v022"
+        script = self.helpers / "goplsv022.py"
+        write_bytes(script, b"print('golang.org/x/tools/gopls v0.22.0')\n")
+        if os.name == "nt":
+            write_bytes(self.v022 / "gopls.cmd", f'@"{sys.executable}" "{script}" %*\r\n'.encode())
+        else:
+            write_bytes(self.v022 / "gopls", f"#!{sys.executable}\nprint('golang.org/x/tools/gopls v0.22.0')\n".encode())
+            os.chmod(self.v022 / "gopls", 0o755)
 
     def commit(self, repo: Path, files: dict[str, str], message: str) -> str:
         for rel, text in files.items():
@@ -2927,19 +3381,21 @@ def case_c64(mod: ModuleType, ctx: Context) -> str | None:
 
 def case_c65(mod: ModuleType, ctx: Context) -> str | None:
     rec = ctx.srec("c65", "# C65\n\n`p/p.go` `F`\n")
-    # Each input passes only when stderr names its own flag or value (P3c build pass 3, AR17): the tool's refusals by
-    # their text; the flags argparse refuses in P3c by argparse's own line, which names the flag and not its value.
-    named = [(["--symbols", "--built", "P1,phase2"], "phase2"), (["--built", "P1"], "--built"),
-             (["--symbols", "--format", "index"], "--format"), (["--symbols", "--placeholder", "<a>=b"], "--placeholder")]
-    unknown = [(["--symbol", "p/p.go:F"], "--symbol"), (["--phase", "P1"], "--phase"), (["--files"], "--files")]
-    unknown += [(["--symbol", value], "--symbol") for value in ("/abs/p.go:F", "../p.go:F", "p\\p.go:F", "p/p.go")]
-    for flags, name in named + unknown:
-        rc, out, err = run_main(mod, [*flags, rec])
-        if (flags, name) in unknown:
-            names = any(line.endswith(f"error: unrecognized arguments: {name}") for line in err.splitlines())
-        else:
-            names = name in err
-        if not (rc == 2 and names and "symbols:" not in out and "claims:" not in out):
+    # Each input passes only when stderr names its own flag or value (P3c build pass 3, AR17), as a word: `--symbol` in
+    # `--symbols` does not count. From P3d the Files mode's inputs are the tool's own refusals, which replace argparse's
+    # `unrecognized arguments` of P3c (the PLAN's P3d step 3.1); a --symbol value is refused by the Files mode, so those
+    # inputs run with --files and no record.
+    inputs = [(["--symbols", "--built", "P1,phase2", rec], "phase2"), (["--built", "P1", rec], "--built"),
+              (["--symbols", "--format", "index", rec], "--format"),
+              (["--symbols", "--placeholder", "<a>=b", rec], "--placeholder"),
+              (["--symbol", "p/p.go:F", rec], "--symbol"), (["--files", "--symbol", "p/p.go:F", "--phase", "P1"], "--phase"),
+              (["--files"], "--files")]
+    inputs += [(["--files", "--symbol", value], value) for value in ("/abs/p.go:F", "../p.go:F", "p\\p.go:F", "p/p.go")]
+    for flags, name in inputs:
+        rc, out, err = run_main(mod, flags)
+        word = re.compile(r"(?<![\w-])" + re.escape(name) + r"(?![\w-])")
+        if not (rc == 2 and any(word.search(line) for line in err.splitlines()) and "symbols:" not in out
+                and "claims:" not in out and summary_of(out) is None):
             return expect(False, f"{flags}: exit {rc}; want 2, stderr naming {name!r}, nothing checked", out, err)
     return None
 
@@ -3215,6 +3671,211 @@ def case_c94(mod: ModuleType, ctx: Context) -> str | None:
             return expect(False, f"{second} after {rec}: exit {rc}; want 2, only {want!r}, nothing checked", out, err)
     return None
 
+# --- the Files mode's cases (0004-MADR Amendment R, AR10; the PLAN's P3d) --------------------------------------------
+
+GOOS_ORDER = ("linux", "darwin", "windows")  # AR8's order, written here so a case does not lean on the code it tests
+
+
+def files_run(mod: ModuleType, ctx: Context, *flags: object) -> tuple[int | None, str, str]:
+    """One --files run in this process, its repository gofix (the self-test's own directory is another work tree)."""
+    return run_main(mod, ["--files", *flags, "--repo", f"self={ctx.gofix}"])
+
+
+def listed(out: str, kind: str) -> list[str]:
+    """The paths of the output's `file`, `callee` or `outside` lines, in their order."""
+    return [line[len(kind) + 1:] for line in out.splitlines() if line.startswith(kind + " ")]
+
+
+def summary_of(out: str) -> str | None:
+    return next((line for line in out.splitlines() if line.startswith("files: ")), None)
+
+
+def swapped(mod: ModuleType, name: str, value: object):
+    """A context manager that puts value in the module's name for its body and the old value back after."""
+    @contextlib.contextmanager
+    def swap() -> Iterator[None]:
+        saved = getattr(mod, name)
+        setattr(mod, name, value)
+        try:
+            yield
+        finally:
+            setattr(mod, name, saved)
+    return swap()
+
+
+def case_c58b(mod: ModuleType, ctx: Context) -> str | None:
+    git_dir, go_dir = (str(Path(shutil.which(tool)).parent) for tool in ("git", "go"))
+    tools = os.pathsep.join(dict.fromkeys([git_dir, go_dir]))
+    # The first two inputs run with a scratch directory alone on PATH, holding only links to the git and go that
+    # shutil.which found (on Windows .cmd shims), so gopls is absent on every host, even where all three share a
+    # directory (0004-MADR C58b, the 2026-12-21 note).
+    bare = ctx.scratch("c58b-tools")
+    for tool in ("git", "go"):
+        target = shutil.which(tool)
+        if os.name == "nt":
+            write_bytes(bare / f"{tool}.cmd", f'@"{target}" %*\r\n'.encode())
+        else:
+            os.symlink(target, bare / tool)
+    need = "FAIL self-test: gopls v0.23.0 must be on PATH (go install golang.org/x/tools/gopls@v0.23.0)"
+    runs = [(["--files", "--symbol", "p/p.go:F"], str(bare), "stderr",
+             "check_claims.py: cannot run gopls: not on PATH (install golang.org/x/tools/gopls@v0.23.0)"),
+            (["--self-test"], str(bare), "stdout", need),
+            (["--self-test"], os.pathsep.join([str(ctx.v022), tools]), "stdout", need + "; found v0.22.0")]
+    for flags, path, stream, want in runs:
+        env = {**os.environ, "PATH": path, SELFTEST_CHILD: "1"}
+        proc = subprocess.run([sys.executable, str(mod.__file__), *flags], cwd=ctx.gofix, env=env, capture_output=True,
+                              text=True, timeout=120)
+        got = proc.stderr if stream == "stderr" else proc.stdout
+        if not (proc.returncode == 2 and want in got.splitlines() and "Traceback" not in proc.stderr
+                and summary_of(proc.stdout) is None):
+            return expect(False, f"{flags} with PATH {'holding v0.22.0 first' if 'found' in want else 'without gopls'}: "
+                                 f"exit {proc.returncode}; want 2 and {want!r} on {stream}", proc.stdout, proc.stderr)
+    return None
+
+
+def case_c59b(mod: ModuleType, ctx: Context) -> str | None:
+    marks = ctx.scratch("c59b")  # a fresh stand-in argument list each run, so no cache entry is ever shared (C77)
+    stand = [sys.executable, str(ctx.helpers / "goplsstand.py"), "hang", str(marks)]
+    with swapped(mod, "GOPLS", stand), swapped(mod, "GOPLS_TIMEOUT", 2.0):
+        rc, out, err = files_run(mod, ctx, "--symbol", "p/p.go:F")
+    want = ["FAIL --symbol p/p.go:F: gopls references timed out after 2 s (GOOS=linux)"]
+    ran = len((marks / "hang.count").read_text()) if (marks / "hang.count").exists() else 0
+    problem = expect(rc == 1 and fails(out) == want and ran == 1,
+                     f"exit {rc}; want 1, only {want!r}, the stand-in run once (ran {ran})", out, err)
+    return problem or process_gone(marks / "hang.pid", "goplsstand.py")
+
+
+def case_c68(mod: ModuleType, ctx: Context) -> str | None:
+    """The parser called directly, with the root and the case rule passed in, so the Windows forms run on every host."""
+    forms = [(r"C:\W\gofix", True, [r"C:\w\gofix\p\p.go:4:6-7", r"c:\w\gofix\use\use.go:5:25-26",
+                                     r"C:\w\gofix\q\q.go:3:1-4:2"],
+              r"callee[0]: ranges 5:25-26 in c:\w\gofix\use\use.go from/to function F in C:\w\gofix\p\p.go:4:6-7"),
+             ("/w/gofix", False, ["/w/gofix/p/p.go:4:6-7", "/w/gofix/use/use.go:5:25-26", "/w/gofix/q/q.go:3:1-4:2"],
+              "callee[0]: ranges 5:25-26 in /w/gofix/use/use.go from/to function F in /w/gofix/p/p.go:4:6-7")]
+    for root, fold, refs, callee in forms:
+        files = []
+        for line in refs:
+            file = mod.gopls_location(line)
+            files.append(mod.gopls_relative(file, [root], fold) if file is not None else None)
+        target = mod.call_target(callee)
+        file = mod.gopls_location(target) if target else None
+        callee_file = mod.gopls_relative(file, [root], fold) if file is not None else None
+        if sorted(f for f in files if f) != ["p/p.go", "q/q.go", "use/use.go"] or callee_file != "p/p.go":
+            return f"root {root}: references read as {files}, the callee as {callee_file!r}; want p/p.go, use/use.go, " \
+                   "q/q.go and the callee p/p.go"
+    return None
+
+
+def case_c69(mod: ModuleType, ctx: Context) -> str | None:
+    rc, out, err = files_run(mod, ctx, "--symbol", "p/p.go:F")
+    want = ["p/l_linux.go", "p/p.go", "p/p_test.go", "p/w_windows.go", "use/use.go"]
+    return expect(rc == 0 and listed(out, "file") == want and not fails(out)
+                  and summary_of(out) == "files: 5 files from 1 symbols",
+                  f"exit {rc}; want 0 and the file lines {want}, got {listed(out, 'file')}", out, err)
+
+
+def case_c69b(mod: ModuleType, ctx: Context) -> str | None:
+    for spec in ("p/pos.go:Pos.M", "p/pos.go:Pos.Fld", "p/pos.go:B2", "p/pos.go:NonASCII"):
+        rc, out, err = files_run(mod, ctx, "--symbol", spec)
+        if not (rc == 0 and listed(out, "file") == ["p/pos.go", "use/use.go"] and not fails(out)):
+            return expect(False, f"{spec}: exit {rc}; want 0 and the files p/pos.go and use/use.go, got "
+                                 f"{listed(out, 'file')}", out, err)
+    return None
+
+
+def case_c70(mod: ModuleType, ctx: Context) -> str | None:
+    calls: list[list[str]] = []
+    real = mod.tool_call
+
+    def counting(argv: list[str], cwd: Path | None, timeout: float | None,
+                 goos: str | None = None) -> tuple[int | None, bytes, bytes, str | None]:
+        calls.append(list(argv))
+        return real(argv, cwd, timeout, goos)
+
+    with swapped(mod, "tool_call", counting):
+        rc, out, err = files_run(mod, ctx, "--symbol", "p/p.go:T")
+    hier = [argv for argv in calls if "call_hierarchy" in argv]
+    if not (rc == 0 and not listed(out, "callee") and not hier and summary_of(out)):
+        return expect(False, f"T, a type: exit {rc}; want 0, no callee line and no call_hierarchy run (ran {len(hier)})",
+                      out, err)
+    rc, out, err = files_run(mod, ctx, "--symbol", "p/p.go:F")
+    return expect(rc == 0 and listed(out, "callee") == ["q/q.go"],
+                  f"F: exit {rc}; want 0 and one callee line, q/q.go, got {listed(out, 'callee')}", out, err)
+
+
+def case_c71(mod: ModuleType, ctx: Context) -> str | None:
+    rc, out, err = files_run(mod, ctx, "--symbol", "p/p.go:F", "--against", ctx.plan, "--phase", "P7")
+    if not (rc == 0 and not fails(out) and "docs/x.md" not in out
+            and (summary_of(out) or "").endswith(", 0 not in P7's Files list")):
+        return expect(False, f"P7: exit {rc}; want 0, no FAIL line and no line naming docs/x.md", out, err)
+    rc, out, err = files_run(mod, ctx, "--symbol", "p/p.go:F", "--against", ctx.plan_c71, "--phase", "P7")
+    want = [f"FAIL {ctx.plan_c71}: P7: use/use.go is not in the Files list (from p/p.go:F)"]
+    return expect(rc == 1 and fails(out) == want, f"P7 without use.go: exit {rc}; want 1 and only {want!r}", out, err)
+
+
+def case_c72(mod: ModuleType, ctx: Context) -> str | None:
+    rc, out, err = files_run(mod, ctx, "--symbol", "p/p.go:Nope", "--symbol", "p/p.go:F")
+    want = ["FAIL --symbol p/p.go:Nope: no declaration of Nope in p/p.go"]
+    if not (rc == 1 and fails(out) == want and "use/use.go" in listed(out, "file")):
+        return expect(False, f"Nope beside F: exit {rc}; want 1, only {want!r}, and F still scanned", out, err)
+    for phase, line in (("P9", f"check_claims.py: --phase P9: no heading for P9 in {ctx.plan}"),
+                        ("P8", f"check_claims.py: P8: no Files block in {ctx.plan}")):
+        rc, out, err = files_run(mod, ctx, "--symbol", "p/p.go:F", "--against", ctx.plan, "--phase", phase)
+        if not (rc == 2 and line in err.splitlines() and summary_of(out) is None):
+            return expect(False, f"--phase {phase}: exit {rc}; want 2 and {line!r}", out, err)
+    stand = [sys.executable, str(ctx.helpers / "goplsstand.py"), "exit2", str(ctx.helpers)]
+    with swapped(mod, "GOPLS", stand):
+        rc, out, err = files_run(mod, ctx, "--symbol", "p/p.go:F")
+    want = [f"FAIL --symbol p/p.go:F: gopls references exited 2 (GOOS={goos}): gopls: the stand-in exits 2 at this "
+            "position" for goos in GOOS_ORDER]
+    return expect(rc == 1 and fails(out) == want and not listed(out, "file"),
+                  f"gopls exiting 2: exit {rc}; want 1 and one line per GOOS, {want!r}", out, err)
+
+
+def case_c85(mod: ModuleType, ctx: Context) -> str | None:
+    rc, out, err = files_run(mod, ctx, "--symbol", "p/p.go:F", "--against", ctx.plan, "--phase", "P5")
+    want = [f"FAIL {ctx.plan}: P5: use/use.go is not in the Files list (from p/p.go:F)"]
+    return expect(rc == 1 and fails(out) == want, f"P5: exit {rc}; want 1 and only {want!r}", out, err)
+
+
+def case_c86(mod: ModuleType, ctx: Context) -> str | None:
+    with swapped(mod, "GOPLS", [sys.executable, str(ctx.unreadable)]):
+        rc, out, err = files_run(mod, ctx, "--symbol", "p/p.go:F")
+    want = [f"FAIL --symbol p/p.go:F: gopls references printed a line the tool cannot read (GOOS={goos}): something "
+            "else in p/p.go" for goos in GOOS_ORDER]
+    roots = {str(ctx.gofix), os.path.realpath(ctx.gofix)}
+    roots |= {r.replace("\\", "/") for r in roots}
+    leaked = [line for line in (out + err).splitlines() for r in roots if r in line]
+    return expect(rc == 1 and fails(out) == want and listed(out, "file") == ["p/p.go"] and not listed(out, "callee")
+                  and not leaked, f"exit {rc}; want 1, one line per GOOS {want!r}, file p/p.go, no callee line, no "
+                                  f"absolute root (leaked {len(leaked)})", out, err)
+
+
+def case_c87(mod: ModuleType, ctx: Context) -> str | None:
+    for mode, want in (("v022", "check_claims.py: gopls v0.22.0 is not the pinned v0.23.0 (go install "
+                                "golang.org/x/tools/gopls@v0.23.0)"),
+                       ("unknown", "check_claims.py: cannot read gopls version: gopls: unknown")):
+        stand = [sys.executable, str(ctx.helpers / "goplsstand.py"), mode, str(ctx.helpers)]
+        with swapped(mod, "GOPLS", stand):
+            rc, out, err = files_run(mod, ctx, "--symbol", "p/p.go:F")
+        if not (rc == 2 and want in err.splitlines() and summary_of(out) is None and not listed(out, "file")):
+            return expect(False, f"gopls version {mode}: exit {rc}; want 2, {want!r}, no symbol scanned", out, err)
+    return None
+
+
+def case_c88(mod: ModuleType, ctx: Context) -> str | None:
+    base = {k: v for k, v in os.environ.items() if k != "GOFLAGS"}
+    runs = []
+    for env in (base, {**base, "GOFLAGS": "-tags=integration"}):
+        proc = subprocess.run([sys.executable, str(mod.__file__), "--files", "--symbol", "p/p.go:F"], cwd=ctx.gofix,
+                              env=env, capture_output=True, text=True, timeout=1200)
+        runs.append((proc.returncode, proc.stdout))
+    return expect(runs[0] == runs[1] and all(summary_of(out) for _, out in runs)
+                  and not any("file p/tag.go" in out.splitlines() for _, out in runs),
+                  f"without GOFLAGS: exit {runs[0][0]}, files {listed(runs[0][1], 'file')}; with "
+                  f"GOFLAGS=-tags=integration: exit {runs[1][0]}, files {listed(runs[1][1], 'file')}; want the same "
+                  "lines and exit, and no p/tag.go")
+
 
 CASES = {
     "C1": case_c1, "C2": case_c2, "C3": case_c3, "C3b": case_c3b, "C4": case_c4, "C9": case_c9, "C10": case_c10,
@@ -3230,6 +3891,8 @@ CASES = {
     "C78": case_c78, "C79": case_c79, "C80": case_c80, "C81": case_c81, "C82": case_c82, "C83": case_c83,
     "C84": case_c84, "C89": case_c89, "C90": case_c90, "C91": case_c91, "C92": case_c92,
     "C93": case_c93, "C94": case_c94,
+    "C58b": case_c58b, "C59b": case_c59b, "C68": case_c68, "C69": case_c69, "C69b": case_c69b, "C70": case_c70,
+    "C71": case_c71, "C72": case_c72, "C85": case_c85, "C86": case_c86, "C87": case_c87, "C88": case_c88,
 }
 
 # Each row's plant: one change to a copy of this script, after which that row's case, and no other, must report a
@@ -3347,6 +4010,24 @@ SELF_PLANTS = [
     ("C92", "    if fence is " + "not None:  #", "    if False:  #", ["C47", "C61"]),
     ("C93", "if kind == \"fail\" and not " + "tree.go_hung and", "if kind == \"fail\" and", ["C64", "C59"]),
     ("C94", "        if same in " + "first_of:\n", "        if False:\n", ["C82"]),
+    # The Files mode's plants (0004-MADR Amendment R, AR10; the PLAN's P3d).
+    ("C58b", "    if shutil.which(GOPLS[0]) " + "is None:\n", "    if False:\n", ["C87"]),
+    ("C59b", "\"references\", \"-d\", loc], self.tree.root, " + "GOPLS_TIMEOUT",
+     "\"references\", \"-d\", loc], self.tree.root, None", ["C69"]),
+    ("C68", "LOCATION_TAIL_RE = re.compile(r\":\\d+:\\d+-(?:\\d+:)?" + "\\d+$\")",
+     "LOCATION_TAIL_RE = re.compile(r\":\\d+:\\d+-\\d+$\")", ["C69"]),
+    ("C69", "            found " + "|= seen\n", "            found = seen\n", ["C69b", "C88"]),
+    ("C69b", "    return len(line[:index]." + "encode(\"utf-8\")) + 1\n", "    return index + 1\n", ["C69"]),
+    ("C70", "                    self.callees." + "add(rel)\n", "                    pass\n", ["C69"]),
+    ("C71", "                if level is not None and " + "depth <= level:\n", "                if False:\n",
+     ["C72", "C85"]),
+    ("C72", "        pos = declares(lines, " + "symbol)\n", "        pos = declares(lines, symbol) or (1, 1)\n", ["C69"]),
+    ("C85", "    return base in bases and " + "folder in named\n", "    return base in bases\n", ["C71"]),
+    ("C86", "                    self.fail(label, f\"gopls references printed a line the tool " + "cannot read",
+     "                    pass  # self.fail(label, f\"gopls references printed a line the tool cannot read", ["C69"]),
+    ("C87", "        version, refusal = gopls_" + "version([*GOPLS])\n", "        version, refusal = \"\", None\n",
+     ["C58b"]),
+    ("C88", "    env[\"GOFLAGS\"] = " + "\"-mod=readonly\"\n", "    pass\n", ["C84"]),
 ]
 
 
@@ -3392,6 +4073,19 @@ def self_test(budget: float | None, full: bool = False) -> int:
     if shutil.which("go") is None:  # the symbol mode's cases need go (0004-MADR AR10, C58)
         print("FAIL self-test: go must be on PATH", flush=True)
         return 2
+    gopls = shutil.which("gopls")  # the Files mode's cases need gopls at the pin (0004-MADR C76, C58b)
+    need = f"FAIL self-test: gopls {GOPLS_VERSION} must be on PATH ({GOPLS_INSTALL})"
+    if gopls is None:
+        print(need, flush=True)
+        return 2
+    try:
+        line, wrong = gopls_version([gopls])  # the path which returned, gopls.cmd on Windows, never a bare name
+    except CannotRun as exc:
+        line, wrong = str(exc), "cannot run"
+    if wrong:
+        named = GOPLS_VERSION_RE.fullmatch(line)
+        print(f"{need}; found {named.group('v') if named else line}", flush=True)
+        return 2
     if os.environ.get(SELFTEST_CHILD):
         print("check_claims.py: --self-test does not run inside C21's child", file=sys.stderr)
         return 3
@@ -3404,6 +4098,7 @@ def self_test(budget: float | None, full: bool = False) -> int:
         names = list(CASES)
         me = sys.modules[__name__]
         me.TOOL_CACHE, me.TOOL_REAL = ctx.tool_cache, tuple(me.GO)  # one cache for the run, every mutant's (AR10)
+        me.GOPLS_REAL = tuple(me.GOPLS)
         results = run_cases(me, ctx, names)
         runs += len(names)
         for name, problem in results.items():
@@ -3426,6 +4121,7 @@ def self_test(budget: float | None, full: bool = False) -> int:
             try:
                 mod = load_mutant(source, old, new, mutants, i)
                 mod.TOOL_CACHE, mod.TOOL_REAL = ctx.tool_cache, tuple(mod.GO)
+                mod.GOPLS_REAL = tuple(mod.GOPLS)
                 planted = run_cases(mod, ctx, chosen)
             except Exception as exc:
                 bad += 1
