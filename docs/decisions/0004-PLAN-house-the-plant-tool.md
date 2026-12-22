@@ -2162,7 +2162,7 @@ measurement below.
   `FAIL C84: in a table, not in the phase map`, exit 1. C75's plant: a scratch copy of the MADR with H1's P2b row moved before P3c's, on which the same command
   prints `FAIL <row>: no case` for P2b's case rows, exit 1.
 * **G-rec, G-lint (5 files), G-disc, G-red:** as Amendment A's gate table, each seen failing on its own plant.
-* **T2, the three-host measurement** (B2's procedure, Amendment C's `--full`): `check_claims.py --self-test --full`, three runs on each host, one host at a time, never
+* **T2, the three-host measurement** *(2026-12-22 annotation: a Windows full run takes `--timeout 10800`, the 3-hour limit; see the dated entry at the end of this record)* (B2's procedure, Amendment C's `--full`): `check_claims.py --self-test --full`, three runs on each host, one host at a time, never
   two heavy runs on one host: on this macOS machine through `~/.agents/skills/available-dev-hosts/scripts/run-heavy -- python3 scripts/check_claims.py --self-test
   --full`; on the Linux machine through `~/.agents/skills/available-dev-hosts/scripts/run-on-host --need linux --no-wsl -- python3 scripts/check_claims.py --self-test
   --full`; on the Windows laptop through `run-on-host --need windows -- python scripts/check_claims.py --self-test --full`. A `"ran":false` line, or a fallback to
@@ -2280,7 +2280,7 @@ C87's self-plants; T2 by the measurement below.
 * **G-rows:** as P3c's, with `--phase P3d`. Its plant: a scratch copy of the MADR with C87 taken out of H1's P3d row: `FAIL C87: in a table, not in the phase map`,
   exit 1.
 * **G-rec, G-lint (5 files), G-disc, G-red:** as Amendment A's gate table, each seen failing on its own plant.
-* **T2:** as P3c's, on the three hosts, one at a time, with the Files cases now in the matrix. `B_claims = 2 × c_max × 90 × 91` (record pass 3; was `89 × 90`;
+* **T2:** as P3c's, on the three hosts, one at a time, with the Files cases now in the matrix. *(2026-12-22 annotation: Windows full runs use `--timeout 10800`; see the dated entry at the end of this record.)* `B_claims = 2 × c_max × 90 × 91` (record pass 3; was `89 × 90`;
   P3c build pass 3, MADR AR17: `96 × 97`),
   recorded here as T2's P3d budget; it
   stands for P2b and P4. *(2026-12-21, "Commit on one host; three hosts at push (Recommended)": the three-host leg, `c_max`, `B_claims` and G-st with `--budget`
@@ -3355,3 +3355,21 @@ added lines, the control word in 43. A first G-disc run in this pass exited 2 on
 and `B_claims`; G-st with `--budget B_claims`; step 0.3's versions on the three hosts, re-read; the full self-test on the Linux machine.
 
 *G-rev, 2026-12-21 (`code-reviewer`): READY, no blocker in P3d's rows. Follow-ups, not built: (1) important, a record gap for the owner: in Files mode a bare NAME matches a method of any type (AR7's search, `scripts/check_claims.py:2008`), so `p/p.go:F` with `func (T) F()` above `func F()` scans the method and misses the function's callers with no FAIL; amend AR8 so a bare NAME matches only `func NAME(`, `type`, `var` or `const`, or so two candidates FAIL (0089's three symbols unaffected); (2) the greedy `.* in ` split at `:1835` and the relative-path resolution at `:1979` (cosmetic; callees never compared); (3) `--against ""` / `--phase ""` without `--files` silently ignored at `:2208-2209`; (4) open: `gopls references -d` exiting 0 with no output passes as "0 files" (`:1996`); (5) the Files mode has not yet run on Windows; the pre-push run is its first; (7) 0089 P0 quotes a fresh first line from a clean checkout at this commit (C73).*
+
+**Deviation, 2026-12-22: T2's Windows leg accepted by owner exception.** Owner ruling, 2026-12-22, quoted: "exception in this case, 150 of 168 is close enough. future runs should be 3 hour limit."
+
+Runs (logs in the scratch directory, `gs-prepush/`):
+
+* this macOS machine, `run-heavy -- python3 scripts/check_claims.py --self-test --full`, `t2-mac.log`: exit 0, `took 4177.8 s`, `168 checks, 168 passed, 0 failed`.
+* the Linux machine, `run-on-host --need linux --no-wsl`, `t2-linux.log`: exit 0, `took 2972.2 s`, `168 checks, 168 passed, 0 failed`.
+* the Windows laptop, `run-on-host --need windows`, `t2-windows.log`: exit 124, `timed_out: true` at the 7,200 s job limit, 150 of 168 done (the count is the coordinator's; the log has no summary line; it holds 84 `ok case` lines and no `FAIL` line).
+* the pre-push disclosure guard, `guard.log`: exit 0.
+
+Decided: the Windows leg is accepted by owner exception at 150 of 168 done, with no failure in any log. It is not a complete 168-check run. Future Windows full runs of this T2 use a 3-hour limit (`--timeout 10800`). The T2 procedure's step text at the "three-host measurement" bullet and the T2 gate line carries the annotation above, in place.
+
+**Open, for the next T2 run; none blocks the push, per the ruling:**
+
+1. `c_max`, and `B_claims = 2 × c_max × 90 × 91`, need a complete Windows per-case timing.
+2. G-st with `--budget B_claims` needs `B_claims`.
+3. Step 0.3's gopls on the three hosts: these runs did not re-read gopls versions.
+4. The `:2165` line says three runs on each host; one run per host was made. The second and third runs are open.
