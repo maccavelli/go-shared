@@ -1007,6 +1007,10 @@ def execute(repo: Path, spec: Spec, plants: list[Plant], keep: bool, setup_timeo
 
 
 def main(argv: list[str] | None = None) -> int:
+    for stream in (sys.stdout, sys.stderr):  # a report line may hold text the code page cannot encode (0005-MADR P1a)
+        reconfigure = getattr(stream, "reconfigure", None)
+        if reconfigure is not None:
+            reconfigure(encoding="utf-8", errors="replace")
     refusal = check_python(sys.version_info)
     if refusal:
         print(refusal, file=sys.stderr)
@@ -1782,7 +1786,8 @@ def case_s43(mod: ModuleType, ctx: Context) -> str | None:
 
 def alive(pid: int) -> bool:
     if os.name == "nt":
-        proc = subprocess.run(["tasklist", "/FI", f"PID eq {pid}", "/NH"], capture_output=True, text=True)
+        proc = subprocess.run(["tasklist", "/FI", f"PID eq {pid}", "/NH"], capture_output=True, text=True,
+                              encoding="utf-8", errors="replace")
         return str(pid) in proc.stdout
     try:
         os.kill(pid, 0)
@@ -1974,7 +1979,8 @@ def case_s49(mod: ModuleType, ctx: Context) -> str | None:
     for flags in (["absent.json"], ["--repo", "."], ["--only", "S45"], ["--keep"], ["--setup-timeout", "5"],
                   ["--run-on-host", "x"]):
         child = subprocess.Popen([sys.executable, str(mod.__file__), "--self-test", *flags], cwd=cwd, env=env,
-                                 stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, **group)
+                                 stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+                                 encoding="utf-8", errors="replace", **group)
         try:
             _, err = child.communicate(timeout=20)
         except subprocess.TimeoutExpired:
@@ -2023,7 +2029,8 @@ print(mod.revision())
 def latin1_locale() -> str | None:
     """A Latin-1 locale this host lists in `locale -a`, or None (0004-MADR F3)."""
     try:
-        listed = subprocess.run(["locale", "-a"], capture_output=True, text=True, check=False).stdout.split()
+        listed = subprocess.run(["locale", "-a"], capture_output=True, text=True, encoding="utf-8",
+                                errors="replace", check=False).stdout.split()
     except OSError:
         return None
     return next((name for name in LATIN1_NAMES if name in listed), None)
@@ -2364,7 +2371,8 @@ def case_s55(mod: ModuleType, ctx: Context) -> str | None:
     """POSIX: inside a child S49 started, --self-test does not run: exit 2 at once, so nothing can outlive it."""
     env = {**os.environ, S49_CHILD: "1", "TMPDIR": str(ctx.scratch("s55-tmp"))}
     child = subprocess.Popen([sys.executable, str(mod.__file__), "--self-test"], cwd=ctx.scratch("s55"), env=env,
-                             stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, start_new_session=True)
+                             stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+                             encoding="utf-8", errors="replace", start_new_session=True)
     try:
         _, err = child.communicate(timeout=10)
     except subprocess.TimeoutExpired:
@@ -2531,7 +2539,7 @@ def case_s27d(mod: ModuleType, ctx: Context) -> str | None:
         else:
             os.environ["PLANT_S27D_PIDS"] = saved
     took = time.monotonic() - start
-    pids = [int(p) for p in pids_file.read_text().split()] if pids_file.is_file() else []
+    pids = [int(p) for p in pids_file.read_text(encoding="utf-8").split()] if pids_file.is_file() else []
     left = [pid for pid in pids if alive(pid)]
     return expect(rc == 1 and has(out, "FAIL p [S27d]: timed out after 2 s") and took < 25 and len(pids) == 2
                   and not left, f"exit {rc}, took {took:.1f} s, pids {pids}, still alive {left}", out, err)
@@ -2638,6 +2646,24 @@ def case_s63(mod: ModuleType, ctx: Context) -> str | None:
     return None
 
 
+def case_s69(mod: ModuleType, ctx: Context) -> str | None:
+    """A report line holding text the stdout code page cannot encode (a cp1252 pipe, UTF-8 mode off): the run still
+    prints it, as UTF-8, and CAUGHT; no UnicodeEncodeError (0005-MADR P1a)."""
+    code = ("import sys, calc\n"
+            "if calc.add(2, 3) != 5:\n"
+            "    sys.stdout.buffer.write('add(2, 3) is wrong \\u20ac \\u65e5\\n'.encode('utf-8'))\n"
+            "    sys.exit(1)\n")
+    spec = {"plants": [{**py_plant("p", "S69", *ADD_BROKEN, want="add(2, 3) is wrong"),
+                        "command": [sys.executable, "-B", "-c", code]}]}
+    env = {**os.environ, "PYTHONUTF8": "0", "PYTHONIOENCODING": "cp1252"}
+    env.pop(S49_CHILD, None)
+    proc = subprocess.run([sys.executable, str(mod.__file__), "--repo", str(ctx.repo()),
+                           str(ctx.plants_file(spec))], env=env, capture_output=True, timeout=120)
+    out, err = proc.stdout.decode("utf-8", "replace"), proc.stderr.decode("utf-8", "replace")
+    return expect(proc.returncode in (0, 1) and "UnicodeEncodeError" not in err and "Traceback" not in err
+                  and has(out, "CAUGHT p [S69]:", "\u20ac \u65e5"), f"exit {proc.returncode}", out, err)
+
+
 CASES: dict[str, Callable[[ModuleType, Context], str | None]] = {
     "S1": case_s1, "S2": case_s2, "S3": case_s3, "S3b": case_s3b, "S4": case_s4, "S5": case_s5, "S5b": case_s5b,
     "S6": case_s6, "S6c": case_s6c, "S18": case_s18, "S19": case_s19, "S19b": case_s19b, "S20": case_s20,
@@ -2650,7 +2676,8 @@ CASES: dict[str, Callable[[ModuleType, Context], str | None]] = {
     "S16c": case_s16c, "S16d": case_s16d, "S17": case_s17, "S17b": case_s17b, "S22": case_s22, "S23": case_s23,
     "S25": case_s25, "S34": case_s34, "S54": case_s54, "S55": case_s55, "S56": case_s56, "S57": case_s57,
     "S58": case_s58, "S59": case_s59, "S60": case_s60, "S61": case_s61, "S64": case_s64,
-    "S65": case_s65, "S66": case_s66, "S26": case_s26, "S26b": case_s26b, "S27": case_s27, "S27b": case_s27b,
+    "S65": case_s65, "S66": case_s66, "S69": case_s69,
+    "S26": case_s26, "S26b": case_s26b, "S27": case_s27, "S27b": case_s27b,
     "S27c": case_s27c, "S27d": case_s27d, "S28": case_s28, "S29": case_s29, "S67": case_s67, "S68": case_s68,
     "S63": case_s63,
 }
@@ -2800,6 +2827,7 @@ SELF_PLANTS = [
      ["S61", "S64"]),
     ("S66", "            if plant.row not in " + "f.tag.split(\",\"):\n",
      "            if plant.row not in f.tag.split(\",\")[:1]:\n", ["S11", "S13"]),
+    ("S69", "    for stream in (sys.stdout, " + "sys.stderr):  # a report", "    for stream in ():  # a report", ["S66"]),
     ("S26", "    return True, next((ln.strip() for ln in out.splitlines() " + "if plant.want in ln), first_line(out))",
      "    return True, (first_line(out))", ["S27"]),
     ("S26b", "    exe = " + "resolve_executable(argv[0], cwd)\n", "    exe = resolve_executable(argv[0], cwd) or argv[0]\n",
